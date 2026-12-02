@@ -175,9 +175,13 @@ const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     const opacity = clamp(style.opacity ?? 1, 0, 1);
     const overflow = layer.type === 'text' ? 'visible' : 'hidden';
     const radius = layer.type === 'image' ? '18px' : '0';
+    // A box that starts at x with width w must end inside the frame. A model-written layer at x 50 / width 80 would
+    // run past the edge and clip its text, so the box is moved back inside; size is never changed.
+    const left = clamp(layer.position.x, 0, Math.max(0, 100 - layer.position.width));
+    const top = clamp(layer.position.y, 0, Math.max(0, 100 - layer.position.height));
     return [
         `<div class="ad-layer" data-layer="${escapeHtml(layer.id)}"`,
-        ` style="inset-inline-start:${layer.position.x}%;top:${layer.position.y}%;`,
+        ` style="inset-inline-start:${left}%;top:${top}%;`,
         `width:${layer.position.width}%;height:${layer.position.height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
         layerContent(layer, language),
