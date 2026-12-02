@@ -1,0 +1,764 @@
+/**
+ * A5 — deterministic render worker.
+ *
+ * This process is deliberately separate from the API: a 30 s ad at 30 FPS is
+ * 900 screenshots plus an FFmpeg encode, which does not fit inside a serverless
+ * request. It polls the durable `AdvertisementRenderJob` collection, claims one
+ * job atomically, captures frames from the SAME HTML document the preview uses,
+ * muxes the voice-over, music bed and placed SFX with FFmpeg, uploads to
+ * Cloudinary, and reports progress
+ * and terminal state back through `renderService`.
+ *
+ * Run with:
+ *   node -r ts-node/register/transpile-only src/modules/advertisements/render.worker.ts
+ * or in the worker image:
+ *   node dist/modules/advertisements/render.worker.js
+ *
+ * The image must contain Chromium (Playwright), FFmpeg/ffprobe and the pinned
+ * Arabic/Latin fonts. `npx playwright install chromium` in the image is the
+ * supported way to satisfy the first.
+ */
+/* global document, window, requestAnimationFrame, require, module */
+import { spawn } from 'child_process';
+import { createHash } from 'crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { hostname } from 'os';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import type { Writable } from 'stream';
+
+import { chromium } from 'playwright';
+
+import { AudioSuggestion } from '../audio/audio.model';
+import { Project } from '../projects/projects.model';
+import { logger } from '../../shared/utils/logger';
+import { storageService } from '../../shared/services/storage.service';
+import type { IAdvertisementRenderJob } from './advertisements.model';
+import { advertisementsRepository } from './advertisements.repository';
+import { renderService } from './render-queue';
+import { parseMotionProject, type MotionProject } from './motion.schema';
+import { compositionHash } from './composition-hash';
+import { assertExecutableMotionComposition } from './creative-direction';
+import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
+import { deriveIdentity } from './identity';
+import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
+import { isAllowedAssetUrl } from './advertisements.constants';
+
+const WORKER_ID =
+    process.env.AD_RENDER_WORKER_ID ?? `${hostname()}-${process.pid}`;
+const POLL_INTERVAL_MS = Number(process.env.AD_RENDER_POLL_MS ?? 2_000);
+const SWEEP_INTERVAL_MS = Number(process.env.AD_RENDER_SWEEP_MS ?? 60_000);
+const TEMP_ROOT = process.env.AD_RENDER_TMP_DIR ?? join(tmpdir(), 'ad-renders');
+const MAX_AUDIO_BYTES = 30 * 1024 * 1024;
+
+const sleep = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        timer.unref?.();
+    });
+
+const sha = (value: string): string =>
+    createHash('sha256').update(value).digest('hex').slice(0, 12);
+
+const downloadAudio = async (
+    url: string,
+    directory: string,
+    label = 'voice'
+): Promise<{ path: string; contentType: string } | null> => {
+    if (!isAllowedAssetUrl(url)) {
+        let host = 'invalid-url';
+        try {
+            host = new URL(url).hostname;
+        } catch {
+            // keep the placeholder host
+        }
+        throw Object.assign(new Error(`Audio layer "${label}" host "${host}" is not allowlisted`), {
+            code: 'AUDIO_URL_NOT_ALLOWED',
+        });
+    }
+    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    if (!response.ok) {
+        throw Object.assign(new Error(`Voice-over download failed (${response.status})`), {
+            code: 'AUDIO_DOWNLOAD_FAILED',
+        });
+    }
+    const contentLength = Number(response.headers.get('content-length') ?? 0);
+    if (contentLength > MAX_AUDIO_BYTES) {
+        throw Object.assign(new Error('Voice-over exceeds the 30 MB cap'), {
+            code: 'AUDIO_TOO_LARGE',
+        });
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > MAX_AUDIO_BYTES) {
+        throw Object.assign(new Error('Voice-over exceeds the 30 MB cap'), {
+            code: 'AUDIO_TOO_LARGE',
+        });
+    }
+    const path = join(directory, `${label}-${sha(url)}.audio`);
+    await writeFile(path, buffer);
+    return {
+        path,
+        contentType: response.headers.get('content-type') ?? 'audio/mpeg',
+    };
+};
+
+const runFfmpeg = async (
+    args: string[],
+    // eslint-disable-next-line no-unused-vars -- parameter name documents the callback contract
+    onSpawn: (spawnedChild: ReturnType<typeof spawn>) => Promise<void>
+): Promise<void> => {
+    const child = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString('utf8');
+        if (stderr.length > 64 * 1024) stderr = stderr.slice(-64 * 1024);
+    });
+
+    const exited = new Promise<number>((resolve, reject) => {
+        child.on('error', reject);
+        child.on('close', (code) => resolve(code ?? -1));
+    });
+
+    try {
+        await onSpawn(child);
+        const code = await exited;
+        if (code !== 0) {
+            throw Object.assign(
+                new Error(`FFmpeg exited with code ${code}: ${stderr.slice(-1200)}`),
+                { code: 'ENCODER_ERROR' }
+            );
+        }
+    } catch (error) {
+        child.kill('SIGKILL');
+        logger.error(`ffmpeg failed; stderr tail: ${stderr.slice(-800)}`);
+        throw error;
+    }
+};
+
+const DRAIN_TIMEOUT_MS = Number(process.env.AD_RENDER_DRAIN_TIMEOUT_MS ?? 60_000);
+
+const waitForDrain = (stream: Writable): Promise<void> =>
+    new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            stream.off('drain', onDrain);
+            reject(
+                Object.assign(new Error(`FFmpeg stopped reading frames for ${DRAIN_TIMEOUT_MS} ms`), {
+                    code: 'ENCODER_STALLED',
+                    retryable: true,
+                })
+            );
+        }, DRAIN_TIMEOUT_MS);
+        const onDrain = (): void => {
+            clearTimeout(timer);
+            resolve();
+        };
+        stream.once('drain', onDrain);
+    });
+
+const writeFrame = async (
+    stdin: Writable,
+    frame: Buffer
+): Promise<void> => {
+    if (!stdin.write(frame)) await waitForDrain(stdin);
+};
+
+interface AudioLayer {
+    path: string;
+    volume: number;
+    delayMs: number;
+}
+
+const layerVolume = (row: { volume?: number; muted?: boolean; enabled?: boolean }): number => {
+    if (row.muted || row.enabled === false) return 0;
+    const value = Number(row.volume ?? 1);
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+};
+
+/**
+ * Vision repair: load every current, playable audio layer for this project.
+ * Narration stays the clock; music and SFX are mixed around it. Missing bytes
+ * are skipped (the export manifest marks them missing), but a configured layer
+ * whose bytes cannot be downloaded fails the render instead of silently
+ * producing a video without the requested sound.
+ */
+const loadAudioLayers = async (
+    ad: { audioAssetId?: unknown; projectId: unknown },
+    directory: string
+): Promise<AudioLayer[]> => {
+    const projectId = ad.projectId;
+    const isPlayable = { fileUrl: { $exists: true, $ne: null } } as const;
+
+    const narration = ad.audioAssetId
+        ? await AudioSuggestion.findOne({
+              _id: ad.audioAssetId,
+              projectId,
+              isDeleted: false,
+          }).lean()
+        : await AudioSuggestion.findOne({
+              projectId,
+              isDeleted: false,
+              ...isPlayable,
+              $or: [{ assetType: 'narration' }, { assetType: { $exists: false } }],
+          })
+              .sort({ createdAt: -1 })
+              .lean();
+
+    const music = await AudioSuggestion.findOne({
+        projectId,
+        isDeleted: false,
+        assetType: 'music',
+        ...isPlayable,
+    })
+        .sort({ isCurrent: -1, createdAt: -1 })
+        .lean();
+
+    const sfx = await AudioSuggestion.findOne({
+        projectId,
+        isDeleted: false,
+        assetType: 'sfx',
+    })
+        .sort({ isCurrent: -1, createdAt: -1 })
+        .lean();
+
+    const candidates: Array<{ url: string; volume: number; delayMs: number; label: string }> = [];
+    if (narration?.fileUrl) {
+        candidates.push({
+            url: String(narration.fileUrl),
+            volume: layerVolume(narration),
+            delayMs: 0,
+            label: 'narration',
+        });
+    }
+    if (music?.fileUrl) {
+        candidates.push({
+            url: String(music.fileUrl),
+            volume: layerVolume(music) * 0.35,
+            delayMs: 0,
+            label: 'music',
+        });
+    }
+    const sfxVolume = sfx ? layerVolume(sfx) * 0.55 : 0;
+    for (const file of sfx?.sfxFiles ?? []) {
+        if (!file.fileUrl) continue;
+        candidates.push({
+            url: file.fileUrl,
+            volume: sfxVolume,
+            delayMs: Math.max(0, Math.round(file.atSec * 1000)),
+            label: `sfx-${file.kind}`,
+        });
+    }
+
+    const layers: AudioLayer[] = [];
+    for (const candidate of candidates) {
+        if (candidate.volume <= 0) continue;
+        const downloaded = await downloadAudio(candidate.url, directory, candidate.label);
+        if (!downloaded) continue;
+        layers.push({ path: downloaded.path, volume: candidate.volume, delayMs: candidate.delayMs });
+    }
+    return layers;
+};
+
+const buildAudioMixArgs = (
+    layers: AudioLayer[],
+    durationSec: number,
+    introSec = 0
+): { inputs: string[]; filter?: string; outputs: string[] } => {
+    if (layers.length === 0) {
+        return { inputs: [], outputs: ['-an'] };
+    }
+    const trimSec = Math.max(0.1, durationSec).toFixed(3);
+    const streams = layers.map((layer, index) => {
+        const input = index + 1;
+        const delay = Math.max(0, Math.round(layer.delayMs + introSec * 1000));
+        return `[${input}:a]atrim=0:${trimSec},asetpts=PTS-STARTPTS,volume=${layer.volume.toFixed(3)},adelay=${delay}|${delay}[a${index}]`;
+    });
+    const labels = layers.map((_, index) => `[a${index}]`).join('');
+    const filter = [
+        ...streams,
+        `${labels}amix=inputs=${layers.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95[aout]`,
+    ].join(';');
+    return {
+        inputs: layers.flatMap((layer) => ['-i', layer.path]),
+        filter,
+        outputs: ['-map', '0:v:0', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k', '-t', trimSec],
+    };
+};
+
+const preparePage = async (
+    html: string,
+    width: number,
+    height: number
+) => {
+    const browser = await chromium.launch({
+        headless: true,
+        args: [
+            '--no-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-gpu',
+            '--font-render-hinting=none',
+        ],
+    });
+    try {
+        const page = await browser.newPage({
+            viewport: { width, height },
+            deviceScaleFactor: 1,
+        });
+        await page.setContent(html, { waitUntil: 'load', timeout: 30_000 });
+        const failedImages = await page.evaluate(async () => {
+            await document.fonts.ready;
+            const failures: Array<{ src: string; detail: string }> = [];
+            const images = Array.from(document.images);
+            await Promise.all(
+                images.map(
+                    (image) =>
+                        new Promise<void>((resolve) => {
+                            const settle = () => {
+                                // `complete` is also true after a decode/network
+                                // error; naturalWidth === 0 catches failed bytes.
+                                if (
+                                    image.complete &&
+                                    (image.naturalWidth <= 0 || image.naturalHeight <= 0)
+                                ) {
+                                    failures.push({
+                                        src: image.currentSrc || image.src || '(missing src)',
+                                        detail: `${image.naturalWidth}x${image.naturalHeight}`,
+                                    });
+                                }
+                                resolve();
+                            };
+                            if (image.complete) {
+                                settle();
+                                return;
+                            }
+                            image.addEventListener('load', settle, { once: true });
+                            image.addEventListener('error', settle, { once: true });
+                        })
+                )
+            );
+            return failures;
+        });
+        if (failedImages.length > 0) {
+            throw Object.assign(
+                new Error(
+                    `Prepared image bytes could not be decoded: ${failedImages
+                        .map((failure) => `${failure.src} (${failure.detail})`)
+                        .join(', ')}`
+                ),
+                { code: 'RENDER_IMAGE_LOAD_FAILED', retryable: true }
+            );
+        }
+        await page.waitForFunction(
+            () => (window as unknown as { __ready?: boolean }).__ready === true,
+            null,
+            { timeout: 30_000 }
+        );
+        return { browser, page };
+    } catch (error) {
+        await browser.close().catch(() => undefined);
+        throw error;
+    }
+};
+
+const FRAME_TIMEOUT_MS = Number(process.env.AD_RENDER_FRAME_TIMEOUT_MS ?? 30_000);
+
+/** Reject instead of hanging forever when the page stops answering. */
+const withFrameTimeout = async <T>(work: Promise<T>, frame: number): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+            () =>
+                reject(
+                    Object.assign(new Error(`Frame ${frame} did not render within ${FRAME_TIMEOUT_MS} ms`), {
+                        code: 'RENDER_FRAME_TIMEOUT',
+                        retryable: true,
+                    })
+                ),
+            FRAME_TIMEOUT_MS
+        );
+    });
+    try {
+        return await Promise.race([work, timeout]);
+    } finally {
+        if (timer) clearTimeout(timer);
+    }
+};
+
+const seek = async (
+    page: Awaited<ReturnType<typeof preparePage>>['page'],
+    time: number
+): Promise<void> => {
+    await page.evaluate(async (seconds) => {
+        // eslint-disable-next-line no-unused-vars -- parameter name documents the seek contract
+        (window as unknown as { __seek(value: number): void }).__seek(seconds);
+        await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+    }, time);
+};
+
+/**
+ * The brand name on the intro card is the advertisement's Project title: an Advertisement is a 1:1 child of its
+ * Project and the title is the name the owner gave it (for a generation run, the project name they typed). The
+ * advertisement itself carries no title, and a platform default must not be shown to users as their brand.
+ */
+export const brandNameFor = async (ad: { projectId?: unknown }): Promise<string | null> => {
+    if (!ad.projectId) return null;
+    const project = await Project.findById(ad.projectId).select('title').lean<{ title?: unknown }>();
+    const title = typeof project?.title === 'string' ? project.title.trim() : '';
+    return title ? title.slice(0, 80) : null;
+};
+
+export const executeRenderJob = async (
+    job: IAdvertisementRenderJob
+): Promise<void> => {
+    const jobId = String(job._id);
+    await mkdir(TEMP_ROOT, { recursive: true });
+    const directory = await mkdtemp(join(TEMP_ROOT, `job-${jobId}-`));
+    const outputPath = join(directory, 'output.mp4');
+    let browser: Awaited<ReturnType<typeof preparePage>>['browser'] | null = null;
+
+    try {
+        const ad = await advertisementsRepository.findById(String(job.advertisementId));
+        if (!ad) {
+            throw Object.assign(new Error('The advertisement no longer exists'), {
+                code: 'ADVERTISEMENT_NOT_FOUND',
+                retryable: false,
+            });
+        }
+        const parsed = parseMotionProject(ad.motionProject);
+        if (!parsed.success) {
+            throw Object.assign(new Error('The composition is no longer valid'), {
+                code: 'MOTION_COMPOSITION_INVALID',
+                retryable: false,
+            });
+        }
+        const motion: MotionProject = parsed.data;
+        if (compositionHash(motion) !== job.config.compositionHash) {
+            throw Object.assign(
+                new Error('The composition changed after this render was queued; start a new render.'),
+                { code: 'COMPOSITION_CHANGED', retryable: false }
+            );
+        }
+        assertExecutableMotionComposition(motion);
+
+        const audioLayers = await loadAudioLayers(ad, directory);
+        // Brand identity: animated background, intro card and progress bar.
+        // The intro shifts every scene and caption, so audio and the total
+        // length shift by the same amount and stay in sync.
+        // No Project title means no brand to show: the video renders without the branded intro (the engine's
+        // unbranded output) rather than carrying a platform default as if it were the user's name.
+        const brandName = await brandNameFor(ad);
+        const identity = brandName
+            ? deriveIdentity({ name: brandName, language: motion.contentLanguage })
+            : undefined;
+        const introSec = identity ? 2.4 : 0;
+        const totalSec = motion.totalDurationSec + introSec;
+        const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
+        const html = renderMotionHtml(motion, {
+            width: job.config.width,
+            height: job.config.height,
+            fps: job.config.fps,
+            autoplay: false,
+            watermark: job.config.watermark,
+            identity,
+            introSec,
+            captions: buildCaptionChunks(
+                (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
+                    .audioAnalysis?.segments
+            ),
+        });
+
+        const prepared = await preparePage(html, job.config.width, job.config.height);
+        browser = prepared.browser;
+        const page = prepared.page;
+
+        const totalFrames = Math.max(
+            1,
+            Math.ceil(totalSec * job.config.fps)
+        );
+        await renderService.progress(jobId, {
+            percent: 1,
+            stage: 'rendering',
+            frame: 0,
+            totalFrames,
+        });
+
+        const startedAt = Date.now();
+        logger.info(`render job ${jobId}: page ready, capturing ${totalFrames} frames`);
+        let poster: Buffer | null = null;
+        const ffmpegArgs = [
+            '-y',
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-f',
+            'image2pipe',
+            '-vcodec',
+            'mjpeg',
+            '-framerate',
+            String(job.config.fps),
+            '-i',
+            '-',
+            ...audioMix.inputs,
+            ...(audioMix.filter ? ['-filter_complex', audioMix.filter] : []),
+            '-c:v',
+            'libx264',
+            '-preset',
+            'medium',
+            '-crf',
+            '23',
+            '-pix_fmt',
+            'yuv420p',
+            '-r',
+            String(job.config.fps),
+            ...audioMix.outputs,
+            '-movflags',
+            '+faststart',
+            outputPath,
+        ];
+
+        await runFfmpeg(ffmpegArgs, async (child) => {
+            const stdin = child.stdin;
+            if (!stdin) throw new Error('FFmpeg stdin is unavailable');
+            for (let frame = 0; frame < totalFrames; frame += 1) {
+                if (frame % 15 === 0 && (await withFrameTimeout(renderService.isCancelled(jobId), frame))) {
+                    throw Object.assign(new Error('Render cancelled'), {
+                        code: 'RENDER_CANCELLED',
+                        retryable: false,
+                    });
+                }
+                const time = frame / job.config.fps;
+                await withFrameTimeout(seek(page, time), frame);
+                const screenshot = await withFrameTimeout(
+                    page.screenshot({
+                        type: 'jpeg',
+                        quality: 92,
+                        animations: 'disabled',
+                        caret: 'hide',
+                    }),
+                    frame
+                );
+                if (!poster) poster = screenshot;
+                await writeFrame(stdin, screenshot);
+
+                if (frame % 60 === 0 || frame === totalFrames - 1) {
+                    logger.info(
+                        `render job ${jobId}: frame ${frame + 1}/${totalFrames} after ${Math.round((Date.now() - startedAt) / 1000)}s`
+                    );
+                }
+                if (frame % 10 === 0 || frame === totalFrames - 1) {
+                    await withFrameTimeout(
+                        renderService.progress(jobId, {
+                            percent: Math.min(95, Math.round(((frame + 1) / totalFrames) * 90) + 1),
+                            stage: 'rendering',
+                            frame: frame + 1,
+                            totalFrames,
+                        }),
+                        frame
+                    );
+                }
+            }
+            stdin.end();
+        });
+
+        logger.info(`render job ${jobId}: encode finished, validating`);
+        await renderService.progress(jobId, {
+            percent: 96,
+            stage: 'validating-video',
+            frame: totalFrames,
+            totalFrames,
+        });
+
+        const sceneBoundarySec: number[] = [];
+        let elapsed = introSec;
+        for (const scene of motion.scenes.slice(0, -1)) {
+            elapsed += scene.durationSec;
+            if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+        }
+        const validationOptions = {
+            expectedWidth: job.config.width,
+            expectedHeight: job.config.height,
+            expectedFps: job.config.fps,
+            expectedDurationSec: totalSec,
+            expectAudio: audioLayers.length > 0,
+            sceneBoundarySec,
+            timeoutMs: 60_000,
+        };
+        const localValidation = await validateRenderedVideo(outputPath, validationOptions);
+        const videoBuffer = await readFile(outputPath);
+        const localHash = createHash('sha256').update(videoBuffer).digest('hex');
+
+        await renderService.progress(jobId, {
+            percent: 98,
+            stage: 'finalizing',
+            frame: totalFrames,
+            totalFrames,
+        });
+
+        logger.info(`render job ${jobId}: validated locally (${videoBuffer.length} bytes), uploading`);
+        let uploadedVideo: { publicId: string } | null = null;
+        let uploadedPoster: { publicId: string } | null = null;
+        try {
+            const video = await storageService.uploadVideoBuffer(videoBuffer, {
+                advertisementId: String(job.advertisementId),
+                jobId,
+                timeoutMs: 180_000,
+            });
+            uploadedVideo = video;
+
+            // Completion is only allowed after the Cloudinary delivery URL is
+            // fetched and re-decoded. A signed upload response is a claim; the
+            // returned bytes are the proof.
+            const fetched = await storageService.fetchVideoBuffer(video.secureUrl, {
+                timeoutMs: 60_000,
+                maxBytes: 200 * 1024 * 1024,
+            });
+            const remoteBuffer = fetched.buffer;
+            const remoteHash = createHash('sha256').update(remoteBuffer).digest('hex');
+            if (remoteHash !== localHash || fetched.bytes !== videoBuffer.length) {
+                throw Object.assign(
+                    new Error('Cloudinary did not return the uploaded MP4 bytes'),
+                    { code: 'CLOUDINARY_BYTES_MISMATCH', retryable: true }
+                );
+            }
+            const verifiedPath = join(directory, 'verified.mp4');
+            await writeFile(verifiedPath, remoteBuffer);
+            const verified: ValidatedVideoOutput = await validateRenderedVideo(
+                verifiedPath,
+                validationOptions
+            );
+            const localFrameHashes = localValidation.frameSamples
+                .map((sample) => sample.sha256)
+                .join(',');
+            const verifiedFrameHashes = verified.frameSamples
+                .map((sample) => sample.sha256)
+                .join(',');
+            if (
+                verified.codec !== localValidation.codec ||
+                verified.pixFmt !== localValidation.pixFmt ||
+                verified.frameCount !== localValidation.frameCount ||
+                verified.durationSec !== localValidation.durationSec ||
+                verified.blackDetectSeconds !== localValidation.blackDetectSeconds ||
+                verifiedFrameHashes !== localFrameHashes
+            ) {
+                throw Object.assign(
+                    new Error('The verified Cloudinary MP4 differs from the local render'),
+                    { code: 'CLOUDINARY_VALIDATION_MISMATCH', retryable: true }
+                );
+            }
+
+            const posterUpload = poster
+                ? await storageService.uploadPosterBuffer(poster, {
+                      advertisementId: String(job.advertisementId),
+                      jobId,
+                  })
+                : null;
+            uploadedPoster = posterUpload;
+
+            const completed = await renderService.complete(jobId, {
+                mp4Url: video.secureUrl,
+                posterUrl: posterUpload?.secureUrl,
+                publicId: video.publicId,
+                posterPublicId: posterUpload?.publicId,
+                sizeBytes: videoBuffer.length,
+                durationSec: verified.durationSec,
+                width: verified.width,
+                height: verified.height,
+                fps: verified.fps,
+                verification: {
+                    verifiedAt: new Date(),
+                    source: 'cloudinary',
+                    codec: verified.codec,
+                    pixFmt: verified.pixFmt,
+                    width: verified.width,
+                    height: verified.height,
+                    fps: verified.fps,
+                    durationSec: verified.durationSec,
+                    frameCount: verified.frameCount,
+                    audioStreams: verified.audioStreams,
+                    audioStartDriftSec: verified.audioStartDriftSec,
+                    audioDurationDriftSec: verified.audioDurationDriftSec,
+                    blackDetectSeconds: verified.blackDetectSeconds,
+                    sampledScenes: verified.sampledScenes,
+                    localSha256: localHash,
+                    remoteSha256: remoteHash,
+                    finalUrl: fetched.finalUrl,
+                    etag: fetched.etag,
+                    contentType: fetched.contentType,
+                    frameSamples: verified.frameSamples,
+                    remoteBytes: fetched.bytes,
+                },
+            });
+            if (!completed) {
+                logger.warn(`render job ${jobId} completed after it was cancelled; output discarded`);
+                await storageService.destroy(video.publicId, 'video');
+                uploadedVideo = null;
+                if (posterUpload) {
+                    await storageService.destroy(posterUpload.publicId, 'image');
+                    uploadedPoster = null;
+                }
+            }
+        } catch (error) {
+            // A failed verification must not leave an unproven MP4 downloadable
+            // at the URL we just created.
+            if (uploadedVideo) await storageService.destroy(uploadedVideo.publicId, 'video');
+            if (uploadedPoster) await storageService.destroy(uploadedPoster.publicId, 'image');
+            throw error;
+        }
+    } finally {
+        await browser?.close().catch(() => undefined);
+        await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
+};
+
+export const runWorkerOnce = async (): Promise<boolean> => {
+    const job = await renderService.claimNext(WORKER_ID);
+    if (!job) return false;
+    const jobId = String(job._id);
+    try {
+        await executeRenderJob(job);
+    } catch (error) {
+        logger.error(`render job ${jobId} failed`, error);
+        const code = (error as { code?: string }).code ?? 'RENDER_FAILED';
+        const message = error instanceof Error ? error.message : 'Render failed';
+        const retryable = (error as { retryable?: boolean }).retryable ?? true;
+        if (code === 'RENDER_CANCELLED' || (await renderService.isCancelled(jobId))) {
+            await renderService.markCancelled(jobId).catch((cancelError: unknown) => {
+                logger.error(`render job ${jobId}: could not record cancellation`, cancelError);
+            });
+        } else {
+            await renderService.fail(jobId, { code, message, retryable }).catch((failError: unknown) => {
+                logger.error(`render job ${jobId}: could not record failure`, failError);
+            });
+        }
+    }
+    return true;
+};
+
+const main = async (): Promise<void> => {
+    logger.info(`advertisement render worker ${WORKER_ID} started`);
+    let lastSweep = 0;
+    for (;;) {
+        try {
+            if (Date.now() - lastSweep > SWEEP_INTERVAL_MS) {
+                lastSweep = Date.now();
+                const swept = await renderService.sweepStale();
+                if (swept.requeued || swept.failed) {
+                    logger.info('advertisement render sweeper', swept);
+                }
+            }
+            const worked = await runWorkerOnce();
+            if (!worked) await sleep(POLL_INTERVAL_MS);
+        } catch (error) {
+            logger.error('advertisement render worker loop error', error);
+            await sleep(POLL_INTERVAL_MS);
+        }
+    }
+};
+
+if (require.main === module) {
+    void main().catch((error: unknown) => {
+        logger.error('advertisement render worker crashed', error);
+        process.exitCode = 1;
+    });
+            }

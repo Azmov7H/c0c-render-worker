@@ -1,0 +1,78 @@
+name: Render worker
+
+# Drains the advertisement render queue. Needs these repository secrets:
+# MONGODB_URI, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
+# Runs only from the schedule or a manual dispatch. There is no pull_request or
+# push trigger, so nothing a stranger opens can reach the secrets.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: render-worker
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  render:
+    # Never runs on a fork: forks do not inherit this repository's name.
+    if: github.repository == 'Azmov7H/c0c-render-worker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      NODE_ENV: production
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+    steps:
+      - name: Check secrets
+        id: gate
+        run: |
+          if [ -z "$MONGODB_URI" ] || [ -z "$CLOUDINARY_API_SECRET" ]; then
+            echo "Render secrets are not configured; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        if: steps.gate.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build
+        if: steps.gate.outputs.ready == 'true'
+        run: pnpm build
+      - name: Any render jobs waiting?
+        id: peek
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          out=$(node dist/modules/advertisements/render.once.js --peek | grep '^pending=' | tail -1)
+          echo "$out"
+          n=${out#pending=}
+          if [ "${n:-0}" -gt 0 ]; then echo "work=true" >> "$GITHUB_OUTPUT"; else echo "work=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Install ffmpeg, fonts and Chromium
+        if: steps.peek.outputs.work == 'true'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-ui-core fonts-noto-color-emoji
+          pnpm exec playwright install --with-deps chromium
+      - name: Drain render queue
+        if: steps.peek.outputs.work == 'true'
+        run: node dist/modules/advertisements/render.once.js

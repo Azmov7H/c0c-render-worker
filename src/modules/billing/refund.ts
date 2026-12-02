@@ -1,0 +1,54 @@
+import mongoose, { Schema } from 'mongoose';
+
+/**
+ * Minimal views of the collections the refund touches. They match the shared
+ * database's collections (`users`, `subscriptions`, `usagecounters`) but declare
+ * only the fields read or written here.
+ */
+const User = mongoose.model(
+    'User',
+    new Schema({ plan: String }, { strict: false })
+);
+const Subscription = mongoose.model(
+    'Subscription',
+    new Schema(
+        { userId: Schema.Types.ObjectId, currentPeriodStart: Date, currentPeriodEnd: Date },
+        { strict: false }
+    )
+);
+const UsageCounter = mongoose.model(
+    'UsageCounter',
+    new Schema(
+        { userId: Schema.Types.ObjectId, month: String, feature: String, used: Number },
+        { strict: false }
+    )
+);
+
+const monthKey = (date: Date): string =>
+    `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+
+const periodMonthFor = async (userId: string, plan: string): Promise<string> => {
+    if (plan !== 'starter') {
+        const sub = await Subscription.findOne({ userId })
+            .lean<{ currentPeriodStart?: Date; currentPeriodEnd?: Date }>();
+        if (sub?.currentPeriodEnd && sub.currentPeriodEnd.getTime() > Date.now()) {
+            return monthKey(sub.currentPeriodStart ?? new Date());
+        }
+    }
+    return monthKey(new Date());
+};
+
+/** Gives back one ads.render unit for the user's current allowance window. */
+export const refundRenderQuota = async (userId: string): Promise<void> => {
+    const user = await User.findById(userId).select('plan').lean<{ plan?: string }>();
+    const month = await periodMonthFor(userId, user?.plan ?? 'starter');
+    await UsageCounter.updateOne(
+        {
+            userId: new mongoose.Types.ObjectId(userId),
+            month,
+            feature: 'ads.render',
+            used: { $gte: 1 },
+        },
+        { $inc: { used: -1 } }
+    );
+};

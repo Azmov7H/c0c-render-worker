@@ -1,0 +1,118 @@
+/** Limits and allow-lists the render worker needs. */
+export const AD_LANGUAGES = ['ar', 'en'] as const;
+export type AdLanguage = (typeof AD_LANGUAGES)[number];
+
+export const AD_DIRECTIONS = ['ltr', 'rtl'] as const;
+export type AdDirection = (typeof AD_DIRECTIONS)[number];
+
+export const AD_TYPOGRAPHY_PROFILES = ['latin', 'arabic', 'mixed'] as const;
+export type AdTypographyProfile = (typeof AD_TYPOGRAPHY_PROFILES)[number];
+
+export const AD_ASPECT_RATIOS = ['16:9', '9:16', '1:1'] as const;
+export type AdAspectRatio = (typeof AD_ASPECT_RATIOS)[number];
+
+/** MVP guarantees 16:9 only (OQ-3). The other values stay parseable so an
+ *  older row can be read and a render can be refused with a clear error. */
+export const MVP_ASPECT_RATIO: AdAspectRatio = '16:9';
+
+export const AD_STATUSES = [
+    'draft',
+    'ready',
+    'rendering',
+    'completed',
+    'failed',
+    'archived',
+] as const;
+export type AdStatus = (typeof AD_STATUSES)[number];
+
+export const RENDER_JOB_STATUSES = [
+    'queued',
+    'rendering',
+    'processing-audio',
+    'finalizing',
+    'completed',
+    'failed',
+    'cancelled',
+] as const;
+export type RenderJobStatus = (typeof RENDER_JOB_STATUSES)[number];
+
+export const RESOLUTION_DIMENSIONS: Record<
+    '720p' | '1080p',
+    { width: number; height: number }
+> = {
+    '720p': { width: 1280, height: 720 },
+    '1080p': { width: 1920, height: 1080 },
+};
+
+export const MAX_AD_IMAGES = 4;
+export const MAX_MOTION_SCENES = 20;
+export const MAX_LAYERS_PER_SCENE = 24;
+export const MAX_KEYFRAMES_PER_LAYER = 20;
+export const MAX_TEXT_LENGTH = 500;
+export const MIN_SCENE_DURATION_SECONDS = 0.5;
+export const MAX_SCENE_DURATION_SECONDS = 120;
+export const MAX_AD_DURATION_SECONDS = 120;
+export const AUDIO_DRIFT_TOLERANCE_SECONDS = 0.5;
+export const RENDER_HEARTBEAT_STALE_MS = 60_000;
+export const RENDER_MAX_ATTEMPTS = 2;
+
+/**
+ * The source URLs the renderer is allowed to fetch. Cloudinary is the
+ * canonical store; Unsplash is hotlinked by contract (never re-hosted).
+ * Anything else is rejected at composition validation, which is the SSRF
+ * boundary for the worker.
+ */
+export const ALLOWED_ASSET_HOSTS = [
+    'res.cloudinary.com',
+    'images.unsplash.com',
+    'plus.unsplash.com',
+    'dashscope.aliyuncs.com',
+    'dashscope-intl.aliyuncs.com',
+    // DashScope result files are served from regional OSS buckets.
+    'oss-ap-southeast-1.aliyuncs.com',
+    'oss-cn-beijing.aliyuncs.com',
+] as const;
+
+export const isAllowedAssetUrl = (value: string): boolean => {
+    try {
+        const url = new URL(value);
+        if (url.protocol !== 'https:') return false;
+        return ALLOWED_ASSET_HOSTS.some(
+            (host) => url.hostname === host || url.hostname.endsWith(`.${host}`)
+        );
+    } catch {
+        return false;
+    }
+};
+
+export const AD_PLATFORMS = [
+    'reels-instagram',
+    'reels-facebook',
+    'tiktok',
+    'shorts-youtube',
+    'youtube',
+    'general',
+] as const;
+export type AdPlatform = (typeof AD_PLATFORMS)[number];
+
+export const AD_VISUAL_STYLES = [
+    'showcase',
+    'promotional',
+    'storytelling',
+    'educational',
+    'cinematic',
+    'minimalist',
+    'social',
+] as const;
+export type AdVisualStyle = (typeof AD_VISUAL_STYLES)[number];
+
+export const VOICE_SOURCES = ['existing', 'generated', 'none'] as const;
+export type VoiceSource = (typeof VOICE_SOURCES)[number];
+
+/**
+ * `generated` is deliberately excluded: it must go through the entitled,
+ * idempotent, priced POST /voice/generate route. Allowing it on PATCH would
+ * bypass that middleware chain while still reaching the same D8-gated code.
+ */
+export const SET_VOICE_SOURCES = ['existing', 'none'] as const;
+export type SetVoiceSource = (typeof SET_VOICE_SOURCES)[number];

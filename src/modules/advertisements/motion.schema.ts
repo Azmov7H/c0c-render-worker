@@ -1,0 +1,470 @@
+import { z } from 'zod/v3';
+
+import {
+    AD_DIRECTIONS,
+    AD_LANGUAGES,
+    AD_TYPOGRAPHY_PROFILES,
+    AD_VISUAL_STYLES,
+    MAX_AD_DURATION_SECONDS,
+    MAX_KEYFRAMES_PER_LAYER,
+    MAX_LAYERS_PER_SCENE,
+    MAX_MOTION_SCENES,
+    MAX_SCENE_DURATION_SECONDS,
+    MAX_TEXT_LENGTH,
+    MIN_SCENE_DURATION_SECONDS,
+    isAllowedAssetUrl,
+} from './advertisements.constants';
+import { MOTION_ICON_NAMES } from './motion-icons';
+
+/**
+ * A3/A4-M — the typed motion composition contract.
+ *
+ * The model never emits HTML, CSS or JavaScript. It emits this tree; the
+ * renderer (`motion-engine.ts`) resolves it deterministically at time `t`.
+ * Every array is bounded and every enum is closed, so a hostile or malformed
+ * response cannot grow the worker's memory or reach an unvetted primitive.
+ *
+ * The schema is intentionally additive across versions: `schemaVersion`,
+ * `presetLibraryVersion` and `promptVersion` travel with the document so a
+ * render can be reproduced after a preset or prompt change.
+ */
+export const MOTION_SCHEMA_VERSION = 'motion.v1';
+export const PRESET_LIBRARY_VERSION = 'presets.v1';
+export const PROMPT_VERSION = 'director.v1';
+export const MOTION_ENGINE_VERSION = 'engine.v1';
+/** A4-M — the inspectable direction plan; kept separate from motion.v1. */
+export const CREATIVE_DIRECTION_VERSION = 'direction.v1';
+
+export const motionLayerTypeSchema = z.enum([
+    'text',
+    'image',
+    'shape',
+    'line',
+    'icon',
+    'background',
+]);
+export type MotionLayerType = z.infer<typeof motionLayerTypeSchema>;
+
+export const motionRoleSchema = z.enum([
+    'headline',
+    'body',
+    'label',
+    'caption',
+    'badge',
+]);
+export type MotionRole = z.infer<typeof motionRoleSchema>;
+
+export const motionEntranceSchema = z.enum([
+    'none',
+    'fade',
+    'rise',
+    'slide-start',
+    'slide-end',
+    'slide-up',
+    'slide-down',
+    'pop',
+    'scale',
+    'blur',
+]);
+export type MotionEntrance = z.infer<typeof motionEntranceSchema>;
+
+export const motionExitSchema = z.enum([
+    'none',
+    'fade',
+    'sink',
+    'slide-start',
+    'slide-end',
+    'slide-up',
+    'slide-down',
+    'scale',
+    'blur',
+]);
+export type MotionExit = z.infer<typeof motionExitSchema>;
+
+export const motionEmphasisSchema = z.enum(['none', 'pulse', 'float', 'ken-burns']);
+export type MotionEmphasis = z.infer<typeof motionEmphasisSchema>;
+
+export const motionTransitionTypeSchema = z.enum(['cut', 'fade', 'dissolve', 'slide', 'zoom', 'wipe', 'push']);
+export type MotionTransitionType = z.infer<typeof motionTransitionTypeSchema>;
+
+export const motionEasingSchema = z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out']);
+export type MotionEasing = z.infer<typeof motionEasingSchema>;
+
+export const motionPropertySchema = z.enum(['opacity', 'x', 'y', 'scale', 'rotation']);
+export type MotionProperty = z.infer<typeof motionPropertySchema>;
+
+/** Phase C - closed set of built-in vector icons for `icon` layers. */
+export const motionIconSchema = z.enum(MOTION_ICON_NAMES);
+export type MotionIcon = z.infer<typeof motionIconSchema>;
+
+export const motionShapeSchema = z.enum(['circle', 'rounded', 'line', 'blob']);
+export type MotionShape = z.infer<typeof motionShapeSchema>;
+
+const objectId = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid asset reference');
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colour must be a 6-digit hex value');
+const percent = z.number().min(0).max(100);
+const signedPercent = z.number().min(-100).max(100);
+
+/**
+ * A4-M — bounded, inspectable direction text. The model may explain choices,
+ * but the server owns the palette values, versions and provenance so no raw
+ * CSS, URL or unbounded prose can enter the composition.
+ */
+const directionText = (max: number) => z.string().min(1).max(max);
+
+export const sceneDirectionSchema = z.object({
+    visualFocus: directionText(300),
+    narrationRelationship: directionText(300),
+    sfxCue: directionText(300),
+});
+export type SceneDirection = z.infer<typeof sceneDirectionSchema>;
+
+export const creativeDirectionSchema = z.object({
+    version: z.literal(CREATIVE_DIRECTION_VERSION),
+    visualIdentity: directionText(500),
+    palette: z.object({
+        colors: z.array(hexColor).min(4).max(4),
+        rationale: directionText(500),
+    }),
+    typography: z.object({
+        profile: z.enum(AD_TYPOGRAPHY_PROFILES),
+        treatment: z.enum(['precision', 'guided', 'editorial']),
+        rationale: directionText(500),
+    }),
+    composition: z.object({
+        structure: directionText(500),
+        backgrounds: directionText(400),
+        pacing: directionText(400),
+        animationLanguage: directionText(500),
+    }),
+    transitions: z.object({
+        primary: motionTransitionTypeSchema,
+        rationale: directionText(500),
+    }),
+    narrationRelationship: directionText(600),
+    sfxPlacement: z
+        .array(
+            z.object({
+                sceneId: z.string().min(1).max(64),
+                source: z.enum(['voiceover', 'music', 'sfx']),
+                cue: directionText(300),
+                placement: directionText(300),
+            })
+        )
+        .min(1)
+        .max(MAX_MOTION_SCENES),
+    finalInstructions: directionText(800),
+    generatedBy: z.enum(['ai', 'fallback']),
+    fallbackReason: directionText(500).optional(),
+});
+export type CreativeDirection = z.infer<typeof creativeDirectionSchema>;
+
+/** The optional model-authored portion; all server-owned fields are omitted. */
+export const creativeDirectionDraftSchema = z.object({
+    visualIdentity: directionText(500).optional(),
+    paletteRationale: directionText(500).optional(),
+    typographyRationale: directionText(500).optional(),
+    structure: directionText(500).optional(),
+    backgrounds: directionText(400).optional(),
+    pacing: directionText(400).optional(),
+    animationLanguage: directionText(500).optional(),
+    transitionRationale: directionText(500).optional(),
+    narrationRelationship: directionText(600).optional(),
+    sfxPlacement: z
+        .array(
+            z.object({
+                sceneId: z.string().min(1).max(64),
+                cue: directionText(300),
+                placement: directionText(300),
+            })
+        )
+        .max(MAX_MOTION_SCENES)
+        .optional(),
+    finalInstructions: directionText(800).optional(),
+});
+export type CreativeDirectionDraft = z.infer<typeof creativeDirectionDraftSchema>;
+
+const positionSchema = z.object({
+    /** Logical start offset in percent — RTL resolves this from the right. */
+    x: percent,
+    y: percent,
+    width: z.number().min(1).max(100),
+    height: z.number().min(1).max(100),
+});
+
+const layerStyleSchema = z.object({
+    color: hexColor.optional(),
+    background: hexColor.optional(),
+    fontSize: z.number().min(8).max(200).optional(),
+    fontWeight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700), z.literal(800)]).optional(),
+    borderRadius: z.number().min(0).max(100).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+});
+
+const transformSchema = z.object({
+    x: signedPercent.default(0),
+    y: signedPercent.default(0),
+    scale: z.number().min(0.1).max(3).default(1),
+    rotation: z.number().min(-180).max(180).default(0),
+    opacity: z.number().min(0).max(1).default(1),
+});
+
+const keyframeSchema = z.object({
+    t: z.number().min(0).max(1),
+    property: motionPropertySchema,
+    value: z.number().min(-360).max(360),
+    easing: motionEasingSchema.default('ease-in-out'),
+});
+
+export const motionLayerSchema = z
+    .object({
+        id: z.string().min(1).max(64),
+        type: motionLayerTypeSchema,
+        z: z.number().int().min(0).max(30),
+        text: z.string().max(MAX_TEXT_LENGTH).optional(),
+        role: motionRoleSchema.optional(),
+        assetRef: objectId.optional(),
+        assetUrl: z.string().url().max(2048).optional(),
+        assetAlt: z.string().max(300).optional(),
+        shape: motionShapeSchema.optional(),
+        icon: motionIconSchema.optional(),
+        position: positionSchema,
+        style: layerStyleSchema.optional(),
+        transform: transformSchema.default({}),
+        entrance: motionEntranceSchema.default('fade'),
+        exit: motionExitSchema.default('fade'),
+        emphasis: motionEmphasisSchema.default('none'),
+        keyframes: z.array(keyframeSchema).max(MAX_KEYFRAMES_PER_LAYER).default([]),
+        /** Seconds into the scene before the layer appears; omitted keeps the old behaviour. */
+        delaySec: z.number().min(0).max(30).optional(),
+    })
+    .superRefine((layer, ctx) => {
+        if (layer.type === 'text' && !layer.text?.trim()) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['text'], message: 'Text layers require text' });
+        }
+        if (layer.type === 'image') {
+            if (!layer.assetRef) {
+                ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['assetRef'], message: 'Image layers require an asset reference' });
+            }
+            if (!layer.assetUrl) {
+                ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['assetUrl'], message: 'Image layers require an asset URL' });
+            }
+        }
+        if (layer.type === 'shape' && !layer.shape) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['shape'], message: 'Shape layers require a shape primitive' });
+        }
+        if (layer.type === 'icon' && !layer.icon) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['icon'], message: 'Icon layers require an icon name' });
+        }
+        if (layer.assetUrl && !isAllowedAssetUrl(layer.assetUrl)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['assetUrl'],
+                message: 'Asset URL host is not allowlisted',
+            });
+        }
+    });
+
+export const motionSceneSchema = z
+    .object({
+        sceneId: z.string().min(1).max(64),
+        sourceSectionId: z.string().min(1).max(64),
+        intent: z.string().min(1).max(300),
+        durationSec: z.number().min(MIN_SCENE_DURATION_SECONDS).max(MAX_SCENE_DURATION_SECONDS),
+        language: z.enum(AD_LANGUAGES),
+        direction: z.enum(AD_DIRECTIONS),
+        layers: z.array(motionLayerSchema).min(1).max(MAX_LAYERS_PER_SCENE),
+        transitionIn: z.object({
+            type: motionTransitionTypeSchema.default('fade'),
+            durationSec: z.number().min(0).max(2).default(0.4),
+        }).default({}),
+        transitionOut: z.object({
+            type: motionTransitionTypeSchema.default('fade'),
+            durationSec: z.number().min(0).max(2).default(0.4),
+        }).default({}),
+        /** A4-M — per-scene explanation of the chosen visual and sound cues. */
+        directionNotes: sceneDirectionSchema.optional(),
+    })
+    .superRefine((scene, ctx) => {
+        const ids = new Set<string>();
+        for (const layer of scene.layers) {
+            if (ids.has(layer.id)) {
+                ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['layers'], message: `Duplicate layer id: ${layer.id}` });
+            }
+            ids.add(layer.id);
+        }
+    });
+
+export type MotionLayer = z.infer<typeof motionLayerSchema>;
+export type MotionScene = z.infer<typeof motionSceneSchema>;
+
+export const motionProjectSchema = z
+    .object({
+        schemaVersion: z.literal(MOTION_SCHEMA_VERSION),
+        presetLibraryVersion: z.literal(PRESET_LIBRARY_VERSION),
+        promptVersion: z.literal(PROMPT_VERSION),
+        seed: z.string().min(1).max(64),
+        contentLanguage: z.enum(AD_LANGUAGES),
+        direction: z.enum(AD_DIRECTIONS),
+        audioAnalysisRef: z
+            .object({
+                totalDurationSec: z.number().min(0.1).max(600),
+                durationSource: z.enum(['probe', 'fallback']),
+            })
+            .optional(),
+        /**
+         * A4-M — optional so pre-A4-M compositions keep their exact stored
+         * shape (and therefore their existing compositionHash).
+         */
+        creativeDirection: creativeDirectionSchema.optional(),
+        scenes: z.array(motionSceneSchema).min(1).max(MAX_MOTION_SCENES),
+        totalDurationSec: z.number().min(0.5).max(MAX_AD_DURATION_SECONDS),
+        generatedBy: z.enum(['ai', 'fallback']),
+    })
+    .superRefine((project, ctx) => {
+        const ids = new Set<string>();
+        let sum = 0;
+        for (const scene of project.scenes) {
+            if (ids.has(scene.sceneId)) {
+                ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scenes'], message: `Duplicate scene id: ${scene.sceneId}` });
+            }
+            ids.add(scene.sceneId);
+            sum += scene.durationSec;
+            if (scene.language !== project.contentLanguage) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['scenes'],
+                    message: `Scene ${scene.sceneId} language does not match the project language`,
+                });
+            }
+            if (scene.direction !== project.direction) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    path: ['scenes'],
+                    message: `Scene ${scene.sceneId} direction does not match the project direction`,
+                });
+            }
+        }
+        if (Math.abs(sum - project.totalDurationSec) > 0.05) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ['totalDurationSec'],
+                message: `Scene durations sum to ${sum.toFixed(2)}s, not ${project.totalDurationSec.toFixed(2)}s`,
+            });
+        }
+    });
+
+export type MotionProject = z.infer<typeof motionProjectSchema>;
+
+/**
+ * The AI response contract. The wrapper (versions, seed, generatedBy) is
+ * owned by the server; the model supplies scenes only.
+ */
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Host the director may use as a stand-in; the server swaps in the real asset URL. */
+const DIRECTOR_IMAGE_PLACEHOLDER_URL = 'https://images.unsplash.com/placeholder';
+
+/**
+ * The model is told never to emit URLs, colours or server-owned fields, so a
+ * strict parse rejected nearly every reply (image layers without an assetUrl,
+ * null transitions, empty text layers) and the whole ad fell back to the
+ * deterministic composition. This repairs only what the server owns or can
+ * rebuild, drops layers that are unusable, and leaves the strict scene schema
+ * to decide everything else. normalizeScenes still rewrites assetUrl from the
+ * referenced project image and drops layers whose reference does not match.
+ */
+const sanitizeDirectorResponse = (input: unknown): unknown => {
+    if (!isPlainRecord(input) || !Array.isArray(input.scenes)) return input;
+    const scenes = input.scenes
+        .filter(isPlainRecord)
+        .map((scene) => {
+            const next: Record<string, unknown> = { ...scene };
+            if (!isPlainRecord(next.transitionIn)) delete next.transitionIn;
+            if (!isPlainRecord(next.transitionOut)) delete next.transitionOut;
+            const layers = Array.isArray(scene.layers) ? scene.layers : [];
+            next.layers = layers
+                .filter(isPlainRecord)
+                .map((layer, index) => {
+                    const fixed: Record<string, unknown> = { ...layer, id: `layer-${index + 1}` };
+                    if (fixed.type === 'image' && !fixed.assetUrl) {
+                        fixed.assetUrl = DIRECTOR_IMAGE_PLACEHOLDER_URL;
+                    }
+                    if (fixed.type === 'shape' && !fixed.shape) fixed.shape = 'rounded';
+                    // A background layer is a full-bleed wash; a partial one paints a dark panel over the photo.
+                    if (fixed.type === 'background') fixed.position = { x: 0, y: 0, width: 100, height: 100 };
+                    // Empty copy is refilled from the script section in normalizeScenes.
+                    if (fixed.type === 'text' && !(typeof fixed.text === 'string' && fixed.text.trim())) {
+                        fixed.text = '\u2026';
+                    }
+                    return fixed;
+                })
+                .filter((layer) => {
+                    if (layer.type === 'image') return typeof layer.assetRef === 'string';
+                    return true;
+                })
+                .filter((layer) => motionLayerSchema.safeParse(layer).success);
+            return next;
+        })
+        .filter((scene) => Array.isArray(scene.layers) && scene.layers.length > 0);
+    return { ...input, scenes };
+};
+
+const strictMotionDirectorResponseSchema = z.object({
+    scenes: z.array(motionSceneSchema).min(1).max(MAX_MOTION_SCENES),
+    creativeDirection: creativeDirectionDraftSchema.optional(),
+});
+export type MotionDirectorResponse = z.infer<typeof strictMotionDirectorResponseSchema>;
+
+// The cast keeps the schema's input and output types equal, as generateValidated expects.
+export const motionDirectorResponseSchema = z.preprocess(
+    sanitizeDirectorResponse,
+    strictMotionDirectorResponseSchema
+) as unknown as z.ZodType<MotionDirectorResponse>;
+
+export const audioAnalysisSegmentSchema = z.object({
+    sceneId: z.string().min(1).max(64),
+    startSec: z.number().min(0),
+    endSec: z.number().min(0),
+    text: z.string().max(2000),
+    confidence: z.number().min(0).max(1),
+    timingPrecision: z.enum(['word', 'segment', 'scene']),
+});
+
+export const audioAnalysisSchema = z.object({
+    totalDurationSec: z.number().min(0.1).max(600),
+    durationSource: z.enum(['probe', 'fallback']),
+    segments: z.array(audioAnalysisSegmentSchema).min(1).max(MAX_MOTION_SCENES),
+    wordTimings: z
+        .array(
+            z.object({
+                token: z.string().min(1).max(100),
+                startSec: z.number().min(0),
+                endSec: z.number().min(0),
+            })
+        )
+        .max(5000)
+        .optional(),
+});
+export type AudioAnalysis = z.infer<typeof audioAnalysisSchema>;
+
+/**
+ * Parse a composition from storage or an AI response. The caller decides
+ * whether a failure is a 422 (user data) or a fallback trigger (model data).
+ */
+export const parseMotionProject = (value: unknown) => motionProjectSchema.safeParse(value);
+
+/**
+ * A compact, stable description used for the composition hash. Sorting keys
+ * makes the hash independent of object insertion order.
+ */
+export const stableStringify = (value: unknown): string => {
+    if (value === null || typeof value !== 'object') return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
+};
+
+// delaySec is optional: when set, a layer appears that many seconds into its scene.

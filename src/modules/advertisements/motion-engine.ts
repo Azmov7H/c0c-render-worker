@@ -1,0 +1,609 @@
+import type { MotionLayer, MotionProject, MotionScene } from './motion.schema';
+import { applyCreativeDirectionToMotion } from './creative-direction';
+import type { Identity } from './identity';
+import { MOTION_ICON_PATHS } from './motion-icons';
+
+/**
+ * A4-M — the pure motion engine.
+ *
+ * One HTML document is produced from the typed composition. The preview embeds
+ * it in a sandboxed iframe; the worker loads the same document in Chromium and
+ * calls `window.__seek(t)` before each screenshot. Preview and render therefore
+ * share the exact evaluator — the only difference is whether the player loop
+ * runs.
+ *
+ * Security properties:
+ *  - user/model text is HTML-escaped once, at generation;
+ *  - colours and URLs were validated by the composition schema;
+ *  - no `eval`, no `innerHTML` from user data, no generated JavaScript;
+ *  - the document contains no network calls beyond `<img src>` for allowlisted
+ *    assets.
+ */
+export interface MotionRenderOptions {
+    width: number;
+    height: number;
+    fps: number;
+    autoplay: boolean;
+    watermark: boolean;
+    /** BCP-47 tag for the document; defaults to the composition language. */
+    lang?: string;
+    /** Optional voice-synced captions; omitted keeps the output unchanged. */
+    captions?: CaptionChunk[];
+    /**
+     * Optional brand identity. When present the document gains an animated
+     * background, an intro card and a progress bar, and every scene and
+     * caption is shifted by the intro length. Omitted, the output is unchanged.
+     */
+    identity?: Identity;
+    /** Title shown on the intro card; defaults to the identity brand name. */
+    introTitle?: string;
+    /** Intro length in seconds (default 2.4); only used with `identity`. */
+    introSec?: number;
+}
+
+export interface CaptionChunk {
+    startSec: number;
+    endSec: number;
+    text: string;
+}
+
+const CAPTION_MAX_CHARS = 38;
+
+/** Splits each voiced segment into short caption chunks timed by text length. */
+export const buildCaptionChunks = (
+    segments: ReadonlyArray<{ startSec: number; endSec: number; text: string }> | undefined
+): CaptionChunk[] => {
+    const out: CaptionChunk[] = [];
+    for (const seg of segments ?? []) {
+        const words = String(seg.text ?? '').split(/\s+/).filter(Boolean);
+        const span = seg.endSec - seg.startSec;
+        if (!words.length || !(span > 0)) continue;
+        const groups: string[][] = [[]];
+        for (const w of words) {
+            const cur = groups[groups.length - 1];
+            if (cur.length && cur.join(' ').length + 1 + w.length > CAPTION_MAX_CHARS) groups.push([w]);
+            else cur.push(w);
+        }
+        const total = words.length;
+        let used = 0;
+        for (const g of groups) {
+            const start = seg.startSec + (span * used) / total;
+            used += g.length;
+            const end = seg.startSec + (span * used) / total;
+            out.push({ startSec: start, endSec: end, text: g.join(' ') });
+        }
+    }
+    return out;
+};
+
+const HTML_ESCAPES: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+};
+
+export const escapeHtml = (value: string): string =>
+    String(value).replace(/[&<>"']/g, (character) => HTML_ESCAPES[character] ?? character);
+
+const clamp = (value: number, min: number, max: number): number =>
+    Math.min(max, Math.max(min, value));
+
+const safeNumber = (value: number, fallback = 0): number =>
+    Number.isFinite(value) ? value : fallback;
+
+const fontStack = (language: 'ar' | 'en'): string =>
+    language === 'ar'
+        ? "'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif"
+        : "'Inter', 'Segoe UI', Helvetica, Arial, sans-serif";
+
+const roleFontSize = (layer: MotionLayer): number => {
+    if (layer.style?.fontSize) return layer.style.fontSize;
+    switch (layer.role) {
+        case 'headline':
+            return 72;
+        case 'label':
+            return 28;
+        case 'caption':
+            return 24;
+        case 'badge':
+            return 24;
+        case 'body':
+        default:
+            return 38;
+    }
+};
+
+const shapeRadius = (layer: MotionLayer): string => {
+    if (layer.style?.borderRadius !== undefined) return `${layer.style.borderRadius}%`;
+    switch (layer.shape) {
+        case 'circle':
+            return '50%';
+        case 'rounded':
+            return '24px';
+        case 'blob':
+            return '42% 58% 61% 39% / 45% 38% 62% 55%';
+        case 'line':
+            return '2px';
+        default:
+            return '18px';
+    }
+};
+
+const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+    const style = layer.style ?? {};
+    if (layer.type === 'image') {
+        const url = escapeHtml(layer.assetUrl ?? '');
+        const alt = escapeHtml(layer.assetAlt ?? '');
+        return `<img class="ad-image" src="${url}" alt="${alt}" draggable="false" decoding="sync" />`;
+    }
+    if (layer.type === 'text') {
+        const color = style.color ?? '#ffffff';
+        const fontSize = roleFontSize(layer);
+        const weight = style.fontWeight ?? (layer.role === 'headline' ? 800 : 500);
+        const align = language === 'ar' ? 'right' : 'left';
+        return `<div class="ad-text" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};">${escapeHtml(layer.text ?? '')}</div>`;
+    }
+    if (layer.type === 'shape' || layer.type === 'background') {
+        const background = style.background ?? '#5D61EF';
+        return `<div class="ad-shape" style="background:${background};border-radius:${shapeRadius(layer)};"></div>`;
+    }
+    if (layer.type === 'line') {
+        const background = style.background ?? style.color ?? '#ffffff';
+        return `<div class="ad-line" style="background:${background};"></div>`;
+    }
+    if (layer.type === 'icon' && layer.icon) {
+        const color = style.color ?? '#ffffff';
+        const paths = MOTION_ICON_PATHS[layer.icon]
+            .map((d) => `<path data-draw="1" d="${d}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"></path>`)
+            .join('');
+        return `<svg class="ad-icon" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    }
+    return '';
+};
+
+const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+    const style = layer.style ?? {};
+    const opacity = clamp(style.opacity ?? 1, 0, 1);
+    const overflow = layer.type === 'text' ? 'visible' : 'hidden';
+    const radius = layer.type === 'image' ? '18px' : '0';
+    return [
+        `<div class="ad-layer" data-layer="${escapeHtml(layer.id)}"`,
+        ` style="inset-inline-start:${layer.position.x}%;top:${layer.position.y}%;`,
+        `width:${layer.position.width}%;height:${layer.position.height}%;`,
+        `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
+        layerContent(layer, language),
+        '</div>',
+    ].join('');
+};
+
+const sceneHtml = (scene: MotionScene, language: 'ar' | 'en'): string =>
+    [
+        `<section class="ad-scene" data-scene="${escapeHtml(scene.sceneId)}" dir="${scene.direction}"`,
+        ` style="display:none;" aria-label="${escapeHtml(scene.intent)}">`,
+        ...scene.layers
+            .slice()
+            .sort((a, b) => a.z - b.z)
+            .map((layer) => layerHtml(layer, language)),
+        '</section>',
+    ].join('');
+
+interface SerializedLayer {
+    id: string;
+    delay: number;
+    entrance: MotionLayer['entrance'];
+    exit: MotionLayer['exit'];
+    emphasis: MotionLayer['emphasis'];
+    tx: number;
+    ty: number;
+    scale: number;
+    rotation: number;
+    opacity: number;
+    keyframes: MotionLayer['keyframes'];
+}
+
+interface SerializedScene {
+    id: string;
+    start: number;
+    duration: number;
+    transitionIn: MotionScene['transitionIn'];
+    transitionOut: MotionScene['transitionOut'];
+    layers: SerializedLayer[];
+}
+
+const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[] => {
+    let cursor = offsetSec;
+    return motion.scenes.map((scene) => {
+        const serialized: SerializedScene = {
+            id: scene.sceneId,
+            start: Number(cursor.toFixed(4)),
+            duration: scene.durationSec,
+            transitionIn: scene.transitionIn,
+            transitionOut: scene.transitionOut,
+            layers: scene.layers.map((layer) => ({
+                id: layer.id,
+                delay: clamp(safeNumber(layer.delaySec ?? 0), 0, 30),
+                entrance: layer.entrance,
+                exit: layer.exit,
+                emphasis: layer.emphasis,
+                tx: safeNumber(layer.transform.x),
+                ty: safeNumber(layer.transform.y),
+                scale: safeNumber(layer.transform.scale, 1),
+                rotation: safeNumber(layer.transform.rotation),
+                opacity: safeNumber(layer.transform.opacity, 1),
+                keyframes: layer.keyframes.map((keyframe) => ({
+                    t: clamp(safeNumber(keyframe.t), 0, 1),
+                    property: keyframe.property,
+                    value: safeNumber(keyframe.value),
+                    easing: keyframe.easing,
+                })),
+            })),
+        };
+        cursor += scene.durationSec;
+        return serialized;
+    });
+};
+
+/**
+ * The evaluator, embedded as a string so the document is self-contained.
+ * It is deliberately plain ES5-compatible JavaScript: no bundler, no imports,
+ * no runtime dependency inside the worker page.
+ */
+const PLAYER_SCRIPT = String.raw`
+(function () {
+  var scenes = window.__AD_SCENES__ || [];
+  var duration = window.__AD_DURATION__ || 0;
+  var autoplay = window.__AD_AUTOPLAY__ !== false;
+  var startTime = null;
+  var rafId = null;
+
+  function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+  function ease(name, p) {
+    if (name === 'ease-in') return p * p;
+    if (name === 'ease-out') return 1 - (1 - p) * (1 - p);
+    if (name === 'ease-in-out') return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    return p;
+  }
+
+  function keyframeValue(layer, property, p, fallback) {
+    var frames = [];
+    for (var i = 0; i < layer.keyframes.length; i += 1) {
+      if (layer.keyframes[i].property === property) frames.push(layer.keyframes[i]);
+    }
+    if (!frames.length) return fallback;
+    frames.sort(function (a, b) { return a.t - b.t; });
+    if (p <= frames[0].t) return frames[0].value;
+    if (p >= frames[frames.length - 1].t) return frames[frames.length - 1].value;
+    for (var j = 0; j < frames.length - 1; j += 1) {
+      var a = frames[j];
+      var b = frames[j + 1];
+      if (p >= a.t && p <= b.t) {
+        var span = b.t - a.t;
+        var local = span <= 0 ? 1 : (p - a.t) / span;
+        return a.value + (b.value - a.value) * ease(b.easing, local);
+      }
+    }
+    return fallback;
+  }
+
+  function applyScene(scene, t) {
+    var node = document.querySelector('[data-scene="' + scene.id + '"]');
+    if (!node) return;
+    var local = t - scene.start;
+    var active = local >= -0.0001 && local < scene.duration + 0.0001;
+    if (!active) {
+      node.style.display = 'none';
+      return;
+    }
+    node.style.display = 'block';
+
+    var opacity = 1;
+    var translate = 0;
+    var scale = 1;
+    var clip = '';
+
+    var inDuration = scene.transitionIn.type === 'cut' ? 0 : Math.max(0.001, scene.transitionIn.durationSec);
+    if (inDuration > 0 && local < inDuration) {
+      var inProgress = clamp(local / inDuration, 0, 1);
+      if (scene.transitionIn.type === 'fade' || scene.transitionIn.type === 'dissolve') opacity = inProgress;
+      if (scene.transitionIn.type === 'slide') translate = (1 - inProgress) * 8;
+      if (scene.transitionIn.type === 'zoom') scale = 0.94 + 0.06 * inProgress;
+      if (scene.transitionIn.type === 'push') translate = (1 - inProgress) * 100;
+      if (scene.transitionIn.type === 'wipe') clip = 'inset(0 ' + ((1 - inProgress) * 100) + '% 0 0)';
+    }
+
+    var outDuration = scene.transitionOut.type === 'cut' ? 0 : Math.max(0.001, scene.transitionOut.durationSec);
+    var remaining = scene.duration - local;
+    if (outDuration > 0 && remaining < outDuration) {
+      var outProgress = clamp(remaining / outDuration, 0, 1);
+      if (scene.transitionOut.type === 'fade' || scene.transitionOut.type === 'dissolve') opacity *= outProgress;
+      if (scene.transitionOut.type === 'slide') translate -= (1 - outProgress) * 8;
+      if (scene.transitionOut.type === 'zoom') scale *= 0.94 + 0.06 * outProgress;
+      if (scene.transitionOut.type === 'push') translate -= (1 - outProgress) * 100;
+      if (scene.transitionOut.type === 'wipe') clip = 'inset(0 0 0 ' + ((1 - outProgress) * 100) + '%)';
+    }
+
+    node.style.clipPath = clip;
+    node.style.opacity = String(clamp(opacity, 0, 1));
+    node.style.transform = 'translate3d(' + translate + '%, 0, 0) scale(' + scale + ')';
+
+    for (var i = 0; i < scene.layers.length; i += 1) {
+      applyLayer(scene.id, scene.layers[i], local, scene.duration);
+    }
+  }
+
+  function applyLayer(sceneId, layer, local, sceneDuration) {
+    var node = document.querySelector('[data-scene="' + sceneId + '"] [data-layer="' + layer.id + '"]');
+    if (!node) return;
+    var p = clamp(local / sceneDuration, 0, 1);
+    var lt = local - (layer.delay || 0);
+    if (lt < 0) { node.style.opacity = '0'; return; }
+    var inDuration = Math.min(0.6, sceneDuration * 0.25);
+    var outDuration = Math.min(0.6, sceneDuration * 0.25);
+    var opacity = layer.opacity;
+    var tx = layer.tx;
+    var ty = layer.ty;
+    var scale = layer.scale;
+    var rotation = layer.rotation;
+    var blur = 0;
+
+    if (inDuration > 0 && lt < inDuration) {
+      var enter = ease('ease-out', clamp(lt / inDuration, 0, 1));
+      if (layer.entrance === 'fade') opacity *= enter;
+      if (layer.entrance === 'rise') { ty += (1 - enter) * 6; opacity *= enter; }
+      if (layer.entrance === 'slide-start') { tx -= (1 - enter) * 10; opacity *= enter; }
+      if (layer.entrance === 'slide-end') { tx += (1 - enter) * 10; opacity *= enter; }
+      if (layer.entrance === 'slide-up') { ty += (1 - enter) * 12; opacity *= enter; }
+      if (layer.entrance === 'slide-down') { ty -= (1 - enter) * 12; opacity *= enter; }
+      if (layer.entrance === 'pop') { scale *= 0.6 + 0.4 * enter + 0.08 * Math.sin(enter * Math.PI); opacity *= Math.min(1, enter * 2); }
+      if (layer.entrance === 'scale') { scale *= 0.9 + 0.1 * enter; opacity *= enter; }
+      if (layer.entrance === 'blur') { blur = (1 - enter) * 12; opacity *= enter; }
+    }
+
+    var remaining = sceneDuration - local;
+    if (outDuration > 0 && remaining < outDuration) {
+      var exit = ease('ease-in', clamp(remaining / outDuration, 0, 1));
+      if (layer.exit === 'fade') opacity *= exit;
+      if (layer.exit === 'sink') { ty -= (1 - exit) * 5; opacity *= exit; }
+      if (layer.exit === 'slide-start') { tx += (1 - exit) * 8; opacity *= exit; }
+      if (layer.exit === 'slide-end') { tx -= (1 - exit) * 8; opacity *= exit; }
+      if (layer.exit === 'slide-up') { ty -= (1 - exit) * 12; opacity *= exit; }
+      if (layer.exit === 'slide-down') { ty += (1 - exit) * 12; opacity *= exit; }
+      if (layer.exit === 'scale') { scale *= 0.9 + 0.1 * exit; opacity *= exit; }
+      if (layer.exit === 'blur') { blur = (1 - exit) * 10; opacity *= exit; }
+    }
+
+    if (layer.emphasis === 'pulse') scale *= 1 + 0.025 * Math.sin(p * Math.PI * 4);
+    if (layer.emphasis === 'float') ty += 1.4 * Math.sin(p * Math.PI * 2);
+    if (layer.emphasis === 'ken-burns') scale *= 1 + 0.08 * p;
+
+    tx = keyframeValue(layer, 'x', p, tx);
+    ty = keyframeValue(layer, 'y', p, ty);
+    scale = keyframeValue(layer, 'scale', p, scale);
+    rotation = keyframeValue(layer, 'rotation', p, rotation);
+    opacity = keyframeValue(layer, 'opacity', p, opacity);
+
+    var drawPaths = node.querySelectorAll('.ad-icon [data-draw]');
+    if (drawPaths.length) {
+      var drawn = ease('ease-out', clamp(local / Math.max(0.2, Math.min(0.9, sceneDuration * 0.4)), 0, 1));
+      for (var d = 0; d < drawPaths.length; d += 1) {
+        drawPaths[d].style.strokeDashoffset = String(1 - drawn);
+        drawPaths[d].style.opacity = drawn > 0.001 ? '1' : '0';
+      }
+    }
+
+    node.style.opacity = String(clamp(opacity, 0, 1));
+    node.style.transform = 'translate3d(' + tx + '%, ' + ty + '%, 0) scale(' + scale + ') rotate(' + rotation + 'deg)';
+    node.style.filter = blur > 0.01 ? 'blur(' + blur.toFixed(2) + 'px)' : 'none';
+  }
+
+  var captionNode = document.getElementById('ad-captions');
+  var captionList = window.__AD_CAPTIONS__ || [];
+  var captionShown = -2;
+  var captionWord = -2;
+  function applyCaption(time) {
+    if (!captionNode) return;
+    var idx = -1;
+    for (var c = 0; c < captionList.length; c += 1) {
+      if (time >= captionList[c].startSec && time < captionList[c].endSec) { idx = c; break; }
+    }
+    if (idx < 0) {
+      if (captionShown !== -1) { captionNode.innerHTML = ''; captionNode.style.opacity = '0'; captionShown = -1; captionWord = -2; }
+      return;
+    }
+    var cap = captionList[idx];
+    var parts = cap.text.split(' ');
+    var p = (time - cap.startSec) / Math.max(cap.endSec - cap.startSec, 0.001);
+    var wi = Math.min(parts.length - 1, Math.floor(p * parts.length));
+    if (captionShown !== idx || captionWord !== wi) {
+      captionNode.innerHTML = parts.map(function (w, k) {
+        var s = document.createElement('span');
+        s.textContent = w;
+        return '<span class="' + (k === wi ? 'hl' : '') + '">' + s.innerHTML + '</span>';
+      }).join(' ');
+      captionNode.style.opacity = '1';
+      captionShown = idx;
+      captionWord = wi;
+    }
+  }
+
+  var introSec = window.__AD_INTRO__ || 0;
+  var bgGlow = document.getElementById('ad-bg-glow');
+  var bgGrid = document.getElementById('ad-bg-grid');
+  var introNode = document.getElementById('ad-intro');
+  var introRule = document.getElementById('ad-intro-rule');
+  var introBrand = document.getElementById('ad-intro-brand');
+  var introTitle = document.getElementById('ad-intro-title');
+  var introBar = document.getElementById('ad-intro-bar');
+  var progressNode = document.getElementById('ad-progress');
+
+  function applyIdentity(time) {
+    if (bgGlow) {
+      bgGlow.style.transform = 'translate3d(' + (Math.sin(time * 0.35) * 6) + '%, ' + (Math.cos(time * 0.27) * 5) + '%, 0)';
+    }
+    if (bgGrid) bgGrid.style.transform = 'translate3d(0, ' + (-((time * 14) % 80)) + 'px, 0)';
+    if (progressNode) {
+      var pr = introSec > 0 ? clamp((time - introSec) / Math.max(duration - introSec, 0.001), 0, 1) : clamp(time / Math.max(duration, 0.001), 0, 1);
+      progressNode.style.transform = 'scaleX(' + pr + ')';
+    }
+    if (!introNode) return;
+    if (time >= introSec) { introNode.style.display = 'none'; return; }
+    introNode.style.display = 'block';
+    var fadeOut = time > introSec - 0.32 ? clamp((time - (introSec - 0.32)) / 0.32, 0, 1) : 0;
+    introNode.style.opacity = String(clamp(1 - fadeOut, 0, 1));
+    var a = ease('ease-out', clamp((time - 0.15) / 0.7, 0, 1));
+    introRule.style.transform = 'scaleX(' + a + ')';
+    var e1 = ease('ease-out', clamp((time - 0.35) / 0.5, 0, 1));
+    introBrand.style.opacity = String(e1);
+    introBrand.style.transform = 'translate3d(0,' + ((1 - e1) * 18) + 'px,0)';
+    var e2 = ease('ease-out', clamp((time - 0.6) / 0.6, 0, 1));
+    introTitle.style.opacity = String(e2);
+    introTitle.style.transform = 'translate3d(0,' + ((1 - e2) * 30) + 'px,0)';
+    var e3 = ease('ease-out', clamp((time - 1.05) / 0.5, 0, 1));
+    introBar.style.transform = 'scaleX(' + e3 + ')';
+  }
+
+  function seek(t) {
+    var time = clamp(Number(t) || 0, 0, Math.max(0, duration - 0.0001));
+    for (var i = 0; i < scenes.length; i += 1) {
+      applyScene(scenes[i], time);
+    }
+    applyIdentity(time);
+    applyCaption(time);
+    window.__AD_CURRENT_TIME__ = time;
+  }
+
+  window.__seek = seek;
+  window.__duration = duration;
+  window.__ready = true;
+  seek(0);
+
+  if (autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var loop = function (now) {
+      if (startTime === null) startTime = now;
+      var elapsed = (now - startTime) / 1000;
+      seek(elapsed % Math.max(duration, 0.001));
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.__pause = function () {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null;
+    autoplay = false;
+  };
+})();
+`;
+
+const identityBackgroundHtml = (): string =>
+    '<div id="ad-bg" class="ad-bg" aria-hidden="true"><div id="ad-bg-glow" class="ad-bg-glow"></div><div id="ad-bg-grid" class="ad-bg-grid"></div></div>';
+
+const identityOverlayHtml = (identity: Identity, title: string): string =>
+    [
+        '<div id="ad-intro" class="ad-intro" aria-hidden="true">',
+        '<div id="ad-intro-rule" class="ad-intro-rule"></div>',
+        `<div id="ad-intro-brand" class="ad-intro-brand">${escapeHtml(identity.brand)}</div>`,
+        `<div id="ad-intro-title" class="ad-intro-title">${escapeHtml(title)}</div>`,
+        '<div id="ad-intro-bar" class="ad-intro-bar"></div>',
+        '</div>',
+        '<div class="ad-progress-track" aria-hidden="true"><div id="ad-progress" class="ad-progress"></div></div>',
+    ].join('');
+
+const identityCss = (identity: Identity): string => {
+    const p = identity.palette;
+    return `
+  #ad-stage { background: ${p.background}; }
+  .ad-bg { position: absolute; inset: 0; overflow: hidden; background: ${p.background}; }
+  .ad-bg-glow { position: absolute; inset: -20%; background: radial-gradient(circle at 50% 52%, ${p.accent}22 0%, ${p.accent}00 55%); }
+  .ad-bg-grid { position: absolute; inset: -80px 0; background-image: linear-gradient(${p.lineSoft} 1px, transparent 1px); background-size: 100% 80px; opacity: 0.55; }
+  .ad-intro { position: absolute; inset: 0; z-index: 900; display: none; background: ${p.background}; }
+  .ad-intro-rule { position: absolute; left: 0; right: 0; top: 47%; height: 6px; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
+  .ad-intro-brand { position: absolute; left: 8%; right: 8%; top: 41%; text-align: center; font-weight: 700; font-size: calc(var(--stage-h) * 34 / 1920); color: ${p.muted}; opacity: 0; letter-spacing: 0.04em; }
+  .ad-intro-title { position: absolute; left: 8%; right: 8%; top: 50%; text-align: center; font-weight: 800; font-size: calc(var(--stage-h) * 84 / 1920); line-height: 1.2; color: ${p.text}; opacity: 0; }
+  .ad-intro-bar { position: absolute; left: 50%; top: 59%; width: 192px; height: 8px; margin-left: -96px; border-radius: 4px; background: ${p.accent}; transform: scaleX(0); }
+  .ad-progress-track { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 997; background: ${p.line}; }
+  .ad-progress { width: 100%; height: 100%; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
+  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); bottom: auto; top: calc(var(--stage-h) * ${identity.layout.captionBaselineY} / ${identity.layout.height} - 1.4em); }
+  .ad-captions .hl { color: ${p.accent}; }`;
+};
+
+export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOptions): string => {
+    // A4-M — preview and worker share this seam. The persisted direction is
+    // applied to the stored composition at render time without changing its
+    // hash, so a queued render cannot silently ignore reviewer direction.
+    const directed = applyCreativeDirectionToMotion(motion);
+    const identity = options.identity;
+    const introSec = identity ? clamp(safeNumber(options.introSec ?? 2.4, 2.4), 0.5, 6) : 0;
+    const scenes = serializeScenes(directed, introSec);
+    const serialized = JSON.stringify(scenes).replace(/</g, '\\u003c');
+    const lang = options.lang ?? directed.contentLanguage;
+    const watermark = options.watermark
+        ? `<div class="ad-watermark" aria-hidden="true">C0C</div>`
+        : '';
+
+    const shiftedCaptions = (options.captions ?? []).map((chunk) => ({
+        ...chunk,
+        startSec: chunk.startSec + introSec,
+        endSec: chunk.endSec + introSec,
+    }));
+    const captions = shiftedCaptions.length
+        ? JSON.stringify(shiftedCaptions).replace(/</g, '\\u003c')
+        : null;
+    const captionLayer = captions ? `<div id="ad-captions" class="ad-captions" aria-live="off"></div>` : '';
+
+    return `<!doctype html>
+<html lang="${escapeHtml(lang)}" dir="${directed.direction}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Advertisement preview</title>
+<style>
+  :root { --stage-w: ${options.width}px; --stage-h: ${options.height}px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d14; }
+  body { font-family: ${fontStack(motion.contentLanguage)}; }
+  #ad-stage { position: relative; width: var(--stage-w); height: var(--stage-h); margin: 0 auto; overflow: hidden; background: #0b0d14; }
+  .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
+  .ad-layer { position: absolute; will-change: transform, opacity, filter; }
+  .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 18px rgba(0,0,0,0.45); }
+  .ad-shape, .ad-line { width: 100%; height: 100%; }
+  .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
+  .ad-line { height: 3px; align-self: center; }
+  .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+  .ad-captions { position: absolute; left: 6%; right: 6%; bottom: 9%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; }
+  .ad-captions .hl { color: #ffd23f; }
+${identity ? identityCss(identity) : ''}
+  @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="ad-stage" dir="${directed.direction}">
+${identity ? identityBackgroundHtml() : ''}
+${directed.scenes.map((scene) => sceneHtml(scene, directed.contentLanguage)).join('\n')}
+${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand) : ''}
+${captionLayer}
+${watermark}
+</div>
+<script>
+window.__AD_SCENES__ = ${serialized};
+window.__AD_DURATION__ = ${Number((motion.totalDurationSec + introSec).toFixed(4))};
+${introSec > 0 ? `window.__AD_INTRO__ = ${introSec};\n` : ''}
+${captions ? `window.__AD_CAPTIONS__ = ${captions};\n` : ''}window.__AD_AUTOPLAY__ = ${options.autoplay ? 'true' : 'false'};
+${PLAYER_SCRIPT}
+</script>
+</body>
+</html>`;
+};
+
+/**
+ * The preview surface is sandboxed: scripts are allowed (the player needs
+ * them) but same-origin, forms, popups and top navigation are not. Combined
+ * with the escaped document, this is the XSS boundary.
+ */
+export const PREVIEW_SANDBOX = 'allow-scripts';
+
+// Layers with delaySec appear that many seconds into the scene (voice-timed).
