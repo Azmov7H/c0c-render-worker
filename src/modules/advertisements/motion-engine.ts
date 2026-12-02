@@ -99,8 +99,14 @@ const fontStack = (language: 'ar' | 'en'): string =>
         ? "'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif"
         : "'Inter', 'Segoe UI', Helvetica, Arial, sans-serif";
 
+/** Smallest readable size (in 1080p units) for running text; models sometimes ask for tiny text. */
+const MIN_READABLE_SIZE: Partial<Record<NonNullable<MotionLayer['role']>, number>> = { body: 40, caption: 30 };
+
 const roleFontSize = (layer: MotionLayer): number => {
-    if (layer.style?.fontSize) return layer.style.fontSize;
+    if (layer.style?.fontSize) {
+        const floor = layer.role ? MIN_READABLE_SIZE[layer.role] ?? 0 : 0;
+        return Math.max(layer.style.fontSize, floor);
+    }
     switch (layer.role) {
         case 'headline':
             return 72;
@@ -142,7 +148,7 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     if (layer.type === 'text') {
         const color = style.color ?? '#ffffff';
         const fontSize = roleFontSize(layer);
-        const weight = style.fontWeight ?? (layer.role === 'headline' ? 800 : 500);
+        const weight = Math.max(style.fontWeight ?? (layer.role === 'headline' ? 800 : 500), layer.role === 'body' || layer.role === 'caption' ? 600 : 0);
         const align = language === 'ar' ? 'right' : 'left';
         return `<div class="ad-text" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};">${escapeHtml(layer.text ?? '')}</div>`;
     }
@@ -577,7 +583,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
-  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 18px rgba(0,0,0,0.45); }
+  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 18px rgba(0,0,0,0.6); }
   .ad-shape, .ad-line { width: 100%; height: 100%; }
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
