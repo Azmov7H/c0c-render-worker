@@ -1,5 +1,6 @@
 import type { MotionLayer, MotionProject, MotionScene } from './motion.schema';
 import { applyCreativeDirectionToMotion } from './creative-direction';
+import { keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 
@@ -231,7 +232,9 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
                 ty: safeNumber(layer.transform.y),
                 scale: safeNumber(layer.transform.scale, 1),
                 rotation: safeNumber(layer.transform.rotation),
-                opacity: safeNumber(layer.transform.opacity, 1),
+                // style.opacity is the layer's static opacity (scrims, tints); the seek loop
+                // rewrites node opacity each frame, so it has to be folded in here or it is lost.
+                opacity: safeNumber(layer.transform.opacity, 1) * clamp(safeNumber(layer.style?.opacity ?? 1, 1), 0, 1),
                 keyframes: layer.keyframes.map((keyframe) => ({
                     t: clamp(safeNumber(keyframe.t), 0, 1),
                     property: keyframe.property,
@@ -534,7 +537,12 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     // A4-M — preview and worker share this seam. The persisted direction is
     // applied to the stored composition at render time without changing its
     // hash, so a queued render cannot silently ignore reviewer direction.
-    const directed = applyCreativeDirectionToMotion(motion);
+    const palettedMotion = applyCreativeDirectionToMotion(motion);
+    // A scene photo must not be hidden by an opaque same-depth backdrop (black video).
+    const directed = {
+        ...palettedMotion,
+        scenes: palettedMotion.scenes.map((scene) => ({ ...scene, layers: keepImageAboveBackdrop(scene.layers) })),
+    };
     const identity = options.identity;
     const introSec = identity ? clamp(safeNumber(options.introSec ?? 2.4, 2.4), 0.5, 6) : 0;
     const scenes = serializeScenes(directed, introSec);
