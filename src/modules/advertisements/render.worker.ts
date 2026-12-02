@@ -275,7 +275,7 @@ const buildAudioMixArgs = (
     const labels = layers.map((_, index) => `[a${index}]`).join('');
     const filter = [
         ...streams,
-        `${labels}amix=inputs=${layers.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95[aout]`,
+        `${labels}amix=inputs=${layers.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95,apad,atrim=0:${trimSec},asetpts=PTS-STARTPTS[aout]`,
     ].join(';');
     return {
         inputs: layers.flatMap((layer) => ['-i', layer.path]),
