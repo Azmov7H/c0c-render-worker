@@ -1,6 +1,6 @@
 import type { MotionLayer, MotionProject, MotionScene } from './motion.schema';
 import { applyCreativeDirectionToMotion } from './creative-direction';
-import { keepImageAboveBackdrop } from './motion-layers';
+import { cleanSceneLayers, keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 
@@ -551,7 +551,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     // A scene photo must not be hidden by an opaque same-depth backdrop (black video).
     const directed = {
         ...palettedMotion,
-        scenes: palettedMotion.scenes.map((scene) => ({ ...scene, layers: keepImageAboveBackdrop(scene.layers) })),
+        scenes: palettedMotion.scenes.map((scene) => ({ ...scene, layers: keepImageAboveBackdrop(cleanSceneLayers(scene.layers)) })),
     };
     const identity = options.identity;
     const introSec = identity ? clamp(safeNumber(options.introSec ?? 2.4, 2.4), 0.5, 6) : 0;
