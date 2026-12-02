@@ -150,7 +150,12 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         const fontSize = roleFontSize(layer);
         const weight = Math.max(style.fontWeight ?? (layer.role === 'headline' ? 800 : 500), layer.role === 'body' || layer.role === 'caption' ? 700 : 0);
         const align = language === 'ar' ? 'right' : 'left';
-        return `<div class="ad-text" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};">${escapeHtml(layer.text ?? '')}</div>`;
+        const text = String(layer.text ?? '');
+        // A single-word layer (a kinetic headline token) must never wrap: when the
+        // composer's width estimate comes up short, wrapping would break the word
+        // and strand an orphan letter (e.g. a lone "ي") on the next line.
+        const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
+        return `<div class="ad-text" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
         const background = style.background ?? '#5D61EF';
