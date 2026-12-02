@@ -559,7 +559,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const serialized = JSON.stringify(scenes).replace(/</g, '\\u003c');
     const lang = options.lang ?? directed.contentLanguage;
     const watermark = options.watermark
-        ? `<div class="ad-watermark" aria-hidden="true">C0C</div>`
+        ? `<div class="ad-watermark" aria-hidden="true">Avyra</div>`
         : '';
 
     const shiftedCaptions = (options.captions ?? []).map((chunk) => ({
