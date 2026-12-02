@@ -486,6 +486,7 @@ export const executeRenderJob = async (
         const startedAt = Date.now();
         logger.info(`render job ${jobId}: page ready, capturing ${totalFrames} frames`);
         let poster: Buffer | null = null;
+        const posterFrame = Math.min(Math.round(job.config.fps * 1.5), Math.floor(totalFrames / 4));
         const ffmpegArgs = [
             '-y',
             '-hide_banner',
@@ -538,7 +539,8 @@ export const executeRenderJob = async (
                     }),
                     frame
                 );
-                if (!poster) poster = screenshot;
+                // Frame 0 is usually the fade-in from black: take the poster a moment into the video.
+                if (frame === posterFrame || (!poster && frame === totalFrames - 1)) poster = screenshot;
                 await writeFrame(stdin, screenshot);
 
                 if (frame % 60 === 0 || frame === totalFrames - 1) {
