@@ -5,7 +5,6 @@ import {
     AD_LANGUAGES,
     AD_TYPOGRAPHY_PROFILES,
     AD_VISUAL_STYLES,
-    MAX_AD_DURATION_SECONDS,
     MAX_KEYFRAMES_PER_LAYER,
     MAX_LAYERS_PER_SCENE,
     MAX_MOTION_SCENES,
@@ -318,7 +317,7 @@ export const motionProjectSchema = z
          */
         creativeDirection: creativeDirectionSchema.optional(),
         scenes: z.array(motionSceneSchema).min(1).max(MAX_MOTION_SCENES),
-        totalDurationSec: z.number().min(0.5).max(MAX_AD_DURATION_SECONDS),
+        totalDurationSec: z.number().min(0.5),
         generatedBy: z.enum(['ai', 'fallback']),
     })
     .superRefine((project, ctx) => {
