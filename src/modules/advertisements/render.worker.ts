@@ -33,6 +33,7 @@ import { AudioSuggestion } from '../audio/audio.model';
 import { Project } from '../projects/projects.model';
 import { logger } from '../../shared/utils/logger';
 import { storageService } from '../../shared/services/storage.service';
+import { AdvertisementRenderJob } from './advertisements.model';
 import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 import { renderService } from './render-queue';
@@ -408,6 +409,205 @@ export const brandNameFor = async (ad: { projectId?: unknown }): Promise<string 
     return title ? title.slice(0, 80) : null;
 };
 
+/**
+ * Merge job: join the finished chunk MP4s of one chunked render (lossless concat, stream copy)
+ * and lay the whole-video audio mix on top. This job, not any chunk job, completes the
+ * advertisement. The poster of the first chunk is reused: frame 0 of the joined video is the
+ * same frame the first chunk rendered.
+ */
+const executeMergeJob = async (
+    job: IAdvertisementRenderJob,
+    ad: NonNullable<Awaited<ReturnType<typeof advertisementsRepository.findById>>>,
+    directory: string
+): Promise<void> => {
+    const jobId = String(job._id);
+    const chunkMeta = job.config.chunk as { index: number; count: number; groupId: string };
+    const parsed = parseMotionProject(ad.motionProject);
+    if (!parsed.success) {
+        throw Object.assign(new Error('The composition is no longer valid'), {
+            code: 'MOTION_COMPOSITION_INVALID',
+            retryable: false,
+        });
+    }
+    const motion: MotionProject = parsed.data;
+    if (compositionHash(motion) !== job.config.compositionHash) {
+        throw Object.assign(
+            new Error('The composition changed after this render was queued; start a new render.'),
+            { code: 'COMPOSITION_CHANGED', retryable: false }
+        );
+    }
+
+    const groupJobs = await AdvertisementRenderJob.find({
+        advertisementId: ad._id,
+        isDeleted: false,
+        'config.chunk.groupId': chunkMeta.groupId,
+        'config.chunk.merge': { $ne: true },
+    })
+        .sort({ 'config.chunk.index': 1 })
+        .lean();
+    const done = groupJobs.filter((candidate) => candidate.status === 'completed' && candidate.output?.mp4Url);
+    const missing: number[] = [];
+    for (let index = 0; index < chunkMeta.count; index += 1) {
+        if (!done.some((candidate) => candidate.config.chunk?.index === index)) missing.push(index);
+    }
+    if (missing.length > 0) {
+        throw Object.assign(
+            new Error(`Waiting for chunk render(s) ${missing.join(', ')} of group ${chunkMeta.groupId}`),
+            { code: 'CHUNKS_INCOMPLETE', retryable: true }
+        );
+    }
+
+    await renderService.progress(jobId, { percent: 5, stage: 'merging', frame: 0, totalFrames: chunkMeta.count });
+
+    const chunkPaths: string[] = [];
+    for (const chunkJob of done) {
+        const fetched = await storageService.fetchVideoBuffer(chunkJob.output!.mp4Url!, {
+            timeoutMs: 60_000,
+            maxBytes: 200 * 1024 * 1024,
+        });
+        const chunkPath = join(directory, `chunk-${chunkJob.config.chunk!.index}.mp4`);
+        await writeFile(chunkPath, fetched.buffer);
+        chunkPaths.push(chunkPath);
+    }
+
+    const listPath = join(directory, 'chunks.txt');
+    await writeFile(listPath, chunkPaths.map((chunkPath) => `file '${chunkPath}'`).join('\n'));
+    const joinedPath = join(directory, 'joined.mp4');
+    await runFfmpeg(
+        ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', joinedPath],
+        async (child) => {
+            child.stdin?.end();
+        }
+    );
+
+    // The whole-video audio mix is laid on the joined video here, with the same intro shift the
+    // first chunk rendered, so narration stays in sync with the scenes.
+    const audioLayers = await loadAudioLayers(ad, directory);
+    const brandName = await brandNameFor(ad);
+    const introSec = brandName ? 2.4 : 0;
+    const totalSec = motion.totalDurationSec + introSec;
+    const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
+    const outputPath = join(directory, 'output.mp4');
+    const mergeArgs = audioMix.filter
+        ? [
+              '-y', '-hide_banner', '-loglevel', 'error',
+              '-i', joinedPath,
+              ...audioMix.inputs,
+              '-filter_complex', audioMix.filter,
+              '-c:v', 'copy',
+              ...audioMix.outputs,
+              '-movflags', '+faststart',
+              outputPath,
+          ]
+        : ['-y', '-hide_banner', '-loglevel', 'error', '-i', joinedPath, '-c', 'copy', '-an', '-movflags', '+faststart', outputPath];
+    await runFfmpeg(mergeArgs, async (child) => {
+        child.stdin?.end();
+    });
+
+    const sceneBoundarySec: number[] = [];
+    let elapsed = introSec;
+    for (const scene of motion.scenes.slice(0, -1)) {
+        elapsed += scene.durationSec;
+        if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+    }
+    const validationOptions = {
+        expectedWidth: job.config.width,
+        expectedHeight: job.config.height,
+        expectedFps: job.config.fps,
+        expectedDurationSec: totalSec,
+        expectAudio: audioLayers.length > 0,
+        sceneBoundarySec,
+        timeoutMs: 60_000,
+    };
+
+    await renderService.progress(jobId, { percent: 96, stage: 'validating-video', frame: 0, totalFrames: chunkMeta.count });
+    const localValidation = await validateRenderedVideo(outputPath, validationOptions);
+    const videoBuffer = await readFile(outputPath);
+    const localHash = createHash('sha256').update(videoBuffer).digest('hex');
+
+    let uploadedVideo: { publicId: string } | null = null;
+    try {
+        const video = await storageService.uploadVideoBuffer(videoBuffer, {
+            advertisementId: String(job.advertisementId),
+            jobId,
+            timeoutMs: 180_000,
+        });
+        uploadedVideo = video;
+        const fetched = await storageService.fetchVideoBuffer(video.secureUrl, {
+            timeoutMs: 60_000,
+            maxBytes: 200 * 1024 * 1024,
+        });
+        const remoteBuffer = fetched.buffer;
+        const remoteHash = createHash('sha256').update(remoteBuffer).digest('hex');
+        if (remoteHash !== localHash || fetched.bytes !== videoBuffer.length) {
+            throw Object.assign(new Error('Cloudinary did not return the uploaded MP4 bytes'), {
+                code: 'CLOUDINARY_BYTES_MISMATCH',
+                retryable: true,
+            });
+        }
+        const verifiedPath = join(directory, 'verified.mp4');
+        await writeFile(verifiedPath, remoteBuffer);
+        const verified: ValidatedVideoOutput = await validateRenderedVideo(verifiedPath, validationOptions);
+        const localFrameHashes = localValidation.frameSamples.map((sample) => sample.sha256).join(',');
+        const verifiedFrameHashes = verified.frameSamples.map((sample) => sample.sha256).join(',');
+        if (
+            verified.codec !== localValidation.codec ||
+            verified.pixFmt !== localValidation.pixFmt ||
+            verified.frameCount !== localValidation.frameCount ||
+            verified.durationSec !== localValidation.durationSec ||
+            verified.blackDetectSeconds !== localValidation.blackDetectSeconds ||
+            verifiedFrameHashes !== localFrameHashes
+        ) {
+            throw Object.assign(new Error('The verified Cloudinary MP4 differs from the local render'), {
+                code: 'CLOUDINARY_VALIDATION_MISMATCH',
+                retryable: true,
+            });
+        }
+
+        const completed = await renderService.complete(jobId, {
+            mp4Url: video.secureUrl,
+            posterUrl: done[0]?.output?.posterUrl,
+            publicId: video.publicId,
+            sizeBytes: videoBuffer.length,
+            durationSec: verified.durationSec,
+            width: verified.width,
+            height: verified.height,
+            fps: verified.fps,
+            verification: {
+                verifiedAt: new Date(),
+                source: 'cloudinary',
+                codec: verified.codec,
+                pixFmt: verified.pixFmt,
+                width: verified.width,
+                height: verified.height,
+                fps: verified.fps,
+                durationSec: verified.durationSec,
+                frameCount: verified.frameCount,
+                audioStreams: verified.audioStreams,
+                audioStartDriftSec: verified.audioStartDriftSec,
+                audioDurationDriftSec: verified.audioDurationDriftSec,
+                blackDetectSeconds: verified.blackDetectSeconds,
+                sampledScenes: verified.sampledScenes,
+                localSha256: localHash,
+                remoteSha256: remoteHash,
+                finalUrl: fetched.finalUrl,
+                etag: fetched.etag,
+                contentType: fetched.contentType,
+                frameSamples: verified.frameSamples,
+                remoteBytes: fetched.bytes,
+            },
+        });
+        if (!completed) {
+            logger.warn(`merge job ${jobId} completed after it was cancelled; output discarded`);
+            await storageService.destroy(video.publicId, 'video');
+            uploadedVideo = null;
+        }
+    } catch (error) {
+        if (uploadedVideo) await storageService.destroy(uploadedVideo.publicId, 'video');
+        throw error;
+    }
+};
+
 export const executeRenderJob = async (
     job: IAdvertisementRenderJob
 ): Promise<void> => {
@@ -427,6 +627,10 @@ export const executeRenderJob = async (
         }
         // A chunk job renders its own slice of the composition; everything else about the job
         // (project, brand, config) still comes from the parent advertisement.
+        if (job.config.chunk?.merge) {
+            await executeMergeJob(job, ad, directory);
+            return;
+        }
         const parsed = parseMotionProject(job.motionOverride ?? ad.motionProject);
         if (!parsed.success) {
             throw Object.assign(new Error('The composition is no longer valid'), {
