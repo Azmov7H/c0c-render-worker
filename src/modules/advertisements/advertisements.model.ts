@@ -153,6 +153,8 @@ export interface IAdvertisementRenderJob extends Document {
         height: number;
         compositionHash: string;
         watermark: boolean;
+        /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
+        captions?: boolean;
         /**
          * Present when this job is one piece of a chunked long-video render. Chunk jobs render
          * silently with no branded intro except the first; the merge job (merge: true) joins the
@@ -226,6 +228,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
             watermark: { type: Boolean, default: false },
+            captions: { type: Boolean, default: true },
             chunk: {
                 index: { type: Number, min: 0 },
                 count: { type: Number, min: 1 },

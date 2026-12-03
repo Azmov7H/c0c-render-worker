@@ -671,7 +671,7 @@ export const executeRenderJob = async (
             watermark: job.config.watermark,
             identity,
             introSec,
-            captions: chunk
+            captions: chunk || job.config.captions === false
                 ? []
                 : buildCaptionChunks(
                       (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
