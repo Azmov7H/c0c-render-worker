@@ -9,6 +9,7 @@ import {
     RENDER_HEARTBEAT_STALE_MS,
 } from './advertisements.constants';
 import { AdvertisementProject, AdvertisementRenderJob } from './advertisements.model';
+import { compositionHash } from './composition-hash';
 import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 
@@ -130,6 +131,49 @@ const refundJobQuota = async (
 };
 
 /** The worker seam: claim a job, report progress, finish it. */
+/**
+ * When the last chunk of a group completes, queue the merge job. Created here, not at render
+ * request time, so it never waits on chunks while burning retry attempts. The idempotency key
+ * makes concurrent last-chunk completions create exactly one merge job.
+ */
+const queueMergeJobWhenChunksComplete = async (job: IAdvertisementRenderJob): Promise<void> => {
+    const chunk = job.config.chunk as { index: number; count: number; groupId: string };
+    const groupJobs = await AdvertisementRenderJob.find({
+        advertisementId: job.advertisementId,
+        isDeleted: false,
+        'config.chunk.groupId': chunk.groupId,
+    }).lean();
+    const chunks = groupJobs.filter((candidate) => !candidate.config.chunk?.merge);
+    if (chunks.length < chunk.count || !chunks.every((candidate) => candidate.status === 'completed')) return;
+    if (groupJobs.some((candidate) => candidate.config.chunk?.merge)) return;
+    const ad = await AdvertisementProject.findById(job.advertisementId).lean();
+    if (!ad) return;
+    try {
+        const mergeJob = await AdvertisementRenderJob.create({
+            advertisementId: job.advertisementId,
+            projectId: job.projectId,
+            userId: job.userId,
+            status: 'queued',
+            config: {
+                ...job.config,
+                compositionHash: compositionHash(ad.motionProject as Parameters<typeof compositionHash>[0]),
+                chunk: { index: chunk.count, count: chunk.count, groupId: chunk.groupId, merge: true },
+            },
+            idempotencyKey: `merge-${chunk.groupId}`,
+            attempt: 0,
+            maxAttempts: job.maxAttempts,
+            progress: { percent: 0, stage: 'queued', frame: 0, totalFrames: 0 },
+            cancelRequested: false,
+            quotaReserved: false,
+            creditsReserved: 0,
+        });
+        logger.info(`chunk group ${chunk.groupId} complete; queued merge job ${mergeJob._id}`);
+    } catch (error) {
+        // A concurrent completion already queued it (duplicate idempotency key): fine.
+        if ((error as { code?: number }).code !== 11000) throw error;
+    }
+};
+
 export const renderService = {
     claimNext: async (workerId: string): Promise<IAdvertisementRenderJob | null> =>
         advertisementsRepository.claimNextJob(workerId),
@@ -226,7 +270,10 @@ export const renderService = {
 
         // A chunk job finishing does not finish the advertisement: the merge job does, once the
         // chunks are joined. Chunk outputs stay on their job records for the merge to find.
-        if (job.config.chunk && !job.config.chunk.merge) return job;
+        if (job.config.chunk && !job.config.chunk.merge) {
+            await queueMergeJobWhenChunksComplete(job);
+            return job;
+        }
 
         await AdvertisementProject.updateOne(
             { _id: job.advertisementId, isDeleted: false },
