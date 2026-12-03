@@ -425,7 +425,9 @@ export const executeRenderJob = async (
                 retryable: false,
             });
         }
-        const parsed = parseMotionProject(ad.motionProject);
+        // A chunk job renders its own slice of the composition; everything else about the job
+        // (project, brand, config) still comes from the parent advertisement.
+        const parsed = parseMotionProject(job.motionOverride ?? ad.motionProject);
         if (!parsed.success) {
             throw Object.assign(new Error('The composition is no longer valid'), {
                 code: 'MOTION_COMPOSITION_INVALID',
@@ -441,13 +443,16 @@ export const executeRenderJob = async (
         }
         assertExecutableMotionComposition(motion);
 
-        const audioLayers = await loadAudioLayers(ad, directory);
+        const chunk = job.config.chunk && !job.config.chunk.merge ? job.config.chunk : undefined;
+        // Chunk jobs render silently: the merge job joins the chunks and lays the whole-video
+        // audio mix on top, so per-chunk audio would double it.
+        const audioLayers = chunk ? [] : await loadAudioLayers(ad, directory);
         // Brand identity: animated background, intro card and progress bar.
         // The intro shifts every scene and caption, so audio and the total
         // length shift by the same amount and stay in sync.
         // No Project title means no brand to show: the video renders without the branded intro (the engine's
         // unbranded output) rather than carrying a platform default as if it were the user's name.
-        const brandName = await brandNameFor(ad);
+        const brandName = chunk && chunk.index > 0 ? undefined : await brandNameFor(ad);
         const identity = brandName
             ? deriveIdentity({ name: brandName, language: motion.contentLanguage })
             : undefined;
@@ -462,10 +467,12 @@ export const executeRenderJob = async (
             watermark: job.config.watermark,
             identity,
             introSec,
-            captions: buildCaptionChunks(
-                (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
-                    .audioAnalysis?.segments
-            ),
+            captions: chunk
+                ? []
+                : buildCaptionChunks(
+                      (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
+                          .audioAnalysis?.segments
+                  ),
         });
 
         const prepared = await preparePage(html, job.config.width, job.config.height);

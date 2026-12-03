@@ -224,6 +224,10 @@ export const renderService = {
         ).lean<IAdvertisementRenderJob>();
         if (!job) return null;
 
+        // A chunk job finishing does not finish the advertisement: the merge job does, once the
+        // chunks are joined. Chunk outputs stay on their job records for the merge to find.
+        if (job.config.chunk && !job.config.chunk.merge) return job;
+
         await AdvertisementProject.updateOne(
             { _id: job.advertisementId, isDeleted: false },
             {
