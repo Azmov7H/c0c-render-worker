@@ -230,11 +230,19 @@ interface SerializedScene {
 
 const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[] => {
     let cursor = offsetSec;
-    return motion.scenes.map((scene) => {
+    return motion.scenes.map((scene, index) => {
+        const nominalStart = cursor;
+        // A fade/dissolve-in overlaps the previous scene's tail, so the pair crossfades
+        // instead of dipping to the black stage between scenes. The scene keeps its nominal
+        // length: it starts the overlap earlier and lasts that much longer.
+        const fadeInSec =
+            index > 0 && (scene.transitionIn.type === 'fade' || scene.transitionIn.type === 'dissolve')
+                ? clamp(safeNumber(scene.transitionIn.durationSec), 0, Math.min(1, scene.durationSec / 2))
+                : 0;
         const serialized: SerializedScene = {
             id: scene.sceneId,
-            start: Number(cursor.toFixed(4)),
-            duration: scene.durationSec,
+            start: Number((nominalStart - fadeInSec).toFixed(4)),
+            duration: Number((scene.durationSec + fadeInSec).toFixed(4)),
             transitionIn: scene.transitionIn,
             transitionOut: scene.transitionOut,
             layers: scene.layers.map((layer) => ({
@@ -258,7 +266,7 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
                 })),
             })),
         };
-        cursor += scene.durationSec;
+        cursor = nominalStart + scene.durationSec;
         return serialized;
     });
 };
