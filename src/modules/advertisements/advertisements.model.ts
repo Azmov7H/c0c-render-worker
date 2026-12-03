@@ -154,7 +154,20 @@ export interface IAdvertisementRenderJob extends Document {
         height: number;
         compositionHash: string;
         watermark: boolean;
+        /**
+         * Present when this job is one piece of a chunked long-video render. Chunk jobs render
+         * silently with no branded intro except the first; the merge job (merge: true) joins the
+         * finished chunks and is the one that completes the advertisement.
+         */
+        chunk?: {
+            index: number;
+            count: number;
+            groupId: string;
+            merge?: boolean;
+        };
     };
+    /** Chunk jobs carry their own slice of the composition; validated with parseMotionProject. */
+    motionOverride?: unknown;
     attempt: number;
     maxAttempts: number;
     workerId?: string;
@@ -214,7 +227,14 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
             watermark: { type: Boolean, default: false },
+            chunk: {
+                index: { type: Number, min: 0 },
+                count: { type: Number, min: 1 },
+                groupId: { type: String, trim: true },
+                merge: { type: Boolean },
+            },
         },
+        motionOverride: { type: Schema.Types.Mixed },
         attempt: { type: Number, default: 0, min: 0 },
         maxAttempts: { type: Number, default: RENDER_MAX_ATTEMPTS, min: 1 },
         workerId: { type: String, trim: true },
