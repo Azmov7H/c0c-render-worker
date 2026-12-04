@@ -450,7 +450,10 @@ const isDynamicLayer = (layer: MotionLayer): boolean =>
  * director and the worker refuse it so a failed generation cannot be recorded
  * as a successful animation.
  */
+/** A split part of a scene, named `<scene>-p2`, `<scene>-p3`, ... by capSceneHold. */
+const CONTINUATION_PART = /-p\d+$/;
 export const assertExecutableMotionComposition = (motion: MotionProject): void => {
+
     const fail = (code: string, message: string): never => {
         throw Object.assign(new Error(message), { code, retryable: false });
     };
@@ -460,7 +463,10 @@ export const assertExecutableMotionComposition = (motion: MotionProject): void =
         const hasContent = scene.layers.some(
             (layer) => layer.type === 'text' && Boolean(layer.text?.trim())
         );
-        if (!hasContent) {
+        // A continuation part is the same picture held longer: the copy belongs to
+        // the first part and was already spoken, so it carries the photo and its
+        // move without repeating the words.
+        if (!hasContent && !CONTINUATION_PART.test(scene.sceneId)) {
             fail('STATIC_CONTENT_REJECTED', `Scene ${scene.sceneId} has no script-backed text`);
         }
         const dynamic =
