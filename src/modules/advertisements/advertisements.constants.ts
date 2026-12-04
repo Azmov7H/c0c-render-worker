@@ -45,7 +45,12 @@ export const RESOLUTION_DIMENSIONS: Record<
 };
 
 export const MAX_AD_IMAGES = 4;
-export const MAX_MOTION_SCENES = 20;
+/**
+ * Keep in step with bake: scene count follows the video's length at one scene
+ * per 30s ceiling, so the cap covers the longest video the product allows
+ * (3600s / 30s = 120). The worker only validates what bake sends.
+ */
+export const MAX_MOTION_SCENES = 120;
 export const MAX_LAYERS_PER_SCENE = 24;
 export const MAX_KEYFRAMES_PER_LAYER = 20;
 export const MAX_TEXT_LENGTH = 500;
