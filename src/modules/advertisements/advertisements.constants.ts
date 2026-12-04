@@ -115,3 +115,10 @@ export type VoiceSource = (typeof VOICE_SOURCES)[number];
  */
 export const SET_VOICE_SOURCES = ['existing', 'none'] as const;
 export type SetVoiceSource = (typeof SET_VOICE_SOURCES)[number];
+
+/**
+ * Largest narration file the pipeline accepts, from TTS ingest through the render worker.
+ * A 10-minute 24 kHz mono WAV is about 30 MB, so 25 and 30 MB caps rejected a full-length
+ * voiceover. 64 MB is under Cloudinary's 100 MB single-video limit and covers about 22 minutes.
+ */
+export const MAX_NARRATION_BYTES = 64 * 1024 * 1024;
