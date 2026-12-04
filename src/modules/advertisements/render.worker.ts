@@ -182,8 +182,50 @@ const layerVolume = (row: { volume?: number; muted?: boolean; enabled?: boolean 
  * whose bytes cannot be downloaded fails the render instead of silently
  * producing a video without the requested sound.
  */
+/**
+ * Join a long narration from its per-segment files.
+ *
+ * A single merged WAV stops being practical past roughly twenty minutes (the
+ * cap above), and the voiceover run already stores every segment with its own
+ * fileUrl. Only used when the merged file is too large: short narrations keep
+ * the single-download path byte for byte.
+ */
+const joinNarrationSegments = async (
+    segments: ReadonlyArray<{ fileUrl?: string; status?: string }> | undefined,
+    directory: string
+): Promise<string | null> => {
+    const urls = (segments ?? [])
+        .filter((segment) => segment.fileUrl && segment.status !== 'failed')
+        .map((segment) => String(segment.fileUrl));
+    if (urls.length < 2) return null;
+    const parts: string[] = [];
+    for (let index = 0; index < urls.length; index += 1) {
+        const part = await downloadAudio(urls[index], directory, `narration-part-${index + 1}`);
+        if (!part) return null;
+        parts.push(part.path);
+    }
+    const listPath = join(directory, 'narration-parts.txt');
+    await writeFile(
+        listPath,
+        parts.map((part) => `file '${part.replace(/'/gu, "'\\''")}'`).join('\n'),
+        'utf8'
+    );
+    const outPath = join(directory, 'narration-joined.wav');
+    await runFfmpeg(
+        ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', listPath, '-c:a', 'pcm_s16le', '-ar', '24000', '-ac', '1', outPath],
+        async (child) => {
+            child.stdin?.end();
+        }
+    );
+    return outPath;
+};
+
 const loadAudioLayers = async (
-    ad: { audioAssetId?: unknown; projectId: unknown },
+    ad: {
+        audioAssetId?: unknown;
+        projectId: unknown;
+        voiceover?: { segments?: Array<{ fileUrl?: string; status?: string }> };
+    },
     directory: string
 ): Promise<AudioLayer[]> => {
     const projectId = ad.projectId;
@@ -222,13 +264,17 @@ const loadAudioLayers = async (
         .lean();
 
     const candidates: Array<{ url: string; volume: number; delayMs: number; label: string }> = [];
+    let narrationPath: string | null = null;
     if (narration?.fileUrl) {
-        candidates.push({
-            url: String(narration.fileUrl),
-            volume: layerVolume(narration),
-            delayMs: 0,
-            label: 'narration',
-        });
+        try {
+            narrationPath = (await downloadAudio(String(narration.fileUrl), directory, 'narration'))?.path ?? null;
+        } catch (error) {
+            // Past the cap the merged file cannot be fetched at all; the stored
+            // segments can, and joining them gives the same narration.
+            if ((error as { code?: string }).code !== 'AUDIO_TOO_LARGE') throw error;
+            narrationPath = await joinNarrationSegments(ad.voiceover?.segments, directory);
+            if (!narrationPath) throw error;
+        }
     }
     if (music?.fileUrl) {
         candidates.push({
@@ -250,6 +296,10 @@ const loadAudioLayers = async (
     }
 
     const layers: AudioLayer[] = [];
+    const narrationVolume = narration ? layerVolume(narration) : 0;
+    if (narrationPath && narrationVolume > 0) {
+        layers.push({ path: narrationPath, volume: narrationVolume, delayMs: 0 });
+    }
     for (const candidate of candidates) {
         if (candidate.volume <= 0) continue;
         const downloaded = await downloadAudio(candidate.url, directory, candidate.label);
