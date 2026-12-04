@@ -191,11 +191,13 @@ const layerVolume = (row: { volume?: number; muted?: boolean; enabled?: boolean 
  * the single-download path byte for byte.
  */
 const joinNarrationSegments = async (
-    segments: ReadonlyArray<{ fileUrl?: string; status?: string }> | undefined,
+    segments: ReadonlyArray<{ index?: number; fileUrl?: string; status?: string }> | undefined,
     directory: string
 ): Promise<string | null> => {
     const urls = (segments ?? [])
         .filter((segment) => segment.fileUrl && segment.status !== 'failed')
+        .slice()
+        .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0))
         .map((segment) => String(segment.fileUrl));
     if (urls.length < 2) return null;
     const parts: string[] = [];
@@ -220,11 +222,23 @@ const joinNarrationSegments = async (
     return outPath;
 };
 
+interface NarrationPartRow {
+    index?: number;
+    fileUrl?: string;
+    status?: string;
+}
+
+/** The ordered parts a narration asset stores when its merged track was past the cap. */
+const narrationSegmentsOf = (
+    asset: { narrationSegments?: NarrationPartRow[] } | null
+): NarrationPartRow[] | undefined =>
+    asset?.narrationSegments?.length ? asset.narrationSegments : undefined;
+
 const loadAudioLayers = async (
     ad: {
         audioAssetId?: unknown;
         projectId: unknown;
-        voiceover?: { segments?: Array<{ fileUrl?: string; status?: string }> };
+        voiceover?: { segments?: NarrationPartRow[] };
     },
     directory: string
 ): Promise<AudioLayer[]> => {
@@ -272,9 +286,20 @@ const loadAudioLayers = async (
             // Past the cap the merged file cannot be fetched at all; the stored
             // segments can, and joining them gives the same narration.
             if ((error as { code?: string }).code !== 'AUDIO_TOO_LARGE') throw error;
-            narrationPath = await joinNarrationSegments(ad.voiceover?.segments, directory);
+            narrationPath = await joinNarrationSegments(
+                narrationSegmentsOf(narration) ?? ad.voiceover?.segments,
+                directory
+            );
             if (!narrationPath) throw error;
         }
+    }
+    // A narration stored as parts has no merged file at all: the asset carries the
+    // parts, and an ad rendered from an older voiceover record carries them itself.
+    if (!narrationPath) {
+        narrationPath = await joinNarrationSegments(
+            narrationSegmentsOf(narration) ?? ad.voiceover?.segments,
+            directory
+        );
     }
     if (music?.fileUrl) {
         candidates.push({

@@ -16,6 +16,11 @@ export interface IAudioSuggestion {
     isCurrent?: boolean;
     isDeleted?: boolean;
     sfxFiles?: ISfxFile[];
+    /**
+     * Narration parts, present only when the merged track was past the upload cap and
+     * was never uploaded: the renderer joins these, in order, instead.
+     */
+    narrationSegments?: { index?: number; fileUrl?: string; durationSec?: number }[];
 }
 
 /** Read-only view of the shared `audiosuggestions` collection (fields the renderer reads). */
