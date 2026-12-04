@@ -43,14 +43,14 @@ import { assertExecutableMotionComposition } from './creative-direction';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
-import { isAllowedAssetUrl } from './advertisements.constants';
+import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
 
 const WORKER_ID =
     process.env.AD_RENDER_WORKER_ID ?? `${hostname()}-${process.pid}`;
 const POLL_INTERVAL_MS = Number(process.env.AD_RENDER_POLL_MS ?? 2_000);
 const SWEEP_INTERVAL_MS = Number(process.env.AD_RENDER_SWEEP_MS ?? 60_000);
 const TEMP_ROOT = process.env.AD_RENDER_TMP_DIR ?? join(tmpdir(), 'ad-renders');
-const MAX_AUDIO_BYTES = 30 * 1024 * 1024;
+const MAX_AUDIO_BYTES = MAX_NARRATION_BYTES;
 
 const sleep = (ms: number): Promise<void> =>
     new Promise((resolve) => {
@@ -77,7 +77,7 @@ const downloadAudio = async (
             code: 'AUDIO_URL_NOT_ALLOWED',
         });
     }
-    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
     if (!response.ok) {
         throw Object.assign(new Error(`Voice-over download failed (${response.status})`), {
             code: 'AUDIO_DOWNLOAD_FAILED',
@@ -85,13 +85,13 @@ const downloadAudio = async (
     }
     const contentLength = Number(response.headers.get('content-length') ?? 0);
     if (contentLength > MAX_AUDIO_BYTES) {
-        throw Object.assign(new Error('Voice-over exceeds the 30 MB cap'), {
+        throw Object.assign(new Error(`Voice-over exceeds the ${MAX_AUDIO_BYTES / (1024 * 1024)} MB cap`), {
             code: 'AUDIO_TOO_LARGE',
         });
     }
     const buffer = Buffer.from(await response.arrayBuffer());
     if (buffer.length > MAX_AUDIO_BYTES) {
-        throw Object.assign(new Error('Voice-over exceeds the 30 MB cap'), {
+        throw Object.assign(new Error(`Voice-over exceeds the ${MAX_AUDIO_BYTES / (1024 * 1024)} MB cap`), {
             code: 'AUDIO_TOO_LARGE',
         });
     }
