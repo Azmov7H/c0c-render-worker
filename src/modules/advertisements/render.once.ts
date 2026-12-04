@@ -15,7 +15,12 @@ import { runWorkerOnce } from './render.worker';
 
 const BUDGET_MS = Number(process.env.AD_RENDER_ONCE_BUDGET_MS ?? 25 * 60_000);
 
-/** `--peek`: print how many jobs are waiting (or may need a sweep), then exit. */
+/**
+ * `--peek`: print how many jobs are waiting (or may need a sweep), then exit.
+ * `--peek-queued`: print only jobs nobody has claimed yet. The workflow uses it
+ * to decide whether to start another run: a job that is merely mid-flight is
+ * already being worked on, and counting it would spawn runs forever.
+ */
 const peek = async (): Promise<void> => {
     await connectDatabase();
     try {
@@ -25,6 +30,20 @@ const peek = async (): Promise<void> => {
             cancelRequested: false,
         });
         console.log(`pending=${pending}`);
+    } finally {
+        await disconnectDatabase();
+    }
+};
+
+const peekQueued = async (): Promise<void> => {
+    await connectDatabase();
+    try {
+        const queued = await AdvertisementRenderJob.countDocuments({
+            status: 'queued',
+            isDeleted: false,
+            cancelRequested: false,
+        });
+        console.log(`queued=${queued}`);
     } finally {
         await disconnectDatabase();
     }
@@ -48,7 +67,11 @@ const run = async (): Promise<void> => {
     }
 };
 
-const entry = process.argv.includes('--peek') ? peek : run;
+const entry = process.argv.includes('--peek')
+    ? peek
+    : process.argv.includes('--peek-queued')
+      ? peekQueued
+      : run;
 
 void entry().then(
     () => process.exit(0),
