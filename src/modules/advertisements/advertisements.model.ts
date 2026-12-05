@@ -7,6 +7,7 @@ import {
     AD_LANGUAGES,
     AD_STATUSES,
     AD_TYPOGRAPHY_PROFILES,
+    AD_VIDEO_STYLES,
     RENDER_JOB_STATUSES,
     RENDER_MAX_ATTEMPTS,
     VOICE_SOURCES,
@@ -152,6 +153,11 @@ export interface IAdvertisementRenderJob extends Document {
         width: number;
         height: number;
         compositionHash: string;
+        /**
+         * How the video is drawn, written by the app when it queues the job. Absent on jobs queued
+         * before the field existed: those were all images, so every reader defaults to it.
+         */
+        videoStyle?: (typeof AD_VIDEO_STYLES)[number];
         watermark: boolean;
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
@@ -227,6 +233,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             width: { type: Number, required: true, min: 1 },
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
+            videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
             chunk: {
