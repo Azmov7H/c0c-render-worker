@@ -321,7 +321,10 @@ const loadAudioLayers = async (
     }
 
     const layers: AudioLayer[] = [];
-    const narrationVolume = narration ? layerVolume(narration) : 0;
+    // A narration track that exists plays at full volume unless a linked
+    // asset carries a volume of its own. Reading the volume only from the
+    // asset mixed the joined segments at 0 and produced a silent render.
+    const narrationVolume = narration ? layerVolume(narration) : narrationPath ? 1 : 0;
     if (narrationPath && narrationVolume > 0) {
         layers.push({ path: narrationPath, volume: narrationVolume, delayMs: 0 });
     }
