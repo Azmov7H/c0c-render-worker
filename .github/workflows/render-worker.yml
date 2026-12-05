@@ -2,10 +2,13 @@ name: Render worker
 
 # Drains the advertisement render queue. Needs these repository secrets:
 # MONGODB_URI, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.
-# Runs only from the schedule or a manual dispatch. There is no pull_request or
-# push trigger, so nothing a stranger opens can reach the secrets.
+# Runs from the schedule, a manual dispatch, or a push to main. There is no
+# pull_request trigger, so nothing a stranger opens can reach the secrets; a
+# push only ever comes from this repository's own main branch.
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: '3-58/5 * * * *'
   workflow_dispatch:
@@ -21,7 +24,12 @@ jobs:
     # Never runs on a fork: forks do not inherit this repository's name.
     if: github.repository == 'Azmov7H/c0c-render-worker'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The drain loop works for 25 minutes and then hands the queue to a fresh
+    # run. A chunk takes up to ~8 minutes, so the last one it claims can run
+    # past that budget; at 30 minutes the runner killed the job mid-chunk, the
+    # hand-off step never ran, and the interrupted chunk had to be swept back
+    # into the queue. 45 leaves room for the last chunk plus setup.
+    timeout-minutes: 45
     permissions:
       contents: read
       # Only to start another run of this same workflow when a job is still
