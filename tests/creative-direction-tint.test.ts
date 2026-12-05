@@ -70,8 +70,7 @@ describe('direction palette keeps the drawing intact', () => {
         expect(lightnessOf(String(icon.style?.color))).toBeLessThan(lightnessOf(satelliteColor));
     });
 
-    it('keeps badge text dark on the light chip it sits on', () => {
-        const chip = alignLayerToPalette(layer({ id: 'pill', style: { background: '#C3D7F4' } }), palette);
+    it('keeps badge text dark on the light chip it sits on', () => {        const chip = alignLayerToPalette(layer({ id: 'pill', style: { background: '#C3D7F4' } }), palette);
         const badge = alignLayerToPalette(
             layer({ id: 'pill-text', type: 'text', role: 'badge', style: { color: '#0F172A' } } as never),
             palette
@@ -79,6 +78,15 @@ describe('direction palette keeps the drawing intact', () => {
 
         expect(lightnessOf(String(chip.style?.background))).toBeGreaterThan(0.7);
         expect(lightnessOf(String(badge.style?.color))).toBeLessThan(0.3);
+    });
+
+    it('leaves a badge that sits on the photo itself on the palette colour', () => {
+        // The scene index is a badge with no chip behind it, so it follows the photo rules.
+        const index = alignLayerToPalette(
+            layer({ id: 'index', type: 'text', role: 'badge', style: { color: '#666C7A' } } as never),
+            palette
+        );
+        expect(index.style?.color).toBe(palette.muted);
     });
 
     it('still paints a colourless icon with the accent and a headline with the palette text', () => {
