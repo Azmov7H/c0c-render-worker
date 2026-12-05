@@ -6,6 +6,7 @@ import { logger } from '../../shared/utils/logger';
 import { refundRenderQuota } from '../billing/refund';
 import {
     AUDIO_DRIFT_TOLERANCE_SECONDS,
+    DEFAULT_AD_VIDEO_STYLE,
     RENDER_HEARTBEAT_STALE_MS,
 } from './advertisements.constants';
 import { AdvertisementProject, AdvertisementRenderJob } from './advertisements.model';
@@ -148,6 +149,9 @@ const queueMergeJobWhenChunksComplete = async (job: IAdvertisementRenderJob): Pr
     if (groupJobs.some((candidate) => candidate.config.chunk?.merge)) return;
     const ad = await AdvertisementProject.findById(job.advertisementId).lean();
     if (!ad) return;
+    // The merge job is checked against the same digest as the chunks it joins, so it has to be hashed
+    // with the style the render was queued for, not with the images default.
+    const videoStyle = job.config.videoStyle ?? DEFAULT_AD_VIDEO_STYLE;
     try {
         const mergeJob = await AdvertisementRenderJob.create({
             advertisementId: job.advertisementId,
@@ -156,7 +160,11 @@ const queueMergeJobWhenChunksComplete = async (job: IAdvertisementRenderJob): Pr
             status: 'queued',
             config: {
                 ...job.config,
-                compositionHash: compositionHash(ad.motionProject as Parameters<typeof compositionHash>[0]),
+                videoStyle,
+                compositionHash: compositionHash(
+                    ad.motionProject as Parameters<typeof compositionHash>[0],
+                    videoStyle
+                ),
                 chunk: { index: chunk.count, count: chunk.count, groupId: chunk.groupId, merge: true },
             },
             idempotencyKey: `merge-${chunk.groupId}`,

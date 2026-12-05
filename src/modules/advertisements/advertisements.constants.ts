@@ -11,6 +11,13 @@ export type AdTypographyProfile = (typeof AD_TYPOGRAPHY_PROFILES)[number];
 export const AD_ASPECT_RATIOS = ['16:9', '9:16', '1:1'] as const;
 export type AdAspectRatio = (typeof AD_ASPECT_RATIOS)[number];
 
+/** How a video is drawn. The app writes this onto every render job; the composition hash covers it,
+ *  so a job drawn by one engine can never be executed by another. */
+export const AD_VIDEO_STYLES = ['images', 'animation', 'hybrid'] as const;
+export type AdVideoStyle = (typeof AD_VIDEO_STYLES)[number];
+/** A job with no recorded style was queued before the field existed, when everything was images. */
+export const DEFAULT_AD_VIDEO_STYLE: AdVideoStyle = 'images';
+
 /** MVP guarantees 16:9 only (OQ-3). The other values stay parseable so an
  *  older row can be read and a render can be refused with a clear error. */
 export const MVP_ASPECT_RATIO: AdAspectRatio = '16:9';

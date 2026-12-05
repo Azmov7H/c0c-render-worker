@@ -38,7 +38,7 @@ import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
-import { compositionHash } from './composition-hash';
+import { compositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity } from './identity';
@@ -508,7 +508,7 @@ const executeMergeJob = async (
         });
     }
     const motion: MotionProject = parsed.data;
-    if (compositionHash(motion) !== job.config.compositionHash) {
+    if (!compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle)) {
         throw Object.assign(
             new Error('The composition changed after this render was queued; start a new render.'),
             { code: 'COMPOSITION_CHANGED', retryable: false }
@@ -717,7 +717,7 @@ export const executeRenderJob = async (
             });
         }
         const motion: MotionProject = parsed.data;
-        if (compositionHash(motion) !== job.config.compositionHash) {
+        if (!compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle)) {
             throw Object.assign(
                 new Error('The composition changed after this render was queued; start a new render.'),
                 { code: 'COMPOSITION_CHANGED', retryable: false }
