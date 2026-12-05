@@ -1,6 +1,7 @@
 // M2-T26 — Cloudinary storage seam. Server-side only; the frontend never
 // sees credentials (signed uploads or backend-mediated only).
 import { v2 as cloudinary } from 'cloudinary';
+import type { UploadApiResponse } from 'cloudinary';
 import { env } from '../../core/config/env';
 import { ServiceUnavailableError } from '../../core/errors';
 import { logger } from '../utils/logger';
@@ -85,15 +86,31 @@ export const storageService = {
                       : // Cloudinary rejects wildcard data-URI MIMEs; it sniffs
                         // the real image format from the bytes instead.
                         'application/octet-stream';
-            const dataUri = `data:${mime};base64,${buffer.toString('base64')}`;
-            const result = await c.uploader.upload(dataUri, {
+            const options = {
                 folder: `c0c/${opts.projectId}/${opts.category}`,
                 // Cloudinary treats audio as a video resource; the API's
                 // `resource_type` union has no `audio` member.
-                resource_type: resourceType === 'audio' ? 'video' : resourceType,
+                resource_type: (resourceType === 'audio' ? 'video' : resourceType) as
+                    | 'image'
+                    | 'video',
                 ...(opts.publicId ? { public_id: opts.publicId } : {}),
                 timeout: opts.timeoutMs ?? 120_000,
-            });
+            };
+            /**
+             * A finished render goes up as raw bytes, not as a base64 data URI.
+             * Inline base64 adds a third to the request body, and the merged
+             * MP4 of a chunked render is the largest thing this service ever
+             * sends — that inflation is what a merge job's upload died on.
+             */
+            const result =
+                resourceType === 'video'
+                    ? await new Promise<UploadApiResponse>((resolve, reject) => {
+                          const stream = c.uploader.upload_stream(options, (error, uploaded) =>
+                              error ? reject(error) : resolve(uploaded as UploadApiResponse)
+                          );
+                          stream.end(buffer);
+                      })
+                    : await c.uploader.upload(`data:${mime};base64,${buffer.toString('base64')}`, options);
             return {
                 publicId: result.public_id,
                 secureUrl: result.secure_url,
@@ -105,7 +122,11 @@ export const storageService = {
                 uploadedAt: new Date(),
             };
         } catch (error) {
-            logger.warn('storage upload failed', summariseUpstreamError(error));
+            // The size belongs in the log: an upload that fails only when the
+            // file is large reads as a random provider error without it.
+            logger.warn(
+                `storage upload failed (${resourceType}, ${buffer.length} bytes): ${summariseUpstreamError(error)}`
+            );
             throw new ServiceUnavailableError('Provider storage upload failed.');
         }
     },
