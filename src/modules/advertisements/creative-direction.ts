@@ -374,6 +374,74 @@ export const resolveCreativeStyleProfile = (
     };
 };
 
+const hexChannels = (value: string): [number, number, number] | null => {
+    const match = /^#?([\da-f]{3}|[\da-f]{6})$/iu.exec(value.trim());
+    if (!match) return null;
+    const hex = match[1].length === 3 ? match[1].split('').map((c) => c + c).join('') : match[1];
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+};
+
+const toHsl = ([r, g, b]: [number, number, number]): [number, number, number] => {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const lightness = (max + min) / 2;
+    if (max === min) return [0, 0, lightness];
+    const delta = max - min;
+    const saturation = lightness > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+    const hue =
+        max === rn
+            ? ((gn - bn) / delta + (gn < bn ? 6 : 0)) / 6
+            : max === gn
+              ? ((bn - rn) / delta + 2) / 6
+              : ((rn - gn) / delta + 4) / 6;
+    return [hue, saturation, lightness];
+};
+
+const toHex = (hue: number, saturation: number, lightness: number): string => {
+    const channel = (n: number): number => {
+        const k = (n + hue * 12) % 12;
+        const a = saturation * Math.min(lightness, 1 - lightness);
+        return lightness - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)));
+    };
+    const byte = (value: number): string =>
+        Math.round(Math.max(0, Math.min(1, value)) * 255)
+            .toString(16)
+            .padStart(2, '0');
+    return `#${byte(channel(0))}${byte(channel(8))}${byte(channel(4))}`;
+};
+
+/**
+ * Move a colour into the accent's hue without changing how light or dark it is.
+ *
+ * The composer draws its motifs in accent tints: a 7% wash for the orbit, a 30% chip for a
+ * satellite, solid accent for the icon on top. Replacing each of those with the flat accent
+ * erases the drawing, because the tint that separated the parts is gone: the orbit, its
+ * satellites and their icons all become one solid disc with nothing inside it. Keeping the
+ * authored lightness keeps the parts apart in the new hue.
+ */
+export const retintToAccent = (color: string, accent: string): string => {
+    const source = hexChannels(color);
+    const target = hexChannels(accent);
+    if (!source || !target) return color;
+    const [, , lightness] = toHsl(source);
+    const [hue, saturation] = toHsl(target);
+    if (saturation === 0) return color;
+    return toHex(hue, saturation, lightness);
+};
+
+/** Text that sits on a shape of the same palette: it has to keep the contrast the shape gives it. */
+const ON_SHAPE_ROLES = new Set(['badge', 'label']);
+
+/** A layer colour moved into the accent's hue; a layer with no colour of its own takes the accent. */
+const accentTint = (authored: string | undefined, accent: string): string => {
+    if (!authored) return accent;
+    if (authored.trim().toLowerCase() === accent.trim().toLowerCase()) return accent;
+    return retintToAccent(authored, accent);
+};
+
 /** Keep model-produced or persisted layers inside the direction's palette. */
 export const alignLayerToPalette = (
     layer: MotionLayer,
@@ -383,12 +451,24 @@ export const alignLayerToPalette = (
         return { ...layer, style: { ...layer.style, background: palette.background } };
     }
     if (layer.type === 'shape' || layer.type === 'line') {
-        return { ...layer, style: { ...layer.style, background: palette.accent } };
+        const authored = layer.style?.background ?? layer.style?.color;
+        return {
+            ...layer,
+            style: { ...layer.style, background: accentTint(authored, palette.accent) },
+        };
     }
     if (layer.type === 'icon') {
-        return { ...layer, style: { ...layer.style, color: palette.accent } };
+        const authored = layer.style?.color ?? layer.style?.background;
+        return { ...layer, style: { ...layer.style, color: accentTint(authored, palette.accent) } };
     }
     if (layer.type === 'text') {
+        // A badge or label is drawn on a chip of the same palette, so its colour comes from the
+        // chip's tint rather than from the photo behind it. Forcing the muted palette colour here
+        // put cream text on a yellow chip and made the label unreadable.
+        const authored = layer.style?.color;
+        if (authored && layer.role && ON_SHAPE_ROLES.has(layer.role)) {
+            return { ...layer, style: { ...layer.style, color: accentTint(authored, palette.accent) } };
+        }
         return {
             ...layer,
             style: {
