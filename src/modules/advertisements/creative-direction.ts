@@ -435,6 +435,12 @@ export const retintToAccent = (color: string, accent: string): string => {
 /** Text that sits on a shape of the same palette: it has to keep the contrast the shape gives it. */
 const ON_SHAPE_ROLES = new Set(['badge', 'label']);
 
+/** A colour dark enough to be text drawn on a light chip. */
+const isDark = (color: string): boolean => {
+    const channels = hexChannels(color);
+    return channels ? toHsl(channels)[2] < 0.35 : false;
+};
+
 /** A layer colour moved into the accent's hue; a layer with no colour of its own takes the accent. */
 const accentTint = (authored: string | undefined, accent: string): string => {
     if (!authored) return accent;
@@ -466,7 +472,7 @@ export const alignLayerToPalette = (
         // chip's tint rather than from the photo behind it. Forcing the muted palette colour here
         // put cream text on a yellow chip and made the label unreadable.
         const authored = layer.style?.color;
-        if (authored && layer.role && ON_SHAPE_ROLES.has(layer.role)) {
+        if (authored && layer.role && ON_SHAPE_ROLES.has(layer.role) && isDark(authored)) {
             return { ...layer, style: { ...layer.style, color: accentTint(authored, palette.accent) } };
         }
         return {
