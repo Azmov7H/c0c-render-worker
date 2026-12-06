@@ -49,6 +49,17 @@ export const resolveBackdrops = async (
     return Object.fromEntries(resolved.filter((entry): entry is readonly [string, string] => entry !== null));
 };
 
+export interface JobBackdropOptions {
+    /**
+     * The advertisement's own photographs, in scene order. A hybrid video is the ad's pictures with
+     * motion over them, so these come first: the ad already paid for them, they match the script, and
+     * they cost no provider call. A fresh search is the fallback for an ad that has none.
+     */
+    images?: readonly string[];
+    /** Where an empty result is reported. Silence here once cost a night of guessing. */
+    warn?: (message: string) => void;
+}
+
 /**
  * The backdrops a queued job must carry.
  *
@@ -59,10 +70,29 @@ export const resolveBackdrops = async (
 export const backdropsForJob = async (
     videoStyle: string,
     scenesProject: unknown,
-    port: BackdropPort
+    port: BackdropPort,
+    options: JobBackdropOptions = {}
 ): Promise<Record<string, string>> => {
     if (videoStyle === 'images') return {};
     const validated = validateScenesProject(scenesProject);
-    if (!validated.ok) return {};
-    return resolveBackdrops(validated.project, port);
+    if (!validated.ok) {
+        options.warn?.(`the scenes plan did not validate: ${validated.errors[0] ?? 'unknown reason'}`);
+        return {};
+    }
+    const queries = backdropQueries(validated.project);
+    if (queries.length === 0) return {};
+
+    // The ad's own pictures first: a hybrid video is those pictures with motion over them.
+    const own = [...new Set(options.images ?? [])].filter((url) => url.startsWith('https://') && isAllowedAssetUrl(url));
+    if (own.length > 0) {
+        return Object.fromEntries(queries.map((query, index) => [query, own[index % own.length]]));
+    }
+
+    const resolved = await resolveBackdrops(validated.project, port);
+    if (Object.keys(resolved).length === 0) {
+        options.warn?.(
+            `no backdrop resolved for ${queries.length} quer${queries.length === 1 ? 'y' : 'ies'} and the ad has no images of its own; the scene will draw on the theme ground`
+        );
+    }
+    return resolved;
 };
