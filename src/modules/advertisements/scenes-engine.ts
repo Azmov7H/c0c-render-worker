@@ -46,7 +46,7 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 <style>${renderFontFaceCss()}</style>
 <style>${themeToCss(derived)}</style>
 <style>${SCENES_STYLE_CSS}</style>
-<style>html,body{margin:0;padding:0;background:transparent;width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
+<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
 </head>
 <body>
 <div id="stage"></div>
