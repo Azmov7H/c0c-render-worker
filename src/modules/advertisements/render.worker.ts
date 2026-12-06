@@ -40,6 +40,7 @@ import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
 import { compositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
+import { styleFallbackNotice } from './render-style-notice';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -702,6 +703,18 @@ export const executeRenderJob = async (
                 code: 'ADVERTISEMENT_NOT_FOUND',
                 retryable: false,
             });
+        }
+        // A hybrid or animation job that draws the composition is a silent downgrade: the label
+        // says scenes, the pixels say images, and the job still reports success. Say it out loud,
+        // once per job, with the reason. This changes nothing about what is rendered.
+        const styleFallback = styleFallbackNotice(
+            job.config.videoStyle,
+            Boolean((ad as unknown as { scenesProject?: unknown }).scenesProject)
+        );
+        if (styleFallback) {
+            logger.warn(
+                `render job ${String(job._id)}: requested the ${styleFallback.videoStyle} style but drew the motion composition (${styleFallback.reason})`
+            );
         }
         // A chunk job renders its own slice of the composition; everything else about the job
         // (project, brand, config) still comes from the parent advertisement.
