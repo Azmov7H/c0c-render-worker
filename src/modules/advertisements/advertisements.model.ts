@@ -158,6 +158,11 @@ export interface IAdvertisementRenderJob extends Document {
          * before the field existed: those were all images, so every reader defaults to it.
          */
         videoStyle?: (typeof AD_VIDEO_STYLES)[number];
+        /**
+         * A hybrid job's photographs, keyed by the query the plan asked for. Resolved by the app when
+         * the job is queued, because this worker has no image provider of its own.
+         */
+        backdrops?: Record<string, string>;
         watermark: boolean;
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
@@ -234,6 +239,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
             videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
+            backdrops: { type: Schema.Types.Mixed },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
             chunk: {

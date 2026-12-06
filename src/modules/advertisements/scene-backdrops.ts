@@ -1,5 +1,5 @@
 import { isAllowedAssetUrl } from './advertisements.constants';
-import type { ScenesProject } from './scenes.schema';
+import { validateScenesProject, type ScenesProject } from './scenes.schema';
 
 /**
  * The photographs a hybrid video puts behind its story and summary scenes.
@@ -47,4 +47,22 @@ export const resolveBackdrops = async (
         })
     );
     return Object.fromEntries(resolved.filter((entry): entry is readonly [string, string] => entry !== null));
+};
+
+/**
+ * The backdrops a queued job must carry.
+ *
+ * A hybrid render is drawn by the worker, which has no image provider of its own, so the photographs
+ * are resolved here once and travel with the job. Images and animation resolve nothing at all, so a
+ * job for either is exactly what it was before this existed.
+ */
+export const backdropsForJob = async (
+    videoStyle: string,
+    scenesProject: unknown,
+    port: BackdropPort
+): Promise<Record<string, string>> => {
+    if (videoStyle === 'images') return {};
+    const validated = validateScenesProject(scenesProject);
+    if (!validated.ok) return {};
+    return resolveBackdrops(validated.project, port);
 };

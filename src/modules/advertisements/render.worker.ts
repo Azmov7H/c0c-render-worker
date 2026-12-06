@@ -787,6 +787,10 @@ export const executeRenderJob = async (
                     width: job.config.width,
                     height: job.config.height,
                     fps: job.config.fps,
+                    // The photographs the app resolved when it queued the job: this process has no
+                    // image provider of its own, and a backdrop scene without one screenshots as
+                    // the theme's near-black ground.
+                    images: job.config.backdrops,
                 }),
         });
 
