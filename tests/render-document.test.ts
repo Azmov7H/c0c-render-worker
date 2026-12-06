@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+
+import { chooseRenderDocument } from '../src/modules/advertisements/render-document';
+import { SCENES_SCHEMA_VERSION, type Scene } from '../src/modules/advertisements/scenes.schema';
+
+/**
+ * The fixture is the shape the API's planner test uses for a plan the planner can emit
+ * (tests/unit/scenes-schema.test.ts in c0c-bake), so this test is checking against what the
+ * planner actually produces rather than against something invented here.
+ */
+const words = (n: number): [string, number, number][] =>
+    Array.from({ length: n }, (_, i) => [`word${i}`, i * 0.4, i * 0.4 + 0.35] as [string, number, number]);
+
+const scene = (over: Partial<Scene> = {}): Scene =>
+    ({
+        id: 's1',
+        section: 'القصة',
+        start: 0,
+        end: 8,
+        narration: 'نص',
+        words: words(6),
+        components: [{ kind: 'kinetic', props: { words: [{ text: 'مرحبا', at: 0 }], size: 84 } }],
+        ...over,
+    }) as Scene;
+
+const plannedScenesProject = {
+    version: SCENES_SCHEMA_VERSION,
+    language: 'ar',
+    direction: 'rtl',
+    topic: 'topic',
+    theme: {
+        name: 'fixture',
+        background: '#0b0b0b',
+        surface: '#141414',
+        surfaceRaised: '#2a2a2a',
+        accent: '#22c55e',
+        positive: '#22c55e',
+        warning: '#f59e0b',
+        danger: '#ef4444',
+        text: '#fafafa',
+        textMuted: '#a1a1aa',
+        displayFont: 'Noto Sans Arabic',
+        monoFont: 'DejaVu Sans Mono',
+    },
+    scenes: [scene(), scene({ id: 's2', start: 8, end: 15, narration: 'نص تانٍ' })],
+};
+
+describe('choosing the document a render draws', () => {
+    it('draws the composition for the images style, exactly as every video does today', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'images',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 26,
+            introSec: 2.4,
+        });
+
+        expect(choice.kind).toBe('motion');
+        expect(choice.durationSec).toBeCloseTo(28.4);
+        expect(choice.introSec).toBeCloseTo(2.4);
+        expect(choice.fallbackReason).toBeUndefined();
+        expect(choice.scenes).toBeUndefined();
+    });
+
+    it('treats a missing style as images', () => {
+        const choice = chooseRenderDocument({
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 12,
+            introSec: 0,
+        });
+
+        expect(choice.kind).toBe('motion');
+        expect(choice.durationSec).toBe(12);
+    });
+
+    it('draws the scenes plan for a hybrid ad that has one, with no branded intro', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 26,
+            introSec: 2.4,
+        });
+
+        expect(choice.kind).toBe('scenes');
+        expect(choice.scenes?.scenes).toHaveLength(2);
+        // The engine plays to the last scene end; the intro is not prepended to a scenes render.
+        expect(choice.durationSec).toBe(15);
+        expect(choice.introSec).toBe(0);
+        expect(choice.fallbackReason).toBeUndefined();
+    });
+
+    it('falls back to the composition and says why when a hybrid ad has no scenes plan', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            motionTotalDurationSec: 26,
+            introSec: 2.4,
+        });
+
+        expect(choice.kind).toBe('motion');
+        expect(choice.durationSec).toBeCloseTo(28.4);
+        expect(choice.fallbackReason).toContain('no usable scenes project');
+    });
+
+    it('falls back and says why when the stored plan is not a valid scenes project', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'animation',
+            scenesProject: { version: SCENES_SCHEMA_VERSION, scenes: [] },
+            motionTotalDurationSec: 20,
+            introSec: 0,
+        });
+
+        expect(choice.kind).toBe('motion');
+        expect(choice.fallbackReason).toContain('no usable scenes project');
+    });
+});
