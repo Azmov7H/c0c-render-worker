@@ -1,0 +1,200 @@
+import { z } from 'zod/v3';
+
+import { themeTokensSchema } from './scene-theme';
+
+/**
+ * scenes.v1 - the animation composition contract.
+ *
+ * Deliberately separate from motion.v1. A motion project is a timeline of layers the old engine
+ * draws; a scenes project is a list of scenes, each one a layout of typed components that are a
+ * pure function of local time. Merging the two schemas would force every component to look like a
+ * layer, and the whole point is that it does not.
+ *
+ * Cues are WORD INDEXES into the scene's own word list, never seconds: a timing change from the
+ * audio analysis then moves the animation with no model call and no stale seconds.
+ */
+export const SCENES_SCHEMA_VERSION = 'scenes.v1';
+
+export const SCENE_COMPONENT_KINDS = [
+    'kinetic',
+    'table',
+    'tree',
+    'code',
+    'bars',
+    'stat',
+    'compare',
+    'error',
+    'flow',
+    'list',
+] as const;
+
+/** The section labels the planner may use. They are the script's own section names. */
+export const SCENE_SECTIONS = ['القصة', 'المشكلة', 'السبب', 'الحل', 'إزاي تستخدمه', 'المقارنة', 'الخلاصة'] as const;
+
+export const SCENE_MIN_SECONDS = 3;
+export const SCENE_MAX_SECONDS = 20;
+export const MAX_SCENES = 40;
+export const MAX_SCENE_WORDS = 80;
+export const MAX_COMPONENTS_PER_SCENE = 2;
+
+const txt = (n: number) => z.string().trim().min(1).max(n);
+const at = z.number().int().min(0).max(200);
+const tone = z.enum(['good', 'bad', 'warn']);
+
+const kineticProps = z.object({
+    words: z.array(z.object({ text: txt(24), at, accent: z.boolean().optional() })).min(1).max(5),
+    size: z.number().min(36).max(170).default(84),
+});
+const tableProps = z.object({
+    title: txt(20),
+    total: z.number().int().min(10).max(1e9),
+    enterAt: at,
+    scanFrom: at,
+    scanTo: at,
+    finalStat: z.object({ value: txt(16), label: txt(40) }),
+});
+const treeProps = z.object({
+    query: txt(32),
+    drawAt: at,
+    searchAt: at,
+    path: z.tuple([z.literal(0), z.number().int().min(1).max(3), z.number().int().min(4).max(9)]),
+    statValue: txt(14),
+    statLabel: txt(30),
+});
+const codeProps = z.object({
+    typeFrom: at,
+    typeTo: at,
+    lines: z
+        .array(z.array(z.tuple([z.string().min(1).max(40), z.enum(['kw', 'fn', 'id', 'pl'])])).min(1).max(8))
+        .min(1)
+        .max(5),
+});
+const barsProps = z.object({
+    growAt: at,
+    rows: z.array(z.object({ label: txt(24), value: z.number().positive().max(1e9), unit: txt(6), tone })).min(2).max(4),
+});
+const statProps = z.object({ value: txt(14), label: txt(40), at, tone: tone.default('warn') });
+const compareProps = z.object({
+    left: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
+    right: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
+});
+const errorProps = z.object({ title: txt(28), detail: txt(40), at });
+const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const listProps = z.object({
+    title: txt(24),
+    items: z.array(txt(28)).min(2).max(5),
+    highlight: z.number().int().min(0).max(4),
+    highlightAt: at,
+    enterAt: at,
+});
+
+const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
+    z.object({ kind: z.literal(kind), props });
+
+export const sceneComponentSchema = z.discriminatedUnion('kind', [
+    component('kinetic', kineticProps),
+    component('table', tableProps),
+    component('tree', treeProps),
+    component('code', codeProps),
+    component('bars', barsProps),
+    component('stat', statProps),
+    component('compare', compareProps),
+    component('error', errorProps),
+    component('flow', flowProps),
+    component('list', listProps),
+]);
+
+/** A word with its measured timing. The segmenter fills these from the audio analysis. */
+export const sceneWordSchema = z.tuple([txt(30), z.number().min(0), z.number().min(0)]);
+
+export const sceneSchema = z
+    .object({
+        id: txt(24),
+        section: z.enum(SCENE_SECTIONS),
+        start: z.number().min(0),
+        end: z.number().min(1),
+        narration: txt(300),
+        words: z.array(sceneWordSchema).min(1).max(MAX_SCENE_WORDS),
+        components: z.array(sceneComponentSchema).min(1).max(MAX_COMPONENTS_PER_SCENE),
+        /** Hybrid style only, on story or summary scenes. Never on a diagram scene. */
+        backdrop: z.object({ query: txt(60), dim: z.number().min(0.55).max(0.9).default(0.72) }).optional(),
+    })
+    .refine((scene) => scene.end - scene.start >= SCENE_MIN_SECONDS && scene.end - scene.start <= SCENE_MAX_SECONDS, {
+        message: `scene duration must be ${SCENE_MIN_SECONDS}-${SCENE_MAX_SECONDS}s`,
+    });
+
+/**
+ * The theme is a project-level choice, not a constant: each channel renders in its own identity.
+ * The engine draws only from the variables this resolves to, so a channel fills the tokens once.
+ */
+export { themeTokensSchema as sceneThemeSchema };
+
+export const scenesProjectSchema = z.object({
+    version: z.literal(SCENES_SCHEMA_VERSION),
+    language: z.enum(['ar', 'en']),
+    direction: z.enum(['rtl', 'ltr']),
+    topic: txt(60),
+    theme: themeTokensSchema,
+    scenes: z.array(sceneSchema).min(1).max(MAX_SCENES),
+});
+
+export type ScenesProject = z.infer<typeof scenesProjectSchema>;
+export type Scene = z.infer<typeof sceneSchema>;
+export type SceneComponent = z.infer<typeof sceneComponentSchema>;
+
+/**
+ * The checks zod cannot express: every anchor must point at a real word of its own scene, and the
+ * orderings a component's animation depends on must hold. Returned as strings so a planner retry
+ * can feed them back to the model verbatim.
+ */
+export const validateScene = (scene: Scene): string[] => {
+    const errors: string[] = [];
+    const words = scene.words.length;
+    const walk = (value: unknown, path: string): void => {
+        if (!value || typeof value !== 'object') return;
+        for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+            const childPath = `${path}.${key}`;
+            const isAnchor =
+                key === 'at' || key.endsWith('At') || key === 'typeFrom' || key === 'typeTo' || key === 'scanFrom' || key === 'scanTo';
+            if (isAnchor && typeof child === 'number' && child >= words) {
+                errors.push(`${childPath}=${child} is outside the ${words} words of the scene`);
+            }
+            walk(child, childPath);
+        }
+    };
+
+    scene.components.forEach((entry, index) => {
+        walk(entry.props, `components[${index}].props`);
+        const props = entry.props as Record<string, unknown>;
+        if (entry.kind === 'table' && !((props.scanFrom as number) < (props.scanTo as number))) {
+            errors.push('table.scanFrom must be before scanTo');
+        }
+        if (entry.kind === 'code' && !((props.typeFrom as number) < (props.typeTo as number))) {
+            errors.push('code.typeFrom must be before typeTo');
+        }
+        if (entry.kind === 'list' && (props.highlight as number) >= (props.items as unknown[]).length) {
+            errors.push('list.highlight must index an item');
+        }
+    });
+
+    scene.words.forEach(([, from, to], index) => {
+        if (to < from) errors.push(`word ${index} ends before it starts`);
+    });
+    return errors;
+};
+
+/** Validate a whole plan: the schema, then every scene's cross-field rules. */
+export const validateScenesProject = (value: unknown): { ok: true; project: ScenesProject } | { ok: false; errors: string[] } => {
+    const parsed = scenesProjectSchema.safeParse(value);
+    if (!parsed.success) {
+        return {
+            ok: false,
+            errors: parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`),
+        };
+    }
+    const errors: string[] = [];
+    parsed.data.scenes.forEach((scene, index) => {
+        errors.push(...validateScene(scene).map((error) => `scenes[${index}]: ${error}`));
+    });
+    return errors.length ? { ok: false, errors } : { ok: true, project: parsed.data };
+};

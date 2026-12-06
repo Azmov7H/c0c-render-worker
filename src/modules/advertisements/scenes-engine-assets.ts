@@ -1,0 +1,313 @@
+/**
+ * The scene engine, inlined.
+ *
+ * Same reason the motion engine keeps its player as a string: the renderer serves one HTML document
+ * to a browser with no network, so the engine, its styles and the plan all have to be in the page.
+ * The source is the design prototype's engine.js and style.css, unchanged except for escaping. The
+ * engine draws entirely from CSS variables, so the document supplies the theme and the engine never
+ * sees a colour of its own.
+ */
+
+export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
+#stage{position:relative;width:576px;height:1024px;overflow:hidden;direction:rtl;font-family:var(--font-display);color:var(--text);
+ background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 9%,var(--bg)) 0,var(--bg) 60%)}
+#stage::before{content:'';position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 40%,black 0,transparent 75%)}
+.mono{font-family:var(--font-mono);direction:ltr}
+/* chrome */
+.chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
+.head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px}
+.counter{font-size:20px;color:var(--muted);font-weight:600;direction:ltr}
+.sect{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:24px;color:var(--accent-text);font-weight:700;height:34px;position:relative}
+.sq{width:12px;height:12px;background:var(--accent);border-radius:3px;display:inline-block}
+.logo{position:absolute;inset-inline-end:0;top:-6px;height:40px;width:96px;object-fit:contain;object-position:left center;display:block}
+.prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.progfill{height:100%;width:0;background:var(--accent);float:right}
+.caps{position:absolute;left:32px;right:32px;bottom:60px;text-align:center;font-size:34px;font-weight:700;line-height:1.4;color:var(--text);z-index:6;padding:6px 0}
+.caps .on{color:var(--warn-text)}
+/* scene layout */
+.scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
+.bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
+.shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
+/* kinetic */
+.kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
+.kw{font-weight:800;display:inline-block;color:var(--text);line-height:1.1}.kw.acc{color:var(--accent-text)}
+/* panels */
+.panel{width:100%;background:var(--surface);border:2px solid var(--line);border-radius:20px;overflow:hidden;position:relative;box-shadow:0 20px 60px color-mix(in srgb,var(--text) 14%,transparent)}
+.pbar{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:2px solid var(--line);direction:ltr}
+.pbar i{width:12px;height:12px;border-radius:50%;display:block}.pbar i:nth-child(1){background:var(--bad)}.pbar i:nth-child(2){background:var(--warn)}.pbar i:nth-child(3){background:var(--pos)}
+.pbar b{margin-left:10px;color:var(--muted);font-weight:600;font-size:16px}
+.pbar .cnt{margin-left:auto;color:var(--accent-text);font-size:17px;font-weight:700}
+/* table */
+.rows{padding:10px 8px 6px}
+.row{display:grid;grid-template-columns:110px 90px 1fr;min-width:0;padding:11px 12px;border-radius:10px;font-size:18px;color:var(--muted);gap:8px;border:2px solid transparent}
+.row span{min-width:0;white-space:nowrap}
+.row.hot{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-text);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.status{padding:6px 18px 18px;font-size:18px;min-height:34px;color:var(--warn-text)}
+.bigstat{position:absolute;inset-inline:0;bottom:-2px;text-align:center;padding:16px;background:linear-gradient(transparent,var(--surface) 40%);opacity:0}
+.bigstat .v{font-size:64px;font-weight:800;color:var(--bad-text);font-family:var(--font-mono);direction:ltr}.bigstat .v.good{color:var(--pos-text)}
+.bigstat .l{font-size:22px;color:var(--muted)}
+.bigstat.tight{position:relative;background:none;padding:0}.bigstat.tight .v{font-size:56px}
+/* tree */
+.treebox{width:100%;position:relative}.treebox svg{display:block;margin:0 auto;width:100%;height:auto}
+.query{margin:0 auto 14px;width:fit-content;padding:10px 20px;border:2px solid var(--accent);border-radius:12px;color:var(--accent-text);font-size:19px;background:var(--accent-soft)}
+/* code */
+.code{padding:26px 24px;font-size:27px;line-height:1.7;color:var(--text);white-space:pre;min-height:150px}
+.tk.kw{color:var(--tk-kw)}.tk.fn{color:var(--tk-fn)}.tk.id{color:var(--tk-id)}.tk.pl{color:var(--tk-pl)}
+.caret{display:inline-block;width:11px;height:24px;background:var(--accent);vertical-align:text-bottom;margin-left:3px}
+/* bars (originate at the start side, values sit under their label) */
+.bars{width:100%;display:flex;flex-direction:column;gap:30px;padding-top:30px}
+.blab{font-size:26px;font-weight:700;margin-bottom:10px}
+.btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:rtl}
+.bfill{height:100%;border-radius:12px}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
+.bval{margin-top:10px;font-size:30px;font-weight:800;direction:ltr;text-align:right;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
+/* stat, error, flow, compare, list */
+.statcard{text-align:center;opacity:0;padding:44px 10px;border:2px solid var(--line);border-radius:20px;background:var(--surface)}
+.statcard .v{font-size:104px;font-weight:800;line-height:1.1}.statcard .l{font-size:30px;color:var(--muted);margin-top:6px}
+.statcard.warn .v{color:var(--warn-text)}.statcard.bad .v{color:var(--bad-text)}.statcard.good .v{color:var(--pos-text)}
+.errbox{opacity:0;border:3px solid var(--bad);border-radius:18px;background:color-mix(in srgb,var(--bad) 9%,var(--surface));padding:34px 28px;direction:inherit;unicode-bidi:plaintext;text-align:start}
+.eh{display:flex;align-items:center;gap:14px;font-size:34px;color:var(--bad-text);unicode-bidi:plaintext}
+.eic{width:46px;height:46px;border-radius:50%;background:var(--bad);color:var(--on-bad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:28px}
+.ed{margin-top:18px;font-size:27px;color:var(--text);white-space:nowrap;unicode-bidi:plaintext}
+.flow{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+.fnode{opacity:0;padding:20px 22px;border:2px solid var(--accent);border-radius:16px;font-size:32px;font-weight:700;background:var(--surface);color:var(--text);white-space:nowrap}
+.farrow{opacity:0}.farrow svg{width:30px}.farrow path{stroke:var(--accent)}
+.cmp{display:flex;gap:18px}
+.ccol{flex:1;opacity:0;border-radius:18px;padding:30px 18px;background:var(--surface);border:2px solid var(--line)}
+.ccol.bad{border-color:color-mix(in srgb,var(--bad) 55%,transparent)}.ccol.good{border-color:color-mix(in srgb,var(--pos) 65%,transparent);background:color-mix(in srgb,var(--pos) 8%,var(--surface))}
+.ch{display:flex;align-items:center;gap:8px;font-size:25px;margin-bottom:20px;white-space:nowrap}
+.cic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;flex:none}
+.bad .cic{background:var(--bad);color:var(--on-bad)}.good .cic{background:var(--pos);color:var(--on-pos)}
+.ci{font-size:24px;color:var(--text);padding:16px 0;border-top:1px solid var(--line);opacity:0}
+.listp{padding:22px 16px}.lh{font-size:32px;font-weight:700;color:var(--muted);padding:10px 16px 20px}
+.li{display:flex;gap:18px;align-items:center;padding:24px 18px;border-radius:12px;border:2px solid transparent;font-size:32px;color:var(--text);opacity:0;direction:inherit}
+.lt{unicode-bidi:isolate;text-align:start}
+.ln{width:46px;height:46px;border-radius:10px;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:24px}
+`;
+
+export const SCENES_ENGINE_JS = `/* Scene engine prototype. Pure function of t. Contract with the renderer: window.__seek(t), window.__ready. */
+(() => {
+const PLAN = window.__PLAN__;
+const W = 576, H = 1024;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (u, a, d) => clamp((u - a) / d);
+const eOut = (x) => 1 - Math.pow(1 - x, 3);
+const eInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const eBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const AR = (n) => String(n).replace(/\\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+const el = (tag, cls, parent, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
+const svgEl = (tag, attrs, parent) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) { if (String(attrs[k]).startsWith('var(')) e.style[k] = attrs[k]; else e.setAttribute(k, attrs[k]); } if (parent) parent.appendChild(e); return e; };
+const setIn = (e, p, dy = 26, extra = '') => { e.style.opacity = p; e.style.transform = \`translateY(\${(1 - eOut(p)) * dy}px)\${extra}\`; };
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; return x >>> 0; };
+const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
+
+const root = document.getElementById('stage');
+const DIR = PLAN.direction === 'rtl' ? 1 : -1; // +1: things enter from the right (start side) in RTL
+
+/* ---------- persistent chrome ---------- */
+const chrome = el('div', 'chrome', root);
+const head = el('div', 'head', chrome);
+const topic = el('div', 'topic', head); topic.textContent = PLAN.topic;
+const counter = el('div', 'counter', head);
+const sect = el('div', 'sect', chrome);
+const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
+const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
+const caps = el('div', 'caps', root);
+
+/* ---------- components: build(props, ctx) -> { el, update(u) } ---------- */
+const C = {};
+
+C.kinetic = (props, ctx) => {
+  const box = el('div', 'kin', null);
+  const spans = props.words.map((w) => { const s = el('span', 'kw' + (w.accent ? ' acc' : ''), box, { fontSize: props.size + 'px' }); s.textContent = w.text; return { s, t: ctx.T(w.at) }; });
+  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t }) => { const p = ramp(u, t - 0.05, 0.38); s.style.opacity = clamp(p * 2); s.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)}) translateY(\${(1 - eOut(p)) * 18}px)\`; s.style.filter = \`blur(\${(1 - p) * 8}px)\`; }); } };
+};
+
+C.table = (props, ctx) => {
+  const panel = el('div', 'panel', null);
+  const bar = el('div', 'pbar', panel);
+  [0, 1, 2].forEach(() => el('i', '', bar));
+  const ttl = el('b', 'mono', bar); ttl.textContent = props.title;
+  const cnt = el('span', 'mono cnt', bar);
+  const rowsBox = el('div', 'rows mono', panel);
+  const N = 8; const rows = [];
+  for (let i = 0; i < N; i++) { const r = el('div', 'row', rowsBox); rows.push({ r, a: el('span', 'c1', r), b: el('span', 'c2', r), c: el('span', 'c3', r) }); }
+  const status = el('div', 'status mono', panel);
+  const stat = el('div', 'bigstat', panel);
+  const sv = el('div', 'v', stat); const sl = el('div', 'l', stat); sl.textContent = props.finalStat.label; sv.textContent = props.finalStat.value;
+  const tEnter = ctx.T(props.enterAt), s0 = ctx.T(props.scanFrom), s1 = ctx.T(props.scanTo);
+  return { el: panel, update(u, dur) {
+    const pe = ramp(u, tEnter - 0.1, 0.5); setIn(panel, pe, 40);
+    const count = props.total * eOut(ramp(u, tEnter, 1.0)); cnt.textContent = fmt(count) + ' rows';
+    const scan = ramp(u, s0, s1 - s0); const cur = Math.max(1, Math.floor(1 + scan * (props.total - 1)));
+    rows.forEach((o, i) => { const id = cur + i - 2; const live = u >= s0; const hot = i === 2 && live;
+      const shown = live ? Math.max(1, id) : i + 1;
+      o.a.textContent = fmt(shown); const h = hash(shown); o.b.textContent = NAMES[h % NAMES.length]; o.c.textContent = NAMES[h % NAMES.length] + (h % 997) + '@mail.com';
+      o.r.className = 'row' + (hot ? ' hot' : ''); });
+    status.textContent = u >= s0 ? \`scanning row \${fmt(cur)} / \${fmt(props.total)}\` : '';
+    
+    const ps = ramp(u, s1 + 0.05, 0.35); stat.style.opacity = ps; stat.style.transform = \`scale(\${0.85 + 0.15 * eBack(ps)}) translateX(\${Math.sin(ps * 22) * (1 - ps) * 8}px)\`;
+  } };
+};
+
+C.tree = (props, ctx) => {
+  const box = el('div', 'treebox', null);
+  const q = el('div', 'query mono', box); q.textContent = props.query;
+  const svg = svgEl('svg', { viewBox: '0 0 520 325', width: 520, height: 325 }, box);
+  // layout: root, 3 mids, 6 leaves. index: 0 root, 1..3 mids, 4..9 leaves
+  const nodes = [ [260, 40], [100, 150], [260, 150], [420, 150], [65, 290], [135, 290], [225, 290], [295, 290], [385, 290], [455, 290] ];
+  const kids = { 0: [1, 2, 3], 1: [4, 5], 2: [6, 7], 3: [8, 9] };
+  const labels = ['M', 'A–F', 'G–P', 'Q–Z', 'A', 'D', 'G', 'L', 'Q', 'T'];
+  const edges = []; const drawT = ctx.T(props.drawAt);
+  Object.entries(kids).forEach(([p, cs]) => cs.forEach((c) => { const [x1, y1] = nodes[p], [x2, y2] = nodes[c]; const len = Math.hypot(x2 - x1, y2 - y1);
+    const l = svgEl('line', { x1, y1: y1 + 20, x2, y2: y2 - 20, stroke: 'var(--line)', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg); const L = Math.hypot(x2 - x1, y2 - y1 - 40);
+    l.style.strokeDasharray = L; edges.push({ l, L, level: p == 0 ? 0 : 1, p: +p, c }); }));
+  const hl = props.path; // node chain root -> mid -> leaf
+  const hlSegs = [];
+  for (let i = 0; i < hl.length - 1; i++) { const [x1, y1] = nodes[hl[i]], [x2, y2] = nodes[hl[i + 1]]; const L = Math.hypot(x2 - x1, y2 - y1 - 40);
+    const l = svgEl('line', { x1, y1: y1 + 20, x2, y2: y2 - 20, stroke: 'var(--accent)', 'stroke-width': 5, 'stroke-linecap': 'round' }, svg); l.style.strokeDasharray = L; hlSegs.push({ l, L }); }
+  const nodeEls = nodes.map(([x, y], i) => { const g = svgEl('g', {}, svg); const leaf = i >= 4; const w = leaf ? 60 : 110;
+    const r = svgEl('rect', { x: x - w / 2, y: y - 20, width: w, height: 40, rx: 10, fill: 'var(--surface)', stroke: 'var(--line)', 'stroke-width': 2 }, g);
+    const t = svgEl('text', { x, y: y + 6, 'text-anchor': 'middle', fill: 'var(--text)', 'font-size': 17, style: 'font-family:var(--font-mono)' }, g); t.textContent = labels[i]; return { g, r, i, level: i == 0 ? 0 : i < 4 ? 1 : 2 }; });
+  const dot = svgEl('circle', { r: 9, fill: 'var(--accent)' }, svg);
+  const stat = el('div', 'bigstat tight', box); const sv = el('div', 'v good', stat); sv.textContent = props.statValue; const sl = el('div', 'l', stat); sl.textContent = props.statLabel;
+  const searchT = ctx.T(props.searchAt);
+  // path polyline for travelling dot
+  const pts = hl.map((i) => nodes[i]); const segLens = hlSegs.map((s) => s.L);
+  return { el: box, update(u) {
+    setIn(box, ramp(u, 0, 0.5), 20);
+    const qp = ramp(u, drawT - 0.5, 0.45); q.style.opacity = qp; q.style.transform = \`translateY(\${(1 - eOut(qp)) * -16}px)\`;
+    nodeEls.forEach((n) => { const p = ramp(u, drawT + n.level * 0.35, 0.4); n.g.style.opacity = p; n.g.style.transformOrigin = \`\${nodes[n.i][0]}px \${nodes[n.i][1]}px\`; n.g.style.transform = \`scale(\${0.6 + 0.4 * eBack(p)})\`; });
+    edges.forEach((e) => { const p = eInOut(ramp(u, drawT + 0.1 + e.level * 0.35, 0.45)); e.l.style.strokeDashoffset = e.L * (1 - p); });
+    // travel: per segment 0.55s starting at searchT
+    let cum = 0; let pos = null;
+    hlSegs.forEach((s, i) => { const p = eInOut(ramp(u, searchT + i * 0.6, 0.55)); s.l.style.strokeDashoffset = s.L * (1 - p);
+      if (p > 0 && p < 1 || (i === hlSegs.length - 1 && p >= 1) || (i === 0 && p > 0 && pos === null)) { const [x1, y1] = pts[i], [x2, y2] = pts[i + 1]; pos = [x1 + (x2 - x1) * p, y1 + 20 + (y2 - y1 - 40) * p]; } });
+    if (pos) { dot.setAttribute('cx', pos[0]); dot.setAttribute('cy', pos[1]); dot.style.opacity = 1; } else dot.style.opacity = 0;
+    const lastT = searchT + (hl.length - 1) * 0.6 + 0.5;
+    const leaf = nodeEls[hl[hl.length - 1]]; const lp = ramp(u, lastT, 0.3); leaf.r.style.fill = lp > 0 ? 'var(--accent)' : 'var(--surface)'; leaf.r.style.stroke = lp > 0 ? 'var(--accent)' : 'var(--line)';
+    leaf.g.querySelector('text').style.fill = lp > 0 ? 'var(--on-accent)' : 'var(--text)';
+    nodeEls.slice(0, 1).concat(hl.slice(1, -1).map((i) => nodeEls[i])).forEach((n, k) => { const pp = ramp(u, searchT + k * 0.6 + 0.3, 0.2); if (pp > 0) { n.r.style.stroke = 'var(--accent)'; } });
+    const sp = ramp(u, lastT + 0.2, 0.4); stat.style.opacity = sp; stat.style.transform = \`scale(\${0.85 + 0.15 * eBack(sp)})\`;
+  } };
+};
+
+C.code = (props, ctx) => {
+  const panel = el('div', 'panel codep', null);
+  const bar = el('div', 'pbar', panel); [0, 1, 2].forEach(() => el('i', '', bar));
+  const t = el('b', 'mono', bar); t.textContent = 'SQL';
+  const body = el('pre', 'mono code', panel);
+  const total = props.lines.reduce((n, ln) => n + ln.reduce((m, [s]) => m + s.length, 0), 0);
+  const segs = []; props.lines.forEach((ln, li) => { ln.forEach(([s, cls]) => { const sp = el('span', 'tk ' + cls, body); segs.push({ sp, s }); }); if (li < props.lines.length - 1) segs.push({ sp: body.appendChild(document.createTextNode('\\n')), s: '\\n', nl: true }); });
+  const caret = el('span', 'caret', body);
+  const a = ctx.T(props.typeFrom), b = ctx.T(props.typeTo);
+  return { el: panel, update(u) {
+    setIn(panel, ramp(u, 0, 0.5), 30);
+    let n = Math.floor(total * eInOut(ramp(u, a, b - a))); let drawn = 0;
+    segs.forEach((g) => { if (g.nl) return; const take = clamp(n - drawn, 0, g.s.length); g.sp.textContent = g.s.slice(0, take); drawn += g.s.length; });
+    caret.style.opacity = (Math.floor(u * 2.5) % 2 === 0 || n < total) ? 1 : 0;
+  } };
+};
+
+C.bars = (props, ctx) => {
+  const box = el('div', 'bars', null); const g = ctx.T(props.growAt);
+  const rows = props.rows.map((r, i) => { const row = el('div', 'brow', box); const lab = el('div', 'blab', row); lab.textContent = r.label;
+    const track = el('div', 'btrack', row); const fill = el('div', 'bfill ' + r.tone, track); const val = el('div', 'bval mono ' + r.tone, row); return { r, row, fill, val }; });
+  const max = Math.max(...props.rows.map((r) => r.value));
+  return { el: box, update(u) { rows.forEach((o, i) => { const pe = ramp(u, g - 0.4 + i * 0.25, 0.45); setIn(o.row, pe, 24);
+    const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
+    o.fill.style.width = (frac * 100 * p) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
+};
+
+
+C.stat = (props, ctx) => {
+  const b = el('div', 'statcard ' + props.tone, null); const v = el('div', 'v mono', b); v.textContent = props.value; const l = el('div', 'l', b); l.textContent = props.label; const t = ctx.T(props.at);
+  const m = /^[\\d,\\.]+/.exec(props.value); const target = m ? parseFloat(m[0].replace(/,/g, '')) : null; const suffix = m ? props.value.slice(m[0].length) : '';
+  return { el: b, fit: [v], update(u) { const p = ramp(u, t - 0.1, 0.5); b.style.opacity = p; b.style.transform = \`scale(\${0.85 + 0.15 * eBack(p)})\`;
+    if (target !== null) { const c = target * eOut(ramp(u, t, 1.0)); v.textContent = (target % 1 ? c.toFixed(2) : fmt(c)) + suffix; } } };
+};
+C.error = (props, ctx) => {
+  const b = el('div', 'errbox', null); const h = el('div', 'eh mono', b); const ic = el('span', 'eic', h); ic.textContent = '!'; const ti = el('b', '', h); ti.textContent = props.title;
+  const d = el('div', 'ed mono', b); d.textContent = props.detail; const t = ctx.T(props.at);
+  return { el: b, fit: [d], update(u) { const p = ramp(u, t - 0.1, 0.35); b.style.opacity = p; b.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px) translateX(\${Math.sin(p * 26) * (1 - p) * 10}px)\`;
+    b.style.boxShadow = \`0 0 \${30 * (0.5 + 0.5 * Math.sin(u * 5)) * p}px color-mix(in srgb, var(--bad) 35%, transparent)\`; } };
+};
+C.flow = (props, ctx) => {
+  const b = el('div', 'flow', null); const t = ctx.T(props.at); const items = [];
+  props.steps.forEach((st, i) => { if (i) { const ar = el('div', 'farrow', b); ar.innerHTML = '<svg viewBox="0 0 40 20" width="40" height="20"><path d="M2 10 H30 M22 3 L32 10 L22 17" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; if (PLAN.direction === 'rtl') ar.firstChild.style.transform = 'scaleX(-1)'; items.push({ e: ar, i: i - 0.5 }); }
+    const n = el('div', 'fnode', b); n.textContent = st; items.push({ e: n, i }); });
+  return { el: b, update(u) { items.forEach(({ e, i }) => { const p = ramp(u, t + i * 0.28, 0.4); e.style.opacity = p; e.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)})\`; }); const last = items[items.length - 1]; const g = ramp(u, t + (props.steps.length - 1) * 0.28 + 0.4, 0.3); last.e.style.background = g > 0 ? 'var(--accent)' : ''; last.e.style.color = g > 0 ? 'var(--on-accent)' : ''; } };
+};
+C.compare = (props, ctx) => {
+  const b = el('div', 'cmp', null); const cols = [['bad', props.left], ['good', props.right]].map(([tone, c]) => { const col = el('div', 'ccol ' + tone, b); const h = el('div', 'ch', col); const ic = el('span', 'cic', h); ic.textContent = tone === 'bad' ? '✕' : '✓'; const ti = el('b', '', h); ti.textContent = c.title;
+    const its = c.items.map((x) => { const r = el('div', 'ci', col); r.textContent = x; return r; }); return { col, its, t: ctx.T(c.at) }; });
+  return { el: b, update(u) { cols.forEach(({ col, its, t }) => { const p = ramp(u, t - 0.1, 0.45); col.style.opacity = p; col.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px)\`; its.forEach((r, i) => { const q = ramp(u, t + 0.25 + i * 0.3, 0.35); r.style.opacity = q; r.style.transform = \`translateX(\${(1 - eOut(q)) * DIR * 16}px)\`; }); }); } };
+};
+C.list = (props, ctx) => {
+  const b = el('div', 'panel listp', null); const h = el('div', 'lh', b); h.textContent = props.title; const rows = props.items.map((x, i) => { const r = el('div', 'li', b); const n = el('span', 'ln mono', r); n.textContent = PLAN.language === 'ar' ? AR(i + 1) : String(i + 1); const tx = el('span', 'lt mono', r); tx.textContent = x; return { r, i }; });
+  const te = ctx.T(props.enterAt), th = ctx.T(props.highlightAt);
+  return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30); rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
+    r.style.transform = \`translateX(\${(1 - eOut(p)) * DIR * 24 - DIR * hp * 10}px)\`; r.style.background = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(16 * hp)}%, transparent)\` : ''; r.style.borderColor = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(70 * hp)}%, transparent)\` : 'transparent'; r.style.color = hot ? 'var(--accent-text)' : ''; }); } };
+};
+/* ---------- scenes ---------- */
+const scenes = PLAN.scenes.map((sc, idx) => {
+  const bd = el('div', 'bd', root); if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; const shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; } else bd.style.display = 'none';
+  const sceneEl = el('div', 'scene', root);
+  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] };
+  const comps = sc.components.map((c) => { const inst = C[c.kind](c.props, ctx); sceneEl.appendChild(inst.el); return inst; });
+  return { sc, sceneEl, bd, hasBd: bd.style.display !== 'none', comps, idx };
+});
+const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
+const EXIT = 0.4;
+
+function seek(t) {
+  progFill.style.width = (clamp(t / TOTAL) * 100) + '%';
+  let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
+  scenes.forEach((s) => {
+    const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
+    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    if (!on) return;
+    s.comps.forEach((c) => c.update(u, dur));
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = \`scale(\${1.04 + 0.06 * (u / dur)})\`; } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+  });
+  const sc = active.sc; const u = t - sc.start;
+  counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
+  sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
+  // captions: 4-word window around active word, active word highlighted
+  let wi = sc.words.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = sc.words.findIndex((w) => u < w[1]) - 1;
+  if (wi < 0 && u >= sc.words[sc.words.length - 1][2]) wi = sc.words.length - 1;
+  if (wi < 0) { caps.style.opacity = 0; } else {
+    const start = Math.floor(wi / 4) * 4; const grp = sc.words.slice(start, start + 4);
+    caps.style.opacity = 1; caps.innerHTML = ''; grp.forEach((w, k) => { const s = el('span', start + k === wi ? 'on' : '', caps); s.textContent = w[0] + ' '; }); }
+}
+/* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
+const SAFE_X = 40, SAFE_W = W - 2 * SAFE_X;
+function fitAll() {
+  scenes.forEach((s) => { s.sceneEl.style.display = 'flex'; s.sceneEl.style.opacity = 0;
+    s.comps.forEach((c) => {
+      if (c.fitRow) { const box = c.el; const kids = [...box.children]; let size = parseFloat(kids[0].style.fontSize); const min = 34;
+        const gap = 22; const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.floor(size * 0.94); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }
+        box.dataset.fitted = size; if (rowW() > SAFE_W + 1) { box.style.flexWrap = 'wrap'; box.style.whiteSpace = 'normal'; } }
+      (c.fit || []).forEach((e) => { let fs = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth + 0.5 && fs > 20) { fs -= 2; e.style.fontSize = fs + 'px'; } });
+    });
+    s.sceneEl.style.display = 'none'; s.sceneEl.style.opacity = 1; });
+}
+/* Layout gate: at the settled moment of each scene, every visible block must sit inside the safe area. Returns offenders. */
+function layoutReport() {
+  const out = [];
+  scenes.forEach((s) => { const t = s.sc.end - 0.55; seek(t);
+    s.sceneEl.querySelectorAll('*').forEach((e) => {
+      if (e.closest('svg') && e.tagName.toLowerCase() !== 'svg') return; if (getComputedStyle(e).opacity === '0') return; const r = e.getBoundingClientRect(); if (!r.width) return;
+      const clipped = e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline';
+      if (r.left < 24 || r.right > W - 24 || r.top < 140 || r.bottom > 895 || clipped) out.push({ scene: s.sc.id, cls: String(e.className.baseVal ?? e.className).slice(0, 30), text: (e.textContent || '').slice(0, 20), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), clipped }); }); 
+    const used = [...s.sceneEl.children].map((e) => e.getBoundingClientRect()); const top = Math.min(...used.map((r) => r.top)), bottom = Math.max(...used.map((r) => r.bottom));
+    out.push({ scene: s.sc.id, info: 'content', top: Math.round(top), bottom: Math.round(bottom), fillPct: Math.round(((bottom - top) / (890 - 150)) * 100) }); });
+  return out;
+}
+window.__layoutReport = layoutReport;
+window.__DURATION__ = TOTAL; window.__seek = seek;
+document.fonts.ready.then(() => { fitAll(); seek(0); window.__ready = true; });
+})();
+`;
