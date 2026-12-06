@@ -40,7 +40,8 @@ import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
 import { compositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
-import { styleFallbackNotice } from './render-style-notice';
+import { chooseRenderDocument, renderDocumentHtml } from './render-document';
+import { renderScenesHtml } from './scenes-engine';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -704,18 +705,6 @@ export const executeRenderJob = async (
                 retryable: false,
             });
         }
-        // A hybrid or animation job that draws the composition is a silent downgrade: the label
-        // says scenes, the pixels say images, and the job still reports success. Say it out loud,
-        // once per job, with the reason. This changes nothing about what is rendered.
-        const styleFallback = styleFallbackNotice(
-            job.config.videoStyle,
-            Boolean((ad as unknown as { scenesProject?: unknown }).scenesProject)
-        );
-        if (styleFallback) {
-            logger.warn(
-                `render job ${String(job._id)}: requested the ${styleFallback.videoStyle} style but drew the motion composition (${styleFallback.reason})`
-            );
-        }
         // A chunk job renders its own slice of the composition; everything else about the job
         // (project, brand, config) still comes from the parent advertisement.
         if (job.config.chunk?.merge) {
@@ -751,23 +740,54 @@ export const executeRenderJob = async (
         const identity = brandName
             ? deriveIdentity({ name: brandName, language: motion.contentLanguage })
             : undefined;
-        const introSec = identity ? 2.4 : 0;
-        const totalSec = motion.totalDurationSec + introSec;
+        // One decision, made once, in one place: which document to draw and how long it must be.
+        // A chunk job is always the composition, because scenes chunking does not exist yet, and
+        // that is said out loud rather than rendered quietly as images.
+        const renderDocument = chooseRenderDocument({
+            videoStyle: chunk ? 'images' : job.config.videoStyle,
+            scenesProject: (ad as unknown as { scenesProject?: unknown }).scenesProject,
+            motionTotalDurationSec: motion.totalDurationSec,
+            introSec: identity ? 2.4 : 0,
+        });
+        if (chunk && job.config.videoStyle && job.config.videoStyle !== 'images') {
+            logger.warn(
+                `render job ${jobId}: chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad renders the motion composition; scenes chunking is not implemented yet`
+            );
+        }
+        // The log comes from the same value that decides what is drawn, so the line and the pixels
+        // can never disagree.
+        if (renderDocument.fallbackReason) {
+            logger.warn(
+                `render job ${jobId}: requested the ${job.config.videoStyle} style but drew the motion composition (${renderDocument.fallbackReason})`
+            );
+        }
+        const introSec = renderDocument.introSec;
+        const totalSec = renderDocument.durationSec;
         const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
-        const html = renderMotionHtml(motion, {
-            width: job.config.width,
-            height: job.config.height,
-            fps: job.config.fps,
-            autoplay: false,
-            watermark: job.config.watermark,
-            identity,
-            introSec,
-            captions: chunk || job.config.captions === false
-                ? []
-                : buildCaptionChunks(
-                      (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
-                          .audioAnalysis?.segments
-                  ),
+        const html = renderDocumentHtml({
+            choice: renderDocument,
+            motionHtml: () =>
+                renderMotionHtml(motion, {
+                    width: job.config.width,
+                    height: job.config.height,
+                    fps: job.config.fps,
+                    autoplay: false,
+                    watermark: job.config.watermark,
+                    identity,
+                    introSec,
+                    captions: chunk || job.config.captions === false
+                        ? []
+                        : buildCaptionChunks(
+                              (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
+                                  .audioAnalysis?.segments
+                          ),
+                }),
+            scenesHtml: (scenes) =>
+                renderScenesHtml(scenes, {
+                    width: job.config.width,
+                    height: job.config.height,
+                    fps: job.config.fps,
+                }),
         });
 
         const prepared = await preparePage(html, job.config.width, job.config.height);

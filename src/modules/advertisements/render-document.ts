@@ -51,3 +51,24 @@ export const chooseRenderDocument = (input: RenderDocumentChoiceInput): RenderDo
         ...(plan.fallbackReason ? { fallbackReason: plan.fallbackReason } : {}),
     };
 };
+
+/**
+ * The document itself, built from the choice.
+ *
+ * The builders are passed in rather than imported so this stays pure and so a test can prove the
+ * one thing that must not change: for the images style the returned string is exactly what the
+ * motion builder produced, byte for byte, with the same options it was given before this seam
+ * existed.
+ */
+export interface RenderDocumentHtmlInput {
+    choice: RenderDocumentChoice;
+    /** Builds the motion document with the caller's own options, untouched. */
+    motionHtml: () => string;
+    /** Builds the scenes document for a plan. */
+    scenesHtml: (scenes: ScenesProject) => string;
+}
+
+export const renderDocumentHtml = (input: RenderDocumentHtmlInput): string =>
+    input.choice.kind === 'scenes' && input.choice.scenes
+        ? input.scenesHtml(input.choice.scenes)
+        : input.motionHtml();
