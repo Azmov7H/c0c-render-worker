@@ -745,7 +745,10 @@ export const executeRenderJob = async (
         // that is said out loud rather than rendered quietly as images.
         const renderDocument = chooseRenderDocument({
             videoStyle: chunk ? 'images' : job.config.videoStyle,
-            scenesProject: (ad as unknown as { scenesProject?: unknown }).scenesProject,
+            // A plan the app had to complete (a hybrid plan with no photographs gets the ad's own
+            // images behind its scenes) travels with the job and is what must be drawn.
+            scenesProject:
+                job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
             motionTotalDurationSec: motion.totalDurationSec,
             introSec: identity ? 2.4 : 0,
         });

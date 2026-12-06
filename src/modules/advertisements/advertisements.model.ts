@@ -163,6 +163,8 @@ export interface IAdvertisementRenderJob extends Document {
          * the job is queued, because this worker has no image provider of its own.
          */
         backdrops?: Record<string, string>;
+        /** The scenes plan the app completed for this job, when it had to. */
+        scenesOverride?: Record<string, unknown>;
         watermark: boolean;
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
@@ -240,6 +242,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             compositionHash: { type: String, required: true },
             videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
             backdrops: { type: Schema.Types.Mixed },
+            scenesOverride: { type: Schema.Types.Mixed },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
             chunk: {
