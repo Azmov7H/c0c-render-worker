@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseRenderDocument } from '../src/modules/advertisements/render-document';
+import { chooseRenderDocument, renderDocumentHtml } from '../src/modules/advertisements/render-document';
 import { SCENES_SCHEMA_VERSION, type Scene } from '../src/modules/advertisements/scenes.schema';
 
 /**
@@ -110,5 +110,48 @@ describe('choosing the document a render draws', () => {
 
         expect(choice.kind).toBe('motion');
         expect(choice.fallbackReason).toContain('no usable scenes project');
+    });
+
+    it('hands back exactly the motion document for an images job', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'images',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 26,
+            introSec: 2.4,
+        });
+        const motionDocument = '<!doctype html><html>the composition</html>';
+        let scenesBuilt = false;
+
+        const html = renderDocumentHtml({
+            choice,
+            motionHtml: () => motionDocument,
+            scenesHtml: () => {
+                scenesBuilt = true;
+                return '<!doctype html><html>scenes</html>';
+            },
+        });
+
+        // Byte-identical, and the same duration and intro the motion path had before this seam.
+        expect(html).toBe(motionDocument);
+        expect(scenesBuilt).toBe(false);
+        expect(choice.durationSec).toBeCloseTo(28.4);
+        expect(choice.introSec).toBeCloseTo(2.4);
+    });
+
+    it('builds the scenes document for a hybrid ad that carries a plan', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 26,
+            introSec: 2.4,
+        });
+
+        const html = renderDocumentHtml({
+            choice,
+            motionHtml: () => '<!doctype html><html>the composition</html>',
+            scenesHtml: (scenes) => `<!doctype html><html>${scenes.scenes.length} scenes</html>`,
+        });
+
+        expect(html).toBe('<!doctype html><html>2 scenes</html>');
     });
 });
