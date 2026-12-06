@@ -800,6 +800,16 @@ export const executeRenderJob = async (
         const prepared = await preparePage(html, job.config.width, job.config.height);
         browser = prepared.browser;
         const page = prepared.page;
+        // A scene component the engine cannot draw is a blank stretch in the finished video, so it
+        // is reported here rather than discovered by watching it.
+        if (renderDocument.kind === 'scenes') {
+            const skipped = await page
+                .evaluate(() => (window as unknown as { __SCENES_SKIPPED__?: string[] }).__SCENES_SKIPPED__ ?? [])
+                .catch(() => [] as string[]);
+            if (skipped.length > 0) {
+                logger.warn(`render job ${jobId}: the scenes engine could not draw ${skipped.join(', ')}`);
+            }
+        }
 
         const totalFrames = Math.max(
             1,
