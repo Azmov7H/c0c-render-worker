@@ -255,8 +255,17 @@ C.list = (props, ctx) => {
 const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root); if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; const shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
-  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] };
-  const comps = sc.components.map((c) => { const inst = C[c.kind](c.props, ctx); sceneEl.appendChild(inst.el); return inst; });
+  // Word times are absolute in the plan and every component compares them with u, its own
+  // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
+  // the first scene drew, the later ones stayed empty. Converted once, here.
+  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start };
+  const comps = sc.components.map((c) => {
+    const draw = C[c.kind];
+    // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
+    // but it is said out loud now, where the worker can read it.
+    if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', sceneEl), update() {} }; }
+    const inst = draw(c.props, ctx); sceneEl.appendChild(inst.el); return inst;
+  });
   return { sc, sceneEl, bd, hasBd: bd.style.display !== 'none', comps, idx };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;

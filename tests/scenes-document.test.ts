@@ -58,3 +58,17 @@ describe('the scenes document a render screenshots', () => {
         expect(html).not.toContain('background:transparent');
     });
 });
+
+describe('the scene engine\'s clock', () => {
+    it('measures word times from the scene start, not from the start of the video', () => {
+        const html = renderScenesHtml(plan as never, options);
+        // A scene at 13.5s once compared its absolute word times with its own relative clock and
+        // drew nothing at all. The subtraction is what keeps later scenes alive.
+        expect(html).toContain('[1] - sc.start');
+    });
+
+    it('records a component kind it cannot draw instead of dropping it silently', () => {
+        const html = renderScenesHtml(plan as never, options);
+        expect(html).toContain('__SCENES_SKIPPED__');
+    });
+});
