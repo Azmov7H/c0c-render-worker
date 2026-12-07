@@ -44,7 +44,7 @@ import { chooseRenderDocument, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { renderScenesHtml } from './scenes-engine';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
-import { deriveIdentity } from './identity';
+import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
 import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
 
@@ -746,9 +746,17 @@ export const executeRenderJob = async (
         // No Project title means no brand to show: the video renders without the branded intro (the engine's
         // unbranded output) rather than carrying a platform default as if it were the user's name.
         const brandName = chunk && chunk.index > 0 ? undefined : await brandNameFor(ad);
-        const identity = brandName
-            ? deriveIdentity({ name: brandName, language: motion.contentLanguage })
-            : undefined;
+        // The project's own identity comes with the job: this video is drawn in that project's
+        // palette and motion, not in one global look. Only a job from before identities existed
+        // falls back to deriving one from the brand name.
+        const jobIdentity = parseIdentity(job.config.identity);
+        const identity = jobIdentity.success
+            ? jobIdentity.data
+            : brandName
+              ? deriveIdentity({ name: brandName, language: motion.contentLanguage })
+              : undefined;
+        // The branded intro still needs a name to show: a project identity alone does not add 2.4s.
+        const introEligible = Boolean(brandName);
         // One decision, made once, in one place: which document to draw and how long it must be.
         // A chunk job is always the composition, because scenes chunking does not exist yet, and
         // that is said out loud rather than rendered quietly as images.
@@ -759,7 +767,7 @@ export const executeRenderJob = async (
             scenesProject:
                 job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
             motionTotalDurationSec: motion.totalDurationSec,
-            introSec: identity ? 2.4 : 0,
+            introSec: identity && introEligible ? 2.4 : 0,
         });
         if (chunk && job.config.videoStyle && job.config.videoStyle !== 'images') {
             logger.warn(
