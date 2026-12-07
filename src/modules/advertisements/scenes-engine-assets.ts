@@ -138,7 +138,10 @@ const C = {};
 C.kinetic = (props, ctx) => {
   const box = el('div', 'kin', null);
   const spans = props.words.map((w) => { const s = el('span', 'kw' + (w.accent ? ' acc' : ''), box, { fontSize: props.size + 'px' }); s.textContent = w.text; return { s, t: ctx.T(w.at) }; });
-  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t }) => { const p = ramp(u, t - 0.05, 0.38); s.style.opacity = clamp(p * 2); s.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)}) translateY(\${(1 - eOut(p)) * 18}px)\`; s.style.filter = \`blur(\${(1 - p) * 8}px)\`; }); } };
+  // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
+  // handover instead of the second phrase printing over the first.
+  spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].t : null; });
+  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t, out }) => { const p = ramp(u, t - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26); const live = clamp(p * 2) * (1 - q); s.style.opacity = live; s.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)}) translateY(\${(1 - eOut(p)) * 18 - q * 14}px)\`; s.style.filter = \`blur(\${(1 - p) * 8 + q * 6}px)\`; }); } };
 };
 
 C.table = (props, ctx) => {
@@ -298,7 +301,10 @@ function seek(t) {
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
+// five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
+// sharp, large enough that the last second of a scene is visibly not its first.
+    const prog = clamp(u / Math.max(dur, 0.001)); const push = 1 + 0.06 * prog; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${prog * 6}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
