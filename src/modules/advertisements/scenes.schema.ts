@@ -28,6 +28,7 @@ export const SCENE_COMPONENT_KINDS = [
     'flow',
     'list',
     'paper',
+    'screen',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -103,6 +104,17 @@ const compareProps = z.object({
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const screenProps = z.object({
+    /** The image key in the render's image map: the user's own screenshot. */
+    query: txt(60),
+    /** What the window's title bar says. */
+    title: txt(40),
+    /** mac: title bar with the three lights. browser: the same bar with an address pill. */
+    frame: z.enum(['mac', 'browser']).default('mac'),
+    at,
+    /** The line the cursor crosses, in percent of the screenshot box. Absent sweeps the middle third. */
+    hover: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(4).max(100), h: z.number().min(2).max(100), at }).optional(),
+});
 const paperProps = z.object({
     /** The quote itself: one or two printed lines. */
     text: txt(140),
@@ -136,6 +148,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('flow', flowProps),
     component('list', listProps),
     component('paper', paperProps),
+    component('screen', screenProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */

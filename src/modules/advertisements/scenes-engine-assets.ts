@@ -18,6 +18,19 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
    one flat colour at any zoom. */
+.screen{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.win{position:relative;width:780px;max-width:92%;border-radius:11px;overflow:hidden;background:var(--surface-raised);
+ box-shadow:0 26px 54px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--text) 13%,transparent)}
+.wbar{display:flex;align-items:center;gap:9px;height:36px;padding:0 14px;background:color-mix(in srgb,var(--surface) 78%,#000 22%)}
+.wdot{width:11px;height:11px;border-radius:50%}
+.wdot.r{background:#ff5f57}.wdot.y{background:#febc2e}.wdot.g{background:#28c840}
+.wtitle{flex:1;text-align:center;font-size:13px;letter-spacing:.02em;color:var(--text-muted);font-family:var(--font-mono);direction:ltr}
+.wshot{position:relative;display:block;width:100%;aspect-ratio:16/9;background:#0b0b0b;overflow:hidden}
+/* A window shows a viewport, not a whole document: the screenshot is cropped from the top, so
+   the frame reads as a page scrolled to its start rather than a picture with a cut edge. */
+.wshot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+.whl{position:absolute;border-radius:3px;opacity:0;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
+.wcur{position:absolute;width:20px;height:20px;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
  position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
@@ -336,6 +349,37 @@ C.paper = (props, ctx) => {
     const last = chars[Math.max(n - 1, 0)]; if (n > 0 && last.nextSibling !== caret) last.after(caret);
     caret.style.opacity = done < 1 && enter > 0 ? (Math.floor(u * 3) % 2 === 0 ? 1 : .15) : 0;
     if (sig) sig.style.opacity = ramp(u, t1 + 0.1, 0.4);
+  } };
+};
+C.screen = (props, ctx) => {
+  const box = el('div', 'screen', null); const win = el('div', 'win', box); const bar = el('div', 'wbar', win);
+  if (props.frame === 'mac') { ['r', 'y', 'g'].forEach((k) => el('span', 'wdot ' + k, bar)); }
+  const title = el('div', 'wtitle', bar); title.textContent = props.title;
+  const shot = el('div', 'wshot', win);
+  const src = window.__IMAGES__ && window.__IMAGES__[props.query];
+  if (src) { const img = document.createElement('img'); img.src = src; img.alt = ''; shot.appendChild(img); }
+  else { (window.__SCENES_MISSING__ = window.__SCENES_MISSING__ || []).push(props.query); shot.style.height = '300px'; }
+  const hl = el('div', 'whl', shot); const cur = el('div', 'wcur', shot);
+  cur.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 2 L4 19 L9 14 L12.5 21 L15.5 19.5 L12 12.5 L18 12 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  const t0 = ctx.T(props.at);
+  const hov = props.hover || { x: 32, y: 44, w: 42, h: 9, at: props.at };
+  const hAt = ctx.T(hov.at);
+  return { el: box, fit: [], update(u) {
+    const enter = ramp(u, t0 - 0.25, 0.55); box.style.opacity = enter;
+    const rise = ramp(u, t0 - 0.25, 0.6); win.style.transform = 'translateY(' + ((1 - eOut(rise)) * 26).toFixed(1) + 'px)';
+    // The cursor crosses the line, then the line lights up behind it. A drawn rectangle over an
+    // image, never a real text selection: it reads as a hover, it cannot follow the actual glyphs.
+    // A hand does not travel at constant speed: the pointer accelerates, overshoots the end of the
+    // line by a few pixels and settles back, with a slight arc rather than a straight ruler line.
+    const trav = ramp(u, hAt - 0.45, 1.0);
+    const p = trav < 1 ? eBack(trav) : 1 + 0.02 * Math.sin(Math.PI * Math.min(1, (u - (hAt + 0.55)) * 2));
+    const x1 = hov.x - 3, x2 = hov.x + hov.w + 2, y1 = hov.y + hov.h * 0.55, y2 = hov.y + hov.h * 0.35;
+    const cx = x1 + (x2 - x1) * Math.max(0, p), cy = y1 + (y2 - y1) * Math.min(1, trav) - 3.2 * Math.sin(Math.PI * Math.min(1, trav));
+    cur.style.left = cx + '%'; cur.style.top = cy + '%';
+    cur.style.opacity = trav > 0 ? (trav >= 1 ? 0.85 : 1) : 0;
+    hl.style.left = hov.x + '%'; hl.style.top = hov.y + '%'; hl.style.width = hov.w + '%'; hl.style.height = hov.h + '%';
+    // The line lights up only once the pointer is on it, never before it arrives.
+    hl.style.opacity = ramp(u, hAt + 0.62, 0.35) * 0.9;
   } };
 };
 /* ---------- scenes ---------- */
