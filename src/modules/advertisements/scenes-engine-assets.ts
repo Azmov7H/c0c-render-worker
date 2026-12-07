@@ -72,6 +72,31 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* The stamp's own band at the foot of the page: it can never land on a line of type. */
 .npfoot{display:flex;align-items:center;justify-content:flex-end;height:130px;padding-inline-end:16px}
 .npfoot .stampbox{width:auto}
+/* A receipt is the same stock cut narrow and fed out of a printer: a slot at the top, the slip
+   hanging under it, and each line printing under a print head that moves down the paper. */
+.rcptwrap{display:flex;flex-direction:column;align-items:center;transform:rotate(.5deg)}
+.rcptslot{position:relative;z-index:2;width:566px;height:18px;border-radius:3px;
+ background:linear-gradient(#3a332c,#0d0b09);box-shadow:inset 0 -2px 0 rgba(255,255,255,.09),0 2px 6px rgba(0,0,0,.6)}
+.rcptlip{position:relative;z-index:2;width:566px;height:10px;
+ background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))}
+.rcpt{position:relative;width:560px;padding:24px 34px 18px;overflow:hidden;margin-top:-4px;
+ background:linear-gradient(#fdf8ea,#f2ead8);color:#1b1713;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.rcpt::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(62% 42% at 6% 98%,rgba(27,23,19,.08),transparent 70%),
+  radial-gradient(44% 34% at 92% 4%,rgba(255,255,255,.5),transparent 74%),
+  repeating-linear-gradient(90deg,rgba(27,23,19,.028) 0 1px,transparent 1px 3px)}
+.rcpttear{width:560px;height:10px;background:#f2ead8;margin-top:-1px;
+ -webkit-mask:repeating-conic-gradient(from -45deg at 50% 0,#000 0 25%,transparent 0 50%) 0 0/11px 10px;
+ mask:repeating-conic-gradient(from -45deg at 50% 0,#000 0 25%,transparent 0 50%) 0 0/11px 10px}
+.rshop{font-family:var(--font-print);font-weight:700;font-size:27px;text-align:center;letter-spacing:0}
+.rsub{font-family:var(--font-print);font-size:13px;text-align:center;opacity:.6;margin-top:2px}
+.rrule{border-top:1px dashed rgba(27,23,19,.45);margin:12px 0}
+.rline{display:flex;align-items:baseline;gap:10px;font-family:var(--font-print);font-size:19px;line-height:1.62}
+.rline .rl{flex:0 0 auto}
+.rline .rd{flex:1 1 auto;border-bottom:2px dotted rgba(27,23,19,.32);transform:translateY(-6px)}
+.rline .rv{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.rline.rtotal{font-weight:700;font-size:23px}
+.rnote{font-family:var(--font-print);font-size:14px;text-align:center;opacity:.66;margin-top:14px}
 /* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
    falls apart. Pulling the tracking in closes them without changing the face. */
 .ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
@@ -593,6 +618,53 @@ C.newspaper = (props, ctx) => {
     head.style.transform = 'scale(' + (1 + 0.11 * push).toFixed(4) + ')';
     if (deck) deck.style.opacity = String((0.92 - 0.35 * push).toFixed(3));
     if (stampInst) stampInst.update(u);
+  } };
+};
+C.receipt = (props, ctx) => {
+  const box = el('div', 'paper', null);
+  const wrap = el('div', 'rcptwrap', box);
+  el('div', 'rcptslot', wrap); el('div', 'rcptlip', wrap);
+  const slip = el('div', 'rcpt', wrap); el('div', 'rcpttear', wrap);
+  const printed = [];
+  const print = (node, t) => { printed.push({ node, t }); return node; };
+  const row = (label, value, cls) => {
+    const r = el('div', 'rline' + (cls ? ' ' + cls : ''), slip);
+    const l = el('span', 'rl', r); l.textContent = label;
+    el('span', 'rd', r);
+    const v = el('span', 'rv', r); v.textContent = value == null ? '' : value;
+    return r;
+  };
+  const shop = el('div', 'rshop', slip); shop.textContent = props.shop;
+  // A rule belongs to the line under it, not to the line above: it prints when that line prints,
+  // so the slip is never left showing a rule with nothing under it.
+  el('div', 'rrule', slip);
+  print(row(props.items[0].label, props.items[0].value), ctx.T(props.at));
+  props.items.forEach((it, i) => {
+    if (i === 0) return;
+    print(row(it.label, it.value), ctx.T(props.at + i));
+  });
+  if (props.total) {
+    const t = ctx.T(props.at + props.items.length);
+    const rule = el('div', 'rrule', slip);
+    print(rule, t); print(row(props.total.label, props.total.value, 'rtotal'), t);
+  }
+  if (props.note) {
+    const n = el('div', 'rnote', slip); n.textContent = props.note;
+    print(n, ctx.T(props.at + props.items.length + 1));
+  }
+  return { el: box, fit: [], update(u) {
+    box.style.opacity = ramp(u, ctx.T(props.at) - 0.5, 0.5);
+    // Each line is wiped open from its own edge, the way a head lays ink across the slip, and the
+    // paper takes a small downward jolt at that moment: it is being fed, not fading in.
+    let jolt = 0;
+    printed.forEach((p) => {
+      const k = clamp((u - p.t) / 0.26);
+      p.node.style.opacity = String(k > 0 ? 1 : 0);
+      p.node.style.clipPath = 'inset(0 0 0 ' + ((1 - eOut(k)) * 100).toFixed(1) + '%)';
+      const j = clamp((u - p.t) / 0.16);
+      if (j > 0 && j < 1) jolt = Math.max(jolt, 2.4 * (1 - j));
+    });
+    slip.style.transform = 'translateY(' + jolt.toFixed(2) + 'px)';
   } };
 };
 /* ---------- scenes ---------- */

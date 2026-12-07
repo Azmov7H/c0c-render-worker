@@ -32,6 +32,7 @@ export const SCENE_COMPONENT_KINDS = [
     'notification',
     'stamp',
     'newspaper',
+    'receipt',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -129,6 +130,18 @@ const newspaperProps = z.object({
     stampTone: tone.default('bad'),
     stampAt: at.optional(),
 });
+const receiptProps = z.object({
+    /** The shop's name printed across the head of the slip. */
+    shop: txt(24),
+    /** One printed line per item: what it was, and what it came to. */
+    items: z.array(z.object({ label: txt(40), value: txt(14) })).min(1).max(6),
+    /** What the slip adds up to, printed heavier under a rule. */
+    total: z.object({ label: txt(20), value: txt(14) }).optional(),
+    /** Small print under the total. */
+    note: txt(40).optional(),
+    /** Word index the first line prints on; each following line prints on the next word. */
+    at,
+});
 const notificationProps = z.object({
     /** The app name on the banner; its first two letters make the icon. */
     app: txt(16),
@@ -196,6 +209,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('notification', notificationProps),
     component('stamp', stampProps),
     component('newspaper', newspaperProps),
+    component('receipt', receiptProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */
