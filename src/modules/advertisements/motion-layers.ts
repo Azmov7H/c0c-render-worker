@@ -20,7 +20,10 @@ export const keepImageAboveBackdrop = (layers: MotionLayer[]): MotionLayer[] => 
     });
 };
 
-/** Longest time one scene may hold a single photo before it is split. */
+/**
+ * Longest time one scene may hold a single photo before it is split, when the caller
+ * does not pass the duration-aware ceiling from `sceneHoldCeilingSec`.
+ */
 export const MAX_SCENE_HOLD_SEC = 12;
 
 interface HoldScene {
@@ -30,29 +33,59 @@ interface HoldScene {
 }
 
 /**
+ * Part counts per scene: start whole, then spend each free slot on whichever
+ * scene currently holds longest, until nothing is over the ceiling or the
+ * scene budget is spent.
+ */
+const planParts = <T extends HoldScene>(scenes: T[], maxScenes: number, ceiling: number): number[] => {
+    const parts = scenes.map(() => 1);
+    let total = scenes.length;
+    while (total < maxScenes) {
+        let worst = -1;
+        let worstHold = ceiling;
+        for (const [index, scene] of scenes.entries()) {
+            const hold = scene.durationSec / parts[index];
+            if (hold > worstHold) {
+                worst = index;
+                worstHold = hold;
+            }
+        }
+        if (worst < 0) break;
+        parts[worst] += 1;
+        total += 1;
+    }
+    return parts;
+};
+
+/**
  * Split a scene that would hold one photo for too long into equal parts. The
  * first part keeps all the copy; later parts keep the backdrop and photo only
  * (the Ken Burns move restarts, so the picture keeps moving), and the scene
  * transitions blend them. The scene count never goes past `maxScenes`.
+ *
+ * When there are not enough slots to give every scene its ideal part count, the
+ * slots are spent where they shorten the longest hold most, so a long video
+ * still breaks its longest scenes instead of keeping them all whole.
  */
-export const capSceneHold = <T extends HoldScene>(scenes: T[], maxScenes: number): T[] => {
+export const capSceneHold = <T extends HoldScene>(
+    scenes: T[],
+    maxScenes: number,
+    holdCeilingSec: number = MAX_SCENE_HOLD_SEC
+): T[] => {
+    const ceiling = holdCeilingSec > 0 ? holdCeilingSec : MAX_SCENE_HOLD_SEC;
+    const parts = planParts(scenes, maxScenes, ceiling);
     const result: T[] = [];
-    const extra = scenes.reduce(
-        (sum, scene) => sum + Math.max(0, Math.ceil(scene.durationSec / MAX_SCENE_HOLD_SEC) - 1),
-        0
-    );
-    const allowSplit = scenes.length + extra <= maxScenes;
-    for (const scene of scenes) {
-        const parts = allowSplit ? Math.max(1, Math.ceil(scene.durationSec / MAX_SCENE_HOLD_SEC)) : 1;
-        if (parts === 1) {
+    for (const [index, scene] of scenes.entries()) {
+        const count = parts[index];
+        if (count === 1) {
             result.push(scene);
             continue;
         }
-        const each = Number((scene.durationSec / parts).toFixed(3));
-        for (let part = 0; part < parts; part += 1) {
+        const each = Number((scene.durationSec / count).toFixed(3));
+        for (let part = 0; part < count; part += 1) {
             const durationSec =
-                part === parts - 1
-                    ? Number((scene.durationSec - each * (parts - 1)).toFixed(3))
+                part === count - 1
+                    ? Number((scene.durationSec - each * (count - 1)).toFixed(3))
                     : each;
             if (part === 0) {
                 result.push({ ...scene, durationSec });

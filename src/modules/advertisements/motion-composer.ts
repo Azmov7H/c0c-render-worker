@@ -16,6 +16,8 @@ import type { TemplateStyle } from './motion-templates';
  * No brand is hard-coded; the topic pill shows the project title and is omitted without one.
  */
 
+const MAX_LAYER_DELAY_SECONDS = 30;
+
 export interface ComposeWord {
     token: string;
     /** Seconds from the start of THIS scene. */
@@ -181,6 +183,7 @@ const FEEL = {
     calm: { enter: 'fade', pop: 'scale', word: ['fade', 'blur'], ease: 'ease-in-out', transitions: ['dissolve', 'fade', 'dissolve'], drift: 0.035 },
     snappy: { enter: 'scale', pop: 'pop', word: ['slide-up', 'pop', 'slide-start'], ease: 'ease-out', transitions: ['push', 'wipe', 'slide'], drift: 0.05 },
     bouncy: { enter: 'pop', pop: 'pop', word: ['pop', 'slide-down', 'pop'], ease: 'ease-out', transitions: ['zoom', 'wipe', 'push'], drift: 0.06 },
+    crisp: { enter: 'rise', pop: 'scale', word: ['fade', 'rise', 'slide-up'], ease: 'ease-out', transitions: ['fade', 'dissolve', 'slide'], drift: 0.04 },
 } as const;
 
 export const transitionFor = (style: TemplateStyle, index: number): 'dissolve' | 'fade' | 'push' | 'wipe' | 'slide' | 'zoom' =>
@@ -235,7 +238,8 @@ class Builder {
     }
 
     at(seconds: number): number {
-        return r2(clampN(seconds, 0, this.cap));
+        // The schema and engine cap a layer delay at 30s; long scenes must not exceed it.
+        return r2(clampN(seconds, 0, Math.min(this.cap, MAX_LAYER_DELAY_SECONDS)));
     }
 
     add(layer: Partial<MotionLayer> & Pick<MotionLayer, 'id' | 'type' | 'position'>, z?: number): MotionLayer {
