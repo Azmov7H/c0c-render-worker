@@ -28,6 +28,8 @@ export const themeTokensSchema = z.object({
     textMuted: hex,
     displayFont: z.string().min(1).max(60),
     monoFont: z.string().min(1).max(60),
+    /** The print face: paper, headline and receipt scenes. Optional so stored themes keep working. */
+    printFont: z.string().min(1).max(60).optional(),
     logo: z
         .string()
         .max(200000)
@@ -152,6 +154,7 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
         '--tk-pl': t.text,
         '--font-display': `'${t.displayFont}', 'Noto Sans Arabic', sans-serif`,
         '--font-mono': `'${t.monoFont}', monospace`,
+        '--font-print': `'${t.printFont || t.displayFont}', 'Noto Sans Arabic', serif`,
     };
     // The legibility contract. Fails loudly when the theme loads, never silently inside a render.
     const checks: ThemeCheck[] = (
@@ -181,7 +184,7 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
             'theme "' + t.name + '" fails legibility: ' + failed.map((c) => `${c.name} ${c.ratio}<${c.min}`).join('; ')
         );
     }
-    return { vars, checks, logo: t.logo || null, fonts: [t.displayFont, t.monoFont], name: t.name, light };
+    return { vars, checks, logo: t.logo || null, fonts: [t.displayFont, t.monoFont, ...(t.printFont ? [t.printFont] : [])], name: t.name, light };
 }
 
 export const BUILT_IN_THEME: ThemeTokens = {
@@ -197,6 +200,7 @@ export const BUILT_IN_THEME: ThemeTokens = {
     textMuted: '#93a3a8',
     displayFont: 'Noto Sans Arabic',
     monoFont: 'DejaVu Sans Mono',
+    printFont: 'Amiri',
 };
 
 export const BUILT_IN_LIGHT: ThemeTokens = {
@@ -212,6 +216,7 @@ export const BUILT_IN_LIGHT: ThemeTokens = {
     textMuted: '#5c666b',
     displayFont: 'Noto Sans Arabic',
     monoFont: 'DejaVu Sans Mono',
+    printFont: 'Amiri',
 };
 
 export const builtIn = (mode: ThemeMode): ThemeTokens => (mode === 'light' ? BUILT_IN_LIGHT : BUILT_IN_THEME);
@@ -247,7 +252,7 @@ export interface DerivedFromBase {
 export function deriveFromBase(
     baseColor: string | null | undefined,
     mode: ThemeMode = 'dark',
-    opts: { displayFont?: string; monoFont?: string; logo?: string; name?: string } = {}
+    opts: { displayFont?: string; monoFont?: string; printFont?: string; logo?: string; name?: string } = {}
 ): DerivedFromBase {
     const resolvedMode: ThemeMode = mode === 'light' ? 'light' : 'dark';
     const fb = builtIn(resolvedMode);
@@ -305,6 +310,7 @@ export function deriveFromBase(
         textMuted,
         displayFont: opts.displayFont || fb.displayFont,
         monoFont: opts.monoFont || fb.monoFont,
+        printFont: opts.printFont || fb.printFont,
         ...(opts.logo ? { logo: opts.logo } : {}),
     };
     // Per-role safety net: a role that still fails its check is replaced by the built-in role value
