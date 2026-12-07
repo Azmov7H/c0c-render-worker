@@ -201,6 +201,7 @@ export interface IAdvertisementRenderJob extends Document {
         posterUrl?: string;
         publicId?: string;
         posterPublicId?: string;
+        thumbnailCardUrl?: string;
         sizeBytes?: number;
         durationSec?: number;
         width?: number;
@@ -272,6 +273,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             posterUrl: { type: String, trim: true },
             publicId: { type: String, trim: true },
             posterPublicId: { type: String, trim: true },
+            thumbnailCardUrl: { type: String, trim: true },
             sizeBytes: { type: Number, min: 0 },
             durationSec: { type: Number, min: 0 },
             width: { type: Number, min: 1 },

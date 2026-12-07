@@ -14,7 +14,7 @@
  * When you change any file in SCENES_ENGINE_FILES, run the test, take the digest it prints for the
  * other repository, and bump the constant in both.
  */
-export const SCENES_ENGINE_VERSION = 'abf0d466b789323e';
+export const SCENES_ENGINE_VERSION = '1fcc12719256e8a6';
 
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [

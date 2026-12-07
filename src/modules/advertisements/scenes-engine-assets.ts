@@ -29,6 +29,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
+.clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.credit{position:absolute;left:32px;right:32px;bottom:18px;text-align:center;font-size:18px;font-weight:600;color:#fff;opacity:.88;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
@@ -94,6 +96,14 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
 const eInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+// Camera moves for a photo backdrop, chosen by scene index so neighbours never repeat: slow push in, pull out, pan left, pan right. Pans start at 1.12x so the edge never shows. Pure functions of progress, like everything else in seek.
+const CAMERA = [
+  (p) => \`scale(\${1.04 + 0.08 * p})\`,
+  (p) => \`scale(\${1.12 - 0.08 * p})\`,
+  (p) => \`scale(1.12) translateX(\${(-1 + 2 * p) * 2.5}%)\`,
+  (p) => \`scale(1.12) translateX(\${(1 - 2 * p) * 2.5}%)\`,
+];
 const eBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 const AR = (n) => String(n).replace(/\\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const el = (tag, cls, parent, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
@@ -115,6 +125,9 @@ const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root);
+/* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
+   that moved one is collected here so the renderer can wait before it screenshots. */
+const CLIP_SEEKS = [];
 
 /* ---------- components: build(props, ctx) -> { el, update(u) } ---------- */
 const C = {};
@@ -253,7 +266,7 @@ C.list = (props, ctx) => {
 };
 /* ---------- scenes ---------- */
 const scenes = PLAN.scenes.map((sc, idx) => {
-  const bd = el('div', 'bd', root); if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; const shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; } else bd.style.display = 'none';
+  const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
@@ -266,7 +279,9 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', sceneEl), update() {} }; }
     const inst = draw(c.props, ctx); sceneEl.appendChild(inst.el); return inst;
   });
-  return { sc, sceneEl, bd, hasBd: bd.style.display !== 'none', comps, idx };
+  // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
+  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
+  return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4;
@@ -276,10 +291,11 @@ function seek(t) {
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
     const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
-    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
+    if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = \`scale(\${1.04 + 0.06 * (u / dur)})\`; } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
@@ -316,7 +332,7 @@ function layoutReport() {
   return out;
 }
 window.__layoutReport = layoutReport;
-window.__DURATION__ = TOTAL; window.__seek = seek;
+window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => Promise.all(CLIP_SEEKS.splice(0)).then(() => undefined);
 document.fonts.ready.then(() => { fitAll(); seek(0); window.__ready = true; });
 })();
 `;
