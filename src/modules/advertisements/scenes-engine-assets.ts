@@ -24,7 +24,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .logo{position:absolute;inset-inline-end:0;top:-6px;height:40px;width:96px;object-fit:contain;object-position:left center;display:block}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
-.caps{position:absolute;left:32px;right:32px;bottom:60px;text-align:center;font-size:34px;font-weight:700;line-height:1.4;color:var(--text);z-index:6;padding:6px 0}
+.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;align-items:flex-end;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
+.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;background:linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%);-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06)}
 .caps .on{color:var(--warn-text)}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
@@ -124,7 +125,9 @@ const counter = el('div', 'counter', head);
 const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
-const caps = el('div', 'caps', root);
+const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
+/* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
+function fitCaps() { const avail = W - 2 * 40 - 2 * 30; let fs = 34; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > 22 && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
 /* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
@@ -307,9 +310,12 @@ function seek(t) {
   const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
   let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
   if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
-  if (wi < 0) { caps.style.opacity = 0; } else {
+  if (wi < 0) { caps.style.opacity = 0; capKey = ''; } else {
     const start = Math.floor(wi / 4) * 4; const grp = relWords.slice(start, start + 4);
-    caps.style.opacity = 1; caps.innerHTML = ''; grp.forEach((w, k) => { const s = el('span', start + k === wi ? 'on' : '', caps); s.textContent = w[0] + ' '; }); }
+    caps.style.opacity = 1;
+    const key = active.idx + ':' + start;
+    if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
+    [...capPill.children].forEach((s, k) => { s.className = start + k === wi ? 'on' : ''; }); }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
 const SAFE_X = 40, SAFE_W = W - 2 * SAFE_X;
