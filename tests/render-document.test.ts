@@ -155,3 +155,39 @@ describe('choosing the document a render draws', () => {
         expect(html).toBe('<!doctype html><html>2 scenes</html>');
     });
 });
+
+describe('a chunk of a scenes video', () => {
+    it('draws only the window it was handed, and its length is the window, not the video', () => {
+        // The splitter hands each chunk a project of just its own scenes, shifted to zero. The
+        // document that gets drawn must be that window: two scenes, 15 seconds, not the 600 second
+        // video it came from.
+        const chunkProject = {
+            ...plannedScenesProject,
+            scenes: [scene(), scene({ id: 's2', start: 8, end: 15, narration: 'نص تانٍ' })],
+        };
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: chunkProject,
+            motionTotalDurationSec: 600,
+            introSec: 0,
+        });
+
+        expect(choice.kind).toBe('scenes');
+        expect(choice.durationSec).toBeCloseTo(15);
+        expect(choice.scenes?.scenes).toHaveLength(2);
+    });
+
+    it('draws the motion composition when a chunk carries no scenes window', () => {
+        // A chunk job with nothing of its own must not fall back to the ad's whole project: with no
+        // window it draws the composition, which is what chunked motion renders have always done.
+        const choice = chooseRenderDocument({
+            videoStyle: 'images',
+            scenesProject: undefined,
+            motionTotalDurationSec: 50,
+            introSec: 0,
+        });
+
+        expect(choice.kind).toBe('motion');
+        expect(choice.durationSec).toBe(50);
+    });
+});

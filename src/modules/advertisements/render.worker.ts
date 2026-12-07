@@ -746,20 +746,24 @@ export const executeRenderJob = async (
         // The branded intro still needs a name to show: a project identity alone does not add 2.4s.
         const introEligible = Boolean(brandName);
         // One decision, made once, in one place: which document to draw and how long it must be.
-        // A chunk job is always the composition, because scenes chunking does not exist yet, and
-        // that is said out loud rather than rendered quietly as images.
+        // A chunk that carries its own scenes window draws that window. A chunk with no window of
+        // its own draws the motion composition, which is what chunked motion renders have always
+        // done. The ad's whole scenes project is never handed to a chunk: that is the bug that made
+        // every chunk redraw from t=0 and repeat the opening at the join.
+        const chunkScenes = chunk ? job.config.scenesOverride : undefined;
         const renderDocument = chooseRenderDocument({
-            videoStyle: chunk ? 'images' : job.config.videoStyle,
+            videoStyle: chunk && !chunkScenes ? 'images' : job.config.videoStyle,
             // A plan the app had to complete (a hybrid plan with no photographs gets the ad's own
             // images behind its scenes) travels with the job and is what must be drawn.
-            scenesProject:
-                job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
+            scenesProject: chunk
+                ? chunkScenes
+                : job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
             motionTotalDurationSec: motion.totalDurationSec,
             introSec: identity && introEligible ? 2.4 : 0,
         });
-        if (chunk && job.config.videoStyle && job.config.videoStyle !== 'images') {
+        if (chunk && !chunkScenes && job.config.videoStyle && job.config.videoStyle !== 'images') {
             logger.warn(
-                `render job ${jobId}: chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad renders the motion composition; scenes chunking is not implemented yet`
+                `render job ${jobId}: chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad carries no scenes window of its own, so it draws the motion composition`
             );
         }
         // The log comes from the same value that decides what is drawn, so the line and the pixels
