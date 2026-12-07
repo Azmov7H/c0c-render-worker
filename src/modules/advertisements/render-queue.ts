@@ -253,7 +253,7 @@ export const renderService = {
                 outputSet[`output.verification.${key}`] = output.verification[key];
             }
         }
-        for (const key of ['posterUrl', 'publicId', 'posterPublicId'] as const) {
+        for (const key of ['posterUrl', 'publicId', 'posterPublicId', 'thumbnailCardUrl'] as const) {
             if (output[key] !== undefined) outputSet[`output.${key}`] = output[key];
         }
         const job = await AdvertisementRenderJob.findOneAndUpdate(
