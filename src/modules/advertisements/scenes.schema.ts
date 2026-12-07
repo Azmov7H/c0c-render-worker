@@ -1,5 +1,6 @@
 import { z } from 'zod/v3';
 
+import { isAllowedAssetUrl } from './advertisements.constants';
 import { themeTokensSchema } from './scene-theme';
 
 /**
@@ -29,6 +30,22 @@ export const SCENE_COMPONENT_KINDS = [
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
+/**
+ * Where a scene may play a clip from: the platform's own asset hosts, because a stock clip is stored
+ * before a render uses it and the terms forbid hotlinking, plus the clip host itself so a stored
+ * copy is not the only shape a plan can carry.
+ */
+const CLIP_HOSTS = ['cdn.pixabay.com'];
+export const isClipUrl = (value: string): boolean => {
+    if (isAllowedAssetUrl(value)) return true;
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && CLIP_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith('.' + host));
+    } catch {
+        return false;
+    }
+};
+
 export const SCENE_SECTIONS = ['القصة', 'المشكلة', 'السبب', 'الحل', 'إزاي تستخدمه', 'المقارنة', 'الخلاصة'] as const;
 
 export const SCENE_MIN_SECONDS = 3;
@@ -123,6 +140,17 @@ export const sceneSchema = z
                 dim: z.number().min(0.55).max(0.9).default(0.72),
                 /** The source line drawn at the bottom of the frame. Set by the platform from the photo's own record, never by the planner. */
                 credit: txt(120).optional(),
+                /**
+                 * A stock clip played behind the scene instead of the still photo, which stays as the
+                 * fallback if the clip never loads. Only the clip host the platform stores from is
+                 * accepted, and only over https: a plan cannot point a render at an arbitrary server.
+                 */
+                clipUrl: z
+                    .string()
+                    .trim()
+                    .max(2048)
+                    .refine(isClipUrl, 'a clip must be an https URL on the stock clip host')
+                    .optional(),
             })
             .optional(),
     })
