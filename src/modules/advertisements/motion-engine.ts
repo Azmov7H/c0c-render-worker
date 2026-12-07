@@ -115,6 +115,31 @@ const sceneCaptionChunks = (text: string, startSec: number, durationSec: number)
     return out;
 };
 
+/** A hook reads as a title, not as a paragraph: the first clause, cut at a word boundary. */
+const TITLE_MAX_CHARS = 62;
+const titleOf = (text: string): string => {
+    const clean = text.trim().replace(/\s+/gu, ' ');
+    if (clean.length <= TITLE_MAX_CHARS) return clean;
+    const cut = clean.slice(0, TITLE_MAX_CHARS);
+    const at = cut.lastIndexOf(' ');
+    return (at > 24 ? cut.slice(0, at) : cut).replace(/[،,.:;؛]+$/u, '').trim();
+};
+
+/**
+ * The title box: inside the frame, above the caption band, never taller than a quarter of it, so a
+ * long hook cannot grow down into the subtitles.
+ */
+const TITLE_MAX_HEIGHT_PCT = 26;
+const titleBox = (position: { x: number; y: number; width: number; height: number }) => {
+    const height = Math.min(position.height, TITLE_MAX_HEIGHT_PCT);
+    return {
+        ...position,
+        width: Math.min(position.width, 88),
+        y: clamp(position.y, 8, CAPTION_BAND_TOP_PCT - height - 6),
+        height,
+    };
+};
+
 /**
  * Takes sentence-length text out of the scenes and returns it as captions.
  *
@@ -133,16 +158,28 @@ export const liftSentenceLayers = (
     const scenes = motion.scenes.map((scene) => {
         const start = cursor;
         cursor += scene.durationSec;
-        const kept = scene.layers.filter((layer) => {
-            if (layer.type !== 'text' || !isSentenceText(layer.text)) return true;
+        // The scene keeps one line as its own title. A photo with only a subtitle strip under it is a
+        // text slider, not a video: the hook belongs on screen as type, the spoken line belongs in
+        // the caption band, and the two bands never meet.
+        let titled = false;
+        let sceneChanged = false;
+        const kept: typeof scene.layers = [];
+        for (const layer of scene.layers) {
+            if (layer.type !== 'text' || !isSentenceText(layer.text)) {
+                kept.push(layer);
+                continue;
+            }
             const text = String(layer.text ?? '').trim();
             const spokenFrom = start + clamp(safeNumber(layer.delaySec ?? 0), 0, 30);
             const remaining = Math.max(0.4, scene.durationSec - (spokenFrom - start));
             captions.push(...sceneCaptionChunks(text, spokenFrom, remaining));
             changed = true;
-            return false;
-        });
-        return kept.length === scene.layers.length ? scene : { ...scene, layers: kept };
+            sceneChanged = true;
+            if (titled) continue;
+            titled = true;
+            kept.push({ ...layer, role: 'headline', text: titleOf(text), position: titleBox(layer.position) });
+        }
+        return sceneChanged ? { ...scene, layers: kept } : scene;
     });
     return { motion: changed ? { ...motion, scenes } : motion, captions };
 };
@@ -232,8 +269,12 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         // composer's width estimate comes up short, wrapping would break the word
         // and strand an orphan letter (e.g. a lone "ي") on the next line.
         const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
-        const fit = text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1;
-        const sized = Math.round(fontSize * fit);
+        // The plan's font sizes are written for a headline that fits two lines. A longer hook shrinks
+        // instead of growing out of its box, and a title never exceeds the frame.
+        const titleFit = layer.role === 'headline'
+            ? (text.length > 44 ? Math.max(0.58, 44 / text.length) : 1)
+            : (text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1);
+        const sized = Math.round(Math.min(fontSize * titleFit, layer.role === 'headline' ? 78 : fontSize));
         return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
@@ -278,15 +319,26 @@ const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     const height = layer.type === 'text' && captionBandActive
         ? Math.min(wantedHeight, Math.max(6, CAPTION_BAND_TOP_PCT - layer.position.y))
         : wantedHeight;
+    const titleTop = layer.type === 'text' && captionBandActive
+        ? clamp(layer.position.y, 4, Math.max(4, CAPTION_BAND_TOP_PCT - height - 4))
+        : undefined;
     const overflow = 'hidden';
     const radius = layer.type === 'image' ? '18px' : isShape ? '14px' : '0';
     // A box that starts at x with width w must end inside the frame. A model-written layer at x 50 / width 80 would
     // run past the edge and clip its text, so the box is moved back inside.
-    const left = clamp(layer.position.x, 0, Math.max(0, 100 - width));
-    const top = clamp(layer.position.y, 0, Math.max(0, 100 - height));
+    // x and y are the centre of the box, not its corner: a 90%-wide box at x 50 is inset 5% on both
+    // sides. Read as a corner it sat flush against the frame edge and the Arabic title touched it.
+    const centred = layer.type !== 'image' && layer.type !== 'background';
+    const rawLeft = centred ? layer.position.x - width / 2 : layer.position.x;
+    const rawTop = centred ? layer.position.y - height / 2 : layer.position.y;
+    const left = clamp(rawLeft, 0, Math.max(0, 100 - width));
+    const top = titleTop ?? clamp(rawTop, 0, Math.max(0, 100 - height));
+    // Physical `left`, not `inset-inline-start`: an Arabic scene is dir="rtl", where the logical
+    // property resolves to `right` and mirrors the box across the frame, which is how a centred
+    // accent ended up over the lower-left of the photo.
     return [
         `<div class="ad-layer" data-layer="${escapeHtml(layer.id)}"`,
-        ` style="inset-inline-start:${left}%;top:${top}%;`,
+        ` style="left:${left}%;top:${top}%;`,
         `width:${width}%;height:${height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
         layerContent(layer, language),
@@ -533,7 +585,6 @@ const PLAYER_SCRIPT = String.raw`
 
   var captionNode = document.getElementById('ad-captions');
   var captionLine = document.getElementById('ad-caption-line');
-  var captionProgress = document.getElementById('ad-caption-progress');
   var captionList = window.__AD_CAPTIONS__ || [];
   var captionShown = -2;
   function applyCaption(time) {
@@ -555,7 +606,6 @@ const PLAYER_SCRIPT = String.raw`
       captionNode.style.opacity = '1';
       captionShown = idx;
     }
-    if (captionProgress) captionProgress.style.transform = 'scaleX(' + p.toFixed(4) + ')';
   }
 
   var introSec = window.__AD_INTRO__ || 0;
@@ -731,9 +781,8 @@ const identityCss = (identity: Identity): string => {
   .ad-intro-bar { position: absolute; left: 50%; top: 59%; width: 192px; height: 8px; margin-left: -96px; border-radius: 4px; background: ${p.accent}; transform: scaleX(0); }
   .ad-progress-track { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 997; background: ${p.line}; }
   .ad-progress { width: 100%; height: 100%; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
-  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); background: rgba(0,0,0,0.68); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  #ad-caption-line { display: block; }
-  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: ${p.accent}; transform-origin: center center; transform: scaleX(0); }`;
+  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); left: 6%; right: 6%; background: none; padding: 0; }
+  #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }`;
 };
 
 export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOptions): string => {
@@ -774,7 +823,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
         ? JSON.stringify(shiftedCaptions).replace(/</g, '\\u003c')
         : null;
     const captionLayer = captions
-        ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div><div id="ad-caption-progress"></div></div>`
+        ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div></div>`
         : '';
 
     return `<!doctype html>
@@ -793,15 +842,19 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
-  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.12) 82%, rgba(0,0,0,0) 95%); }
+  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: none; }
+  /* The scrim behind a title is a blurred glow, not a box: a gradient painted inside the text box has a hard
+     edge wherever the box stops, which reads as another broken layer on a flat photograph. A blurred
+     pseudo-element fades to nothing on every side and follows the text's own size. */
+  .ad-text::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 62% 62% at 50% 50%, rgba(4,6,10,0.9) 0%, rgba(4,6,10,0.62) 42%, rgba(4,6,10,0.22) 68%, rgba(4,6,10,0) 86%); }
+  .ad-layer.no-scrim .ad-text::before { opacity: 0; }
   .ad-shape, .ad-line { width: 100%; height: 100%; }
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
   .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
-  .ad-captions { position: absolute; left: 10%; right: 10%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.72); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  #ad-caption-line { display: block; }
-  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: #ffffff; transform-origin: center center; transform: scaleX(0); }
+  .ad-captions { position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.96); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: none; padding: 0; }
+  #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }
 ${identity ? identityCss(identity) : ''}
   @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
 </style>
@@ -819,6 +872,49 @@ window.__AD_SCENES__ = ${serialized};
 window.__AD_DURATION__ = ${Number((motion.totalDurationSec + introSec).toFixed(4))};
 ${introSec > 0 ? `window.__AD_INTRO__ = ${introSec};\n` : ''}
 ${captions ? `window.__AD_CAPTIONS__ = ${captions};\n` : ''}window.__AD_AUTOPLAY__ = ${options.autoplay ? 'true' : 'false'};
+window.__AD_NO_SCRIM__ = (function () {
+  // A photograph that is already dark or uniform needs no scrim: painting one over it only makes the text
+  // sit in a visible pool. Measure the pixels behind each text box once the photo has decoded.
+  var DARK_ENOUGH = 0.32;
+  function measure() {
+    var scenes = document.querySelectorAll('.ad-scene');
+    for (var s = 0; s < scenes.length; s += 1) {
+      var img = scenes[s].querySelector('img.ad-image');
+      if (!img) continue;
+      var canvas = document.createElement('canvas');
+      canvas.width = 64; canvas.height = 36;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      try { ctx.drawImage(img, 0, 0, 64, 36); } catch (error) { continue; }
+      var layers = scenes[s].querySelectorAll('.ad-layer');
+      for (var l = 0; l < layers.length; l += 1) {
+        if (!layers[l].querySelector('.ad-text')) continue;
+        var left = parseFloat(layers[l].style.left || '0') / 100;
+        var top = parseFloat(layers[l].style.top || '0') / 100;
+        var width = parseFloat(layers[l].style.width || '100') / 100;
+        var height = parseFloat(layers[l].style.height || '100') / 100;
+        var x = Math.max(0, Math.min(63, Math.round(left * 64)));
+        var y = Math.max(0, Math.min(35, Math.round(top * 36)));
+        var w = Math.max(1, Math.min(64 - x, Math.round(width * 64)));
+        var h = Math.max(1, Math.min(36 - y, Math.round(height * 36)));
+        var data;
+        try { data = ctx.getImageData(x, y, w, h).data; } catch (error) { continue; }
+        var sum = 0;
+        var n = 0;
+        for (var i = 0; i < data.length; i += 4) { sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255; n += 1; }
+        if (n && sum / n < DARK_ENOUGH) layers[l].className += ' no-scrim';
+      }
+    }
+    return true;
+  }
+  var pending = [];
+  var images = document.querySelectorAll('img.ad-image');
+  for (var k = 0; k < images.length; k += 1) {
+    if (images[k].complete) continue;
+    pending.push(new Promise(function (resolve) { images[k].addEventListener('load', resolve); images[k].addEventListener('error', resolve); }));
+  }
+  return Promise.all(pending).then(measure).catch(function () { return false; });
+})();
 ${PLAYER_SCRIPT}
 </script>
 </body>

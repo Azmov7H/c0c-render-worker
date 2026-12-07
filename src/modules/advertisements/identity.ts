@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { deriveTheme, ensureContrast, type ThemeTokens } from './scene-theme';
+
 /**
  * identity.v1 - the editable brand identity that drives how an animated video
  * looks and moves (palette, type, motion language, frame layout).
@@ -218,6 +220,212 @@ export const deriveIdentity = (input: IdentityProfileInput = {}): Identity => {
         layout: { ...LAYOUTS[orientation] },
     };
     return identitySchema.parse(identity);
+};
+
+/**
+ * The identity a project gets when nobody has chosen one.
+ *
+ * A channel's look is not one global theme: the platform sets the family (its hue, its typographic
+ * treatment and how it moves), and the topic moves the accent inside that family and picks the
+ * entrance, so two projects on the same platform never come out the same while a platform stays
+ * recognisable across its videos. Deterministic: the same platform, topic and format always produce
+ * the same identity, so a re-render does not drift. Nothing here is anybody's brand colour; a stored
+ * brand colour or an edited identity always wins over this.
+ */
+export interface ProjectIdentityInput {
+    platform: string;
+    topic?: string | null;
+    durationSec?: number | null;
+    language?: string | null;
+    aspectRatio?: string | null;
+}
+
+interface PlatformFeel {
+    hue: number;
+    treatment: Identity['typography']['treatment'];
+    motion: Partial<Identity['motion']>;
+}
+
+const PLATFORM_FEEL: Record<string, PlatformFeel> = {
+    youtube: {
+        hue: 8,
+        treatment: 'editorial',
+        motion: { entrance: 'rise', entranceSec: 0.6, staggerSec: 0.12, transition: 'fade', transitionSec: 0.55, emphasis: 'none', easing: 'ease-out' },
+    },
+    tiktok: {
+        hue: 330,
+        treatment: 'friendly',
+        motion: { entrance: 'scale', entranceSec: 0.35, staggerSec: 0.08, transition: 'slide', transitionSec: 0.3, emphasis: 'pulse', easing: 'ease-out' },
+    },
+    instagram: {
+        hue: 288,
+        treatment: 'editorial',
+        motion: { entrance: 'blur', entranceSec: 0.45, staggerSec: 0.1, transition: 'fade', transitionSec: 0.4, emphasis: 'float', easing: 'ease-in-out' },
+    },
+    facebook: {
+        hue: 212,
+        treatment: 'precision',
+        motion: { entrance: 'slide', entranceSec: 0.5, staggerSec: 0.1, transition: 'slide', transitionSec: 0.45, emphasis: 'none', easing: 'ease-in-out' },
+    },
+};
+
+const DEFAULT_FEEL: PlatformFeel = { hue: 152, treatment: 'precision', motion: {} };
+
+/** FNV-1a over the platform and topic, so the same pair always lands on the same identity. */
+const seedOf = (value: string): number => {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < value.length; i += 1) {
+        hash ^= value.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+    }
+    return hash >>> 0;
+};
+
+const ENTRANCES: Identity['motion']['entrance'][] = ['rise', 'fade', 'slide', 'scale', 'blur'];
+
+export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => {
+    const platform = String(input.platform ?? '').toLowerCase();
+    const feel = PLATFORM_FEEL[platform] ?? DEFAULT_FEEL;
+    const topic = (input.topic ?? '').trim().toLowerCase();
+    const seed = seedOf(`${platform}:${topic}`);
+    const base = ZERO_DEV_IDENTITY;
+
+    // topics on one platform are visibly different and neither wanders off the platform's colour.
+    // The topic turns the accent inside the platform's family: +-30 degrees of hue plus its own
+    // saturation and lightness, so two topics on one platform are plainly different rather than two
+    // shades of the same red, and neither leaves the platform's colour family.
+    const hue = (feel.hue + (topic ? (seed % 101) - 50 : 0) + 360) % 360;
+    const saturation = topic ? 0.6 + ((seed >>> 5) % 4) * 0.09 : 0.82;
+    const lightness = topic ? 0.42 + ((seed >>> 9) % 5) * 0.045 : 0.52;
+    const accent = hslToHex(hue, saturation, lightness);
+    const accent2 = hslToHex((hue + 150) % 360, 0.7, 0.58);
+    const background = mixHex(base.palette.background, accent, topic ? 0.1 : 0.06);
+    const surface = mixHex(base.palette.surface, accent, topic ? 0.08 : 0.05);
+    // A bad number keeps its own red, because a warning must never read as brand colour. It takes
+    // this channel's chroma and lightness so it sits in the palette instead of being the same
+    // stock red on every channel.
+    const danger = ensureContrast(
+        hslToHex(352, Math.min(0.9, Math.max(0.35, saturation)), Math.min(0.68, Math.max(0.5, lightness))),
+        surface,
+        4.5
+    );
+
+    const motion: Identity['motion'] = { ...base.motion, ...feel.motion };
+    if (topic) {
+        motion.entrance = ENTRANCES[seed % ENTRANCES.length]!;
+        motion.emphasis = seed % 2 === 0 ? 'none' : 'float';
+    }
+
+    const vertical = input.aspectRatio === '9:16' || (input.aspectRatio !== '16:9' && (input.durationSec ?? 0) <= 90);
+    const identity: Identity = {
+        version: IDENTITY_VERSION,
+        brand: base.brand,
+        palette: {
+            ...base.palette,
+            background,
+            backgroundAlt: mixHex(background, accent, 0.05),
+            surface,
+            surfaceAlt: mixHex(surface, accent, 0.05),
+            accent,
+            accentDim: mixHex(accent, background, 0.78),
+            accent2,
+            danger,
+        },
+        typography: {
+            profile: input.language === 'en' ? 'latin' : 'arabic',
+            treatment: feel.treatment,
+        },
+        motion,
+        layout: { ...LAYOUTS[vertical ? 'vertical' : 'landscape'] },
+    };
+    // The engine refuses a theme it cannot read, so a derived accent is walked toward legibility
+    // here rather than failing a render later: same hue family, lighter and calmer until the
+    // engine's own contrast gate accepts it.
+    for (const [light, sat] of LEGIBILITY_STEPS) {
+        const candidateAccent = hslToHex(hue, Math.max(0.35, saturation * sat), light);
+        const candidate = identitySchema.parse({
+            ...identity,
+            palette: {
+                ...identity.palette,
+                accent: candidateAccent,
+                accentDim: mixHex(candidateAccent, background, 0.78),
+            },
+        });
+        if (themePasses(candidate)) return candidate;
+    }
+    // Nothing in that family is legible on this ground: keep the reference palette rather than ship
+    // a video the engine would refuse to draw.
+    return identitySchema.parse({
+        ...identity,
+        palette: {
+            ...base.palette,
+            background,
+            backgroundAlt: mixHex(background, base.palette.accent, 0.05),
+            surface,
+        },
+    });
+};
+
+const LEGIBILITY_STEPS: Array<[number, number]> = [
+    [0.42, 1],
+    [0.46, 1],
+    [0.5, 1],
+    [0.54, 0.95],
+    [0.58, 0.9],
+    [0.62, 0.85],
+];
+
+const themePasses = (identity: Identity): boolean => {
+    try {
+        deriveTheme(themeFromIdentity(identity));
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+
+/**
+ * The scene theme a project's identity implies.
+ *
+ * The scenes engine draws every colour from theme tokens, so this is the seam where a project's own
+ * palette reaches the pixels. The fonts stay the two faces the engine embeds: Noto Sans Arabic is the
+ * only Arabic-capable one, so a derived identity varies colour, never a typeface it cannot draw.
+ */
+export const themeFromIdentity = (identity: Identity, name?: string): ThemeTokens => ({
+    name: (name ?? `derived-${identity.brand}`).slice(0, 40),
+    background: identity.palette.background,
+    surface: identity.palette.surface,
+    surfaceRaised: identity.palette.surfaceAlt,
+    accent: identity.palette.accent,
+    warning: identity.palette.accent2,
+    danger: identity.palette.danger,
+    text: identity.palette.text,
+    textMuted: identity.palette.muted,
+    displayFont: 'Noto Sans Arabic',
+    monoFont: 'DejaVu Sans Mono',
+    printFont: 'Amiri',
+    typeFont: 'Kawkab Mono',
+});
+
+/** A stored identity when the project has one, otherwise the derived default for that project. */
+export const identityForProject = (project: {
+    platform?: string | null;
+    topic?: string | null;
+    durationSeconds?: number | null;
+    language?: string | null;
+    aspectRatio?: string | null;
+    identity?: unknown;
+}): Identity => {
+    const stored = parseIdentity(project.identity);
+    if (stored.success) return stored.data;
+    return deriveProjectIdentity({
+        platform: project.platform ?? 'youtube',
+        topic: project.topic ?? null,
+        durationSec: project.durationSeconds ?? null,
+        language: project.language ?? null,
+        aspectRatio: project.aspectRatio ?? null,
+    });
 };
 
 /** Validates user-edited identity JSON; returns the parsed identity or the Zod error. */

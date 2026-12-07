@@ -20,6 +20,11 @@ export interface ScenesRenderOptions {
     images?: Record<string, string>;
     /** Overrides the plan's own direction, for a preview that must match the ad record. */
     lang?: 'ar' | 'en';
+    /**
+     * Draw the caption band, default true. When false the band and the progress rule under it are
+     * hidden together: a caption turned off must not leave its underline behind on the frame.
+     */
+    captions?: boolean;
 }
 
 const safeImages = (images: Record<string, string> | undefined): Record<string, string> => {
@@ -50,7 +55,7 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 </head>
 <body>
 <div id="stage"></div>
-<script>window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};</script>
+<script>window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
 <script>${SCENES_ENGINE_JS}</script>
 </body>
 </html>`;

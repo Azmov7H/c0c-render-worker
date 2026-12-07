@@ -15,6 +15,120 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 9%,var(--bg)) 0,var(--bg) 60%)}
 #stage::before{content:'';position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 40%,black 0,transparent 75%)}
 .mono{font-family:var(--font-mono);direction:ltr}
+/* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
+   text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
+   one flat colour at any zoom. */
+.notifbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.notif{display:flex;align-items:flex-start;gap:14px;width:520px;max-width:92%;padding:18px 20px;border-radius:18px;
+ background:color-mix(in srgb,var(--surface-raised) 92%,transparent);box-shadow:0 22px 44px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent);
+ -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.nicon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+ background:var(--accent);color:var(--on-accent);font-weight:700;font-size:15px}
+.ntext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ntitle{font-weight:700;font-size:19px;color:var(--text)}
+.nbody{font-size:15px;line-height:1.45;color:var(--text-muted)}
+.stampbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+/* A stamp is ink, not a line: a filled translucent wash with the word knocked out of it, coverage
+   that varies across the face, and edges that break where the rubber did not press. */
+.stampwrap{display:block;transform-origin:50% 50%;opacity:0}
+.stampwrap.bad{color:color-mix(in srgb,var(--danger) 52%,#3d0606)}
+.stampwrap.good{color:color-mix(in srgb,var(--positive,#2ea043) 26%,#1b2a14)}
+.stampwrap.warn{color:color-mix(in srgb,var(--warning) 50%,#3f2c00)}
+/* A stamp pressed onto the sheet, not a badge floating over it. */
+.stampsvg{display:block;overflow:visible}
+.paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
+ position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
+ radial-gradient(38% 30% at 18% 12%,color-mix(in srgb,var(--ink) 11%,transparent),transparent 70%),
+ radial-gradient(30% 26% at 78% 22%,color-mix(in srgb,var(--ink) 7%,transparent),transparent 72%),
+ radial-gradient(46% 40% at 62% 88%,color-mix(in srgb,var(--ink) 12%,transparent),transparent 74%),
+ radial-gradient(24% 18% at 32% 62%,color-mix(in srgb,var(--ink) 6%,transparent),transparent 70%),
+ radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#fff8e6 26%,transparent),transparent 60%),
+ radial-gradient(120% 80% at 50% 100%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 62%),
+ var(--paper);
+ color:var(--ink);font-family:var(--font-print);transform:rotate(-1.6deg) translate(-4%,-3%);
+ clip-path:polygon(0.0% 0.6%, 1.79% 0.8%, 3.57% 0.6%, 5.36% 1.1%, 7.14% 1.8%, 8.93% 0.6%, 10.71% 1.8%, 12.5% 1.9%, 14.29% 0.9%, 16.07% 1.1%, 17.86% 0.8%, 19.64% 0.9%, 21.43% 2.3%, 23.21% 0.9%, 25.0% 0.9%, 26.79% 0.6%, 28.57% 1.8%, 30.36% 0.9%, 32.14% 3.83%, 33.93% 1.9%, 35.71% 0.9%, 37.5% 0.8%, 39.29% 0.9%, 41.07% 0.9%, 42.86% 1.4%, 44.64% 2.3%, 46.43% 1.9%, 48.21% 2.3%, 50.0% 1.1%, 51.79% 1.4%, 53.57% 1.4%, 55.36% 3.91%, 57.14% 2.3%, 58.93% 1.1%, 60.71% 1.4%, 62.5% 0.9%, 64.29% 0.9%, 66.07% 1.9%, 67.86% 0.6%, 69.64% 1.1%, 71.43% 1.1%, 73.21% 0.9%, 75.0% 1.8%, 76.79% 1.9%, 78.57% 1.4%, 80.36% 1.9%, 82.14% 0.6%, 83.93% 1.9%, 85.71% 1.9%, 87.5% 0.6%, 89.29% 1.9%, 91.07% 0.6%, 92.86% 1.4%, 94.64% 0.6%, 96.43% 0.6%, 98.21% 0.9%, 100.0% 1.4%, 96.08% 6.5%, 98.1% 9.36%, 98.1% 12.24%, 99.4% 15.1%, 97.7% 17.96%, 98.9% 20.84%, 96.4% 23.7%, 97.7% 26.56%, 99.1% 29.44%, 99.4% 32.3%, 96.18% 35.16%, 98.1% 38.04%, 98.2% 40.9%, 97.7% 43.76%, 98.6% 46.64%, 95.98% 49.5%, 98.6% 52.36%, 99.1% 55.24%, 99.2% 58.1%, 98.6% 60.96%, 99.2% 63.84%, 98.6% 66.7%, 99.2% 69.56%, 98.2% 72.44%, 98.6% 75.3%, 98.2% 78.16%, 98.9% 81.04%, 98.6% 83.9%, 98.1% 86.76%, 98.9% 89.64%, 97.7% 92.5%, 100.0% 98.1%, 98.21% 99.1%, 96.43% 99.4%, 94.64% 99.4%, 92.86% 99.2%, 91.07% 98.1%, 89.29% 99.4%, 87.5% 98.9%, 85.71% 97.7%, 83.93% 95.86%, 82.14% 99.1%, 80.36% 99.4%, 78.57% 99.1%, 76.79% 99.1%, 75.0% 99.2%, 73.21% 98.6%, 71.43% 98.1%, 69.64% 98.1%, 67.86% 95.93%, 66.07% 97.7%, 64.29% 98.2%, 62.5% 99.1%, 60.71% 99.2%, 58.93% 99.1%, 57.14% 98.6%, 55.36% 98.6%, 53.57% 99.4%, 51.79% 98.6%, 50.0% 96.52%, 48.21% 98.6%, 46.43% 98.1%, 44.64% 98.1%, 42.86% 96.85%, 41.07% 97.7%, 39.29% 97.7%, 37.5% 99.1%, 35.71% 99.2%, 33.93% 99.4%, 32.14% 97.7%, 30.36% 99.1%, 28.57% 98.6%, 26.79% 96.34%, 25.0% 98.6%, 23.21% 99.1%, 21.43% 98.6%, 19.64% 98.6%, 17.86% 99.1%, 16.07% 99.2%, 14.29% 96.26%, 12.5% 98.6%, 10.71% 97.7%, 8.93% 97.7%, 7.14% 98.1%, 5.36% 98.1%, 3.57% 99.1%, 1.79% 99.2%, 0.0% 98.1%, 1.9% 90.5%, 1.8% 87.64%, 1.9% 84.76%, 1.4% 81.9%, 2.3% 79.04%, 1.4% 76.16%, 2.3% 73.3%, 0.9% 70.44%, 1.8% 67.56%, 1.4% 64.7%, 1.9% 61.84%, 1.4% 58.96%, 1.8% 56.1%, 1.8% 53.24%, 1.8% 50.36%, 1.8% 47.5%, 1.8% 44.64%, 2.3% 41.76%, 1.9% 38.9%, 1.9% 36.04%, 1.9% 33.16%, 0.9% 30.3%, 1.9% 27.44%, 1.8% 24.56%, 1.1% 21.7%, 1.9% 18.84%, 1.8% 15.96%, 1.1% 13.1%, 1.4% 10.24%, 1.1% 7.36%, 0.6% 4.5%)}
+.pmottle{position:absolute;inset:0;filter:url(#pmottle);opacity:.22;mix-blend-mode:multiply;pointer-events:none;transform:scale(1.04)}
+.pgrain{position:absolute;inset:0;filter:url(#pgrain);opacity:.34;mix-blend-mode:multiply;pointer-events:none}
+.pcurl{position:absolute;left:0;bottom:0;width:64px;height:64px;pointer-events:none;
+ background:linear-gradient(45deg,color-mix(in srgb,var(--ink) 30%,var(--paper)) 0 44%,color-mix(in srgb,var(--ink) 14%,var(--paper)) 45.5% 68%,color-mix(in srgb,#fff6e2 62%,var(--paper)) 70% 100%);
+ border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-right:1px solid color-mix(in srgb,var(--ink) 18%,transparent);
+ box-shadow:-3px -3px 12px rgba(0,0,0,.25)}
+.psheet::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
+#stage.paperish::before{background-image:none}
+.psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
+/* A newspaper is the same stock as the quote sheet, laid out as a page: a masthead, rules, a headline
+   that takes the push, columns of type, and a foot margin that belongs to the stamp. */
+.psheet.np{width:900px;max-width:94%;padding:44px 54px 28px;margin-bottom:34px}
+.np{display:flex;flex-direction:column;gap:12px}
+.npmast{font-family:var(--font-print);font-size:26px;letter-spacing:0;word-spacing:.12em;text-align:center;color:var(--ink);opacity:.92}
+.nprule{height:2px;background:var(--ink);opacity:.7}
+.nprule.thin{height:1px;opacity:.4}
+.nphead{font-family:var(--font-print);font-weight:700;font-size:58px;line-height:1.16;text-align:center;color:var(--ink);transform-origin:50% 50%}
+.npdeck{font-family:var(--font-print);font-size:21px;line-height:1.5;text-align:center;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+.npbody{display:flex;gap:26px;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
+.npbody p{flex:1;margin:0;font-family:var(--font-print);font-size:15px;line-height:1.8;text-align:justify;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+/* The stamp's own band at the foot of the page: it can never land on a line of type. */
+.npfoot{display:flex;align-items:center;justify-content:flex-end;height:130px;padding-inline-end:16px}
+.npfoot .stampbox{width:auto}
+/* A receipt is the same stock cut narrow and fed out of a printer: a slot at the top, the slip
+   hanging under it, and each line printing under a print head that moves down the paper. */
+.rcptwrap{display:flex;flex-direction:column;align-items:center;transform:rotate(.5deg)}
+.rcptslot{position:relative;z-index:2;width:566px;height:18px;border-radius:3px;
+ background:linear-gradient(#3a332c,#0d0b09);box-shadow:inset 0 -2px 0 rgba(255,255,255,.09),0 2px 6px rgba(0,0,0,.6)}
+.rcptlip{position:relative;z-index:2;width:566px;height:10px;
+ background:linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,0))}
+.rcpt{position:relative;width:560px;padding:24px 34px 18px;overflow:hidden;margin-top:-4px;
+ background:linear-gradient(#fdf8ea,#f2ead8);color:#1b1713;box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.rcpt::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(62% 42% at 6% 98%,rgba(27,23,19,.08),transparent 70%),
+  radial-gradient(44% 34% at 92% 4%,rgba(255,255,255,.5),transparent 74%),
+  repeating-linear-gradient(90deg,rgba(27,23,19,.028) 0 1px,transparent 1px 3px)}
+.rcpttear{width:560px;height:10px;background:#f2ead8;margin-top:-1px;
+ -webkit-mask:repeating-conic-gradient(from -45deg at 50% 0,#000 0 25%,transparent 0 50%) 0 0/11px 10px;
+ mask:repeating-conic-gradient(from -45deg at 50% 0,#000 0 25%,transparent 0 50%) 0 0/11px 10px}
+.rshop{font-family:var(--font-print);font-weight:700;font-size:27px;text-align:center;letter-spacing:0}
+.rsub{font-family:var(--font-print);font-size:13px;text-align:center;opacity:.6;margin-top:2px}
+.rrule{border-top:1px dashed rgba(27,23,19,.45);margin:12px 0}
+.rline{display:flex;align-items:baseline;gap:10px;font-family:var(--font-print);font-size:19px;line-height:1.62}
+.rline .rl{flex:0 0 auto}
+.rline .rd{flex:1 1 auto;border-bottom:2px dotted rgba(27,23,19,.32);transform:translateY(-6px)}
+.rline .rv{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.rline.rtotal{font-weight:700;font-size:23px}
+.rnote{font-family:var(--font-print);font-size:14px;text-align:center;opacity:.66;margin-top:14px}
+/* A line that throws: the panel types, the failing line is marked where it stands, and the machine's
+   complaint arrives under it. */
+.cewrap{display:flex;flex-direction:column;align-items:center;gap:22px}
+.cewrap .panel{width:820px}
+.cpre{padding:22px 26px;direction:ltr;text-align:left;font-family:var(--font-type);font-size:17px;line-height:1.85}
+.cline{white-space:pre;padding:0 8px;margin:0 -8px;border-radius:4px;transition:none}
+.cline.cfl{background:color-mix(in srgb,var(--bad) 16%,transparent);text-decoration:underline wavy var(--bad);text-underline-offset:5px}
+.cewrap .errbox{width:820px}
+/* The machine's complaint is an Arabic sentence: it reads right to left, in the print face, even
+   though the code above it is Latin and left to right. */
+.cewrap .errbox .ed{direction:rtl;text-align:right;font-family:var(--font-print);font-size:20px}
+.cewrap .errbox .eh{direction:rtl}
+/* A terminal is the one scene that is a window and not a sheet: a title bar, a prompt, and lines
+   that arrive as the machine finishes them. */
+.term{width:840px;border-radius:14px;background:#0e1113;border:1px solid rgba(255,255,255,.09);
+ box-shadow:0 34px 80px rgba(0,0,0,.65);overflow:hidden}
+.termbar{display:flex;align-items:center;gap:8px;padding:13px 16px;background:#171b1e;
+ border-bottom:1px solid rgba(255,255,255,.07)}
+.termdot{width:11px;height:11px;border-radius:50%;background:#3c434a}
+.termtitle{margin-inline-start:12px;font-family:var(--font-print);font-size:14px;color:#98a3ad}
+.termbody{padding:24px 26px;min-height:330px;direction:ltr;text-align:left}
+.termcmd{font-family:var(--font-type);font-size:17px;line-height:1.8;color:#d9e0e6;white-space:pre-wrap}
+.termcmd .tprompt{color:#7ee787}
+.termout{font-family:var(--font-print);font-size:19px;line-height:1.95;color:#b6c0c9;opacity:0}
+.termnote{font-family:var(--font-print);font-size:15px;line-height:2;color:#6e7a84;opacity:0}
+.tcursor{display:inline-block;width:9px;height:19px;background:#d9e0e6;vertical-align:-3px;margin-inline-start:3px}
+/* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
+   falls apart. Pulling the tracking in closes them without changing the face. */
+.ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
+.ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
+.psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
+.pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
 .chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
 .head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px}
@@ -24,7 +138,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .logo{position:absolute;inset-inline-end:0;top:-6px;height:40px;width:96px;object-fit:contain;object-position:left center;display:block}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
-.caps{position:absolute;left:32px;right:32px;bottom:60px;text-align:center;font-size:34px;font-weight:700;line-height:1.4;color:var(--text);z-index:6;padding:6px 0}
+.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;align-items:flex-end;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
+.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;background:linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%);-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06)}
 .caps .on{color:var(--warn-text)}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
@@ -61,8 +176,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* bars (originate at the start side, values sit under their label) */
 .bars{width:100%;display:flex;flex-direction:column;gap:30px;padding-top:30px}
 .blab{font-size:26px;font-weight:700;margin-bottom:10px}
-.btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:rtl}
-.bfill{height:100%;border-radius:12px}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
+.btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:inherit}
+.bfill{height:100%;border-radius:12px;background:var(--accent)}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
 .bval{margin-top:10px;font-size:30px;font-weight:800;direction:ltr;text-align:right;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
 /* stat, error, flow, compare, list */
 .statcard{text-align:center;opacity:0;padding:44px 10px;border:2px solid var(--line);border-radius:20px;background:var(--surface)}
@@ -82,6 +197,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .cic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;flex:none}
 .bad .cic{background:var(--bad);color:var(--on-bad)}.good .cic{background:var(--pos);color:var(--on-pos)}
 .ci{font-size:24px;color:var(--text);padding:16px 0;border-top:1px solid var(--line);opacity:0}
+.ccol.pic{padding:0;overflow:hidden;position:relative;min-height:340px;display:flex;flex-direction:column}
+.ccol.pic .ch{padding:16px 18px 12px}
+.cimgwrap{flex:1;overflow:hidden;position:relative;min-height:0}
+.cimg{position:absolute;left:0;top:0;width:100%;height:auto;display:block}
+.lsearch{margin:0 10px 16px;padding:12px 18px;border-radius:12px;background:var(--surface-raised);
+ border:2px solid var(--line);color:var(--text);font-size:24px;font-family:var(--font-mono);opacity:0}
+.lbody{overflow:hidden}
 .listp{padding:22px 16px}.lh{font-size:32px;font-weight:700;color:var(--muted);padding:10px 16px 20px}
 .li{display:flex;gap:18px;align-items:center;padding:24px 18px;border-radius:12px;border:2px solid transparent;font-size:32px;color:var(--text);opacity:0;direction:inherit}
 .lt{unicode-bidi:isolate;text-align:start}
@@ -114,6 +236,9 @@ const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.im
 const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
 
 const root = document.getElementById('stage');
+// A paper scene carries its own ground: the stage's 48px grid is the opposite of a printed page,
+// so a project that prints anything drops it for the whole video rather than only under the sheet.
+if (PLAN.scenes.some((sc) => sc.components.some((c) => c.kind === 'paper'))) root.classList.add('paperish');
 const DIR = PLAN.direction === 'rtl' ? 1 : -1; // +1: things enter from the right (start side) in RTL
 
 /* ---------- persistent chrome ---------- */
@@ -124,7 +249,9 @@ const counter = el('div', 'counter', head);
 const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
-const caps = el('div', 'caps', root);
+const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
+/* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
+function fitCaps() { const avail = (root.clientWidth || W) - 2 * 40 - 2 * 30; let fs = 34; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > 22 && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
 /* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
@@ -135,7 +262,11 @@ const C = {};
 C.kinetic = (props, ctx) => {
   const box = el('div', 'kin', null);
   const spans = props.words.map((w) => { const s = el('span', 'kw' + (w.accent ? ' acc' : ''), box, { fontSize: props.size + 'px' }); s.textContent = w.text; return { s, t: ctx.T(w.at) }; });
-  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t }) => { const p = ramp(u, t - 0.05, 0.38); s.style.opacity = clamp(p * 2); s.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)}) translateY(\${(1 - eOut(p)) * 18}px)\`; s.style.filter = \`blur(\${(1 - p) * 8}px)\`; }); } };
+  // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
+  // handover instead of the second phrase printing over the first.
+  spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].t : null; });
+  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t, out }) => { const p = ramp(u, t - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26); const live = clamp(p * 2) * (1 - q); const beat = ramp(u, t + 0.5, 0.55); const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
+    s.style.opacity = live; s.style.transform = \`scale(\${(0.7 + 0.3 * eBack(p)) * thump}) translateY(\${(1 - eOut(p)) * 18 - q * 14}px)\`; s.style.filter = \`blur(\${(1 - p) * 8 + q * 6}px)\`; }); } };
 };
 
 C.table = (props, ctx) => {
@@ -227,11 +358,12 @@ C.code = (props, ctx) => {
 C.bars = (props, ctx) => {
   const box = el('div', 'bars', null); const g = ctx.T(props.growAt);
   const rows = props.rows.map((r, i) => { const row = el('div', 'brow', box); const lab = el('div', 'blab', row); lab.textContent = r.label;
-    const track = el('div', 'btrack', row); const fill = el('div', 'bfill ' + r.tone, track); const val = el('div', 'bval mono ' + r.tone, row); return { r, row, fill, val }; });
+    const track = el('div', 'btrack', row); const fill = el('div', 'bfill' + (r.tone ? ' ' + r.tone : ''), track); const val = el('div', 'bval mono' + (r.tone ? ' ' + r.tone : ''), row); return { r, row, fill, val }; });
   const max = Math.max(...props.rows.map((r) => r.value));
-  return { el: box, update(u) { rows.forEach((o, i) => { const pe = ramp(u, g - 0.4 + i * 0.25, 0.45); setIn(o.row, pe, 24);
+  return { el: box, update(u) { rows.forEach((o, i) => { // The rows are on screen within a third of a second; only the growth waits for its word, so the\n    // first thing the eye meets in this scene is never a near-black frame.\n    const pe = ramp(u, Math.min(g - 0.4, 0.05) + i * 0.1, 0.3); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
-    o.fill.style.width = (frac * 100 * p) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
+    const settle = ramp(u, g + 0.2 + i * 0.5 + 0.9, 0.55); const over = settle > 0 ? 1 + 0.035 * Math.sin(Math.PI * eOut(settle)) : 1;
+    o.fill.style.width = (frac * 100 * p * over) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
 };
 
 
@@ -239,7 +371,10 @@ C.stat = (props, ctx) => {
   const b = el('div', 'statcard ' + props.tone, null); const v = el('div', 'v mono', b); v.textContent = props.value; const l = el('div', 'l', b); l.textContent = props.label; const t = ctx.T(props.at);
   const m = /^[\\d,\\.]+/.exec(props.value); const target = m ? parseFloat(m[0].replace(/,/g, '')) : null; const suffix = m ? props.value.slice(m[0].length) : '';
   return { el: b, fit: [v], update(u) { const p = ramp(u, t - 0.1, 0.5); b.style.opacity = p; b.style.transform = \`scale(\${0.85 + 0.15 * eBack(p)})\`;
-    if (target !== null) { const c = target * eOut(ramp(u, t, 1.0)); v.textContent = (target % 1 ? c.toFixed(2) : fmt(c)) + suffix; } } };
+    if (target !== null) { const c = target * eOut(ramp(u, t, 1.0)); v.textContent = (target % 1 ? c.toFixed(2) : fmt(c)) + suffix; }
+    // One beat after the number lands the card breathes once, so the scene is not frozen once the
+    // count is over.
+    const pulse = ramp(u, t + 1.15, 0.6); if (pulse > 0 && pulse < 1) { b.style.transform = \`scale(\${(0.85 + 0.15 * eBack(p)) * (1 + 0.025 * Math.sin(Math.PI * pulse))})\`; } } };
 };
 C.error = (props, ctx) => {
   const b = el('div', 'errbox', null); const h = el('div', 'eh mono', b); const ic = el('span', 'eic', h); ic.textContent = '!'; const ti = el('b', '', h); ti.textContent = props.title;
@@ -254,15 +389,385 @@ C.flow = (props, ctx) => {
   return { el: b, update(u) { items.forEach(({ e, i }) => { const p = ramp(u, t + i * 0.28, 0.4); e.style.opacity = p; e.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)})\`; }); const last = items[items.length - 1]; const g = ramp(u, t + (props.steps.length - 1) * 0.28 + 0.4, 0.3); last.e.style.background = g > 0 ? 'var(--accent)' : ''; last.e.style.color = g > 0 ? 'var(--on-accent)' : ''; } };
 };
 C.compare = (props, ctx) => {
-  const b = el('div', 'cmp', null); const cols = [['bad', props.left], ['good', props.right]].map(([tone, c]) => { const col = el('div', 'ccol ' + tone, b); const h = el('div', 'ch', col); const ic = el('span', 'cic', h); ic.textContent = tone === 'bad' ? '✕' : '✓'; const ti = el('b', '', h); ti.textContent = c.title;
-    const its = c.items.map((x) => { const r = el('div', 'ci', col); r.textContent = x; return r; }); return { col, its, t: ctx.T(c.at) }; });
-  return { el: b, update(u) { cols.forEach(({ col, its, t }) => { const p = ramp(u, t - 0.1, 0.45); col.style.opacity = p; col.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px)\`; its.forEach((r, i) => { const q = ramp(u, t + 0.25 + i * 0.3, 0.35); r.style.opacity = q; r.style.transform = \`translateX(\${(1 - eOut(q)) * DIR * 16}px)\`; }); }); } };
+  const b = el('div', 'cmp', null); const lastT = ctx.T(999);
+  const cols = [['bad', props.left], ['good', props.right]].map(([tone, c]) => { const col = el('div', 'ccol ' + tone, b); const h = el('div', 'ch', col); const ic = el('span', 'cic', h); ic.textContent = tone === 'bad' ? '✕' : '✓'; const ti = el('b', '', h); ti.textContent = c.title;
+    // A side can be a picture. The header stays above it, and the picture is cropped by its own
+    // window so the two panes can drift without pushing the frame around.
+    const src = c.image && window.__IMAGES__ && window.__IMAGES__[c.image];
+    if (src) { col.classList.add('pic'); const wrap = el('div', 'cimgwrap', col); const im = document.createElement('img'); im.className = 'cimg'; im.src = src; im.alt = ''; wrap.appendChild(im); return { col, its: [], img: im, wrap, t: ctx.T(c.at) }; }
+    const its = c.items.map((x) => { const r = el('div', 'ci', col); r.textContent = x; return r; }); return { col, its, img: null, wrap: null, t: ctx.T(c.at) }; });
+  return { el: b, update(u) { cols.forEach(({ col, its, img, wrap, t }) => { const p = ramp(u, t - 0.1, 0.45); col.style.opacity = p; col.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px)\`;
+    if (img) { const prog = eOut(clamp((u - t) / Math.max(lastT - t, 0.6))); img.style.transform = \`translateY(\${(-props.drift * (wrap ? wrap.clientHeight : col.clientHeight) * prog).toFixed(1)}px)\`; }
+    its.forEach((r, i) => { const q = ramp(u, t + 0.25 + i * 0.3, 0.35); r.style.opacity = q; r.style.transform = \`translateX(\${(1 - eOut(q)) * DIR * 16}px)\`; }); }); } };
 };
 C.list = (props, ctx) => {
-  const b = el('div', 'panel listp', null); const h = el('div', 'lh', b); h.textContent = props.title; const rows = props.items.map((x, i) => { const r = el('div', 'li', b); const n = el('span', 'ln mono', r); n.textContent = PLAN.language === 'ar' ? AR(i + 1) : String(i + 1); const tx = el('span', 'lt mono', r); tx.textContent = x; return { r, i }; });
+  const b = el('div', 'panel listp', null); const h = el('div', 'lh', b); h.textContent = props.title;
+  const search = props.search ? el('div', 'lsearch', b) : null; if (search) search.textContent = props.search;
+  // A list longer than the panel scrolls inside it, so it reads as a list rather than a tall block.
+  const body = props.scroll ? el('div', 'lbody', b) : b;
+  const rows = props.items.map((x, i) => { const r = el('div', 'li', body); const n = el('span', 'ln mono', r); n.textContent = PLAN.language === 'ar' ? AR(i + 1) : String(i + 1); const tx = el('span', 'lt mono', r); tx.textContent = x; return { r, i }; });
   const te = ctx.T(props.enterAt), th = ctx.T(props.highlightAt);
-  return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30); rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
+  return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30);
+    if (search) search.style.opacity = ramp(u, te - 0.35, 0.4);
+    if (props.scroll && body.clientHeight) { const over = Math.max(0, body.scrollHeight - body.clientHeight); body.style.transform = \`translateY(\${(-over * eOut(ramp(u, te + 0.6, 2.4))).toFixed(1)}px)\`; }
+    rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
     r.style.transform = \`translateX(\${(1 - eOut(p)) * DIR * 24 - DIR * hp * 10}px)\`; r.style.background = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(16 * hp)}%, transparent)\` : ''; r.style.borderColor = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(70 * hp)}%, transparent)\` : 'transparent'; r.style.color = hot ? 'var(--accent-text)' : ''; }); } };
+};
+C.paper = (props, ctx) => {
+  if (!document.getElementById('pgrain')) { const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+    const f = document.createElementNS(ns, 'filter'); f.setAttribute('id', 'pgrain'); f.setAttribute('x', '0'); f.setAttribute('y', '0'); f.setAttribute('width', '100%'); f.setAttribute('height', '100%');
+    const turb = document.createElementNS(ns, 'feTurbulence'); turb.setAttribute('type', 'fractalNoise'); turb.setAttribute('baseFrequency', '0.85'); turb.setAttribute('numOctaves', '4'); turb.setAttribute('stitchTiles', 'stitch');
+    const sat = document.createElementNS(ns, 'feColorMatrix'); sat.setAttribute('type', 'saturate'); sat.setAttribute('values', '0');
+    f.appendChild(turb); f.appendChild(sat); svg.appendChild(f);
+    const f2 = document.createElementNS(ns, 'filter'); f2.setAttribute('id', 'pmottle'); f2.setAttribute('x', '0'); f2.setAttribute('y', '0'); f2.setAttribute('width', '100%'); f2.setAttribute('height', '100%');
+    const t2 = document.createElementNS(ns, 'feTurbulence'); t2.setAttribute('type', 'fractalNoise'); t2.setAttribute('baseFrequency', '0.012'); t2.setAttribute('numOctaves', '2');
+    const s2 = document.createElementNS(ns, 'feColorMatrix'); s2.setAttribute('type', 'saturate'); s2.setAttribute('values', '0');
+    f2.appendChild(t2); f2.appendChild(s2); svg.appendChild(f2); document.body.appendChild(svg); }
+  const box = el('div', 'paper', null); const sheet = el('div', 'psheet', box); const body = el('p', 'ptext', sheet);
+  el('div', 'pmottle', sheet); el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
+  // Ribbon ink: no two characters print at exactly the same weight or height, so the line never
+  // reads as a vector fill. Deterministic from the index, so a re-render is identical.
+  const chars = Array.from(props.text).map((ch, i) => { const s = el('span', '', body); s.textContent = ch;
+    s.style.opacity = (0.84 + ((i * 37) % 11) / 11 * 0.16).toFixed(2); s.style.transform = 'translateY(' + ((((i * 53) % 7) - 3) * 0.14).toFixed(2) + 'px)'; return s; });
+  const caret = el('span', 'pcaret', body);
+  const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
+  const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
+  return { el: box, fit: [body], update(u) {
+    const enter = ramp(u, t0 - 0.3, 0.55); box.style.opacity = enter;
+    const done = clamp((u - t0) / Math.max(t1 - t0, 0.3));
+    const n = Math.floor(chars.length * eOut(done));
+    chars.forEach((s, i) => { s.style.opacity = i < n ? 1 : 0; });
+    const last = chars[Math.max(n - 1, 0)]; if (n > 0 && last.nextSibling !== caret) last.after(caret);
+    caret.style.opacity = done < 1 && enter > 0 ? (Math.floor(u * 3) % 2 === 0 ? 1 : .15) : 0;
+    if (sig) sig.style.opacity = ramp(u, t1 + 0.1, 0.4);
+  } };
+};
+C.screen = (props, ctx) => {
+  const box = el('div', 'screen', null); const win = el('div', 'win', box); const bar = el('div', 'wbar', win);
+  if (props.frame === 'mac') { ['r', 'y', 'g'].forEach((k) => el('span', 'wdot ' + k, bar)); }
+  const title = el('div', 'wtitle', bar); title.textContent = props.title;
+  const shot = el('div', 'wshot', win);
+  const src = window.__IMAGES__ && window.__IMAGES__[props.query];
+  if (src) { const img = document.createElement('img'); img.src = src; img.alt = ''; shot.appendChild(img); }
+  else { (window.__SCENES_MISSING__ = window.__SCENES_MISSING__ || []).push(props.query); shot.style.height = '300px'; }
+  const hl = el('div', 'whl', shot); const cur = el('div', 'wcur', shot);
+  // The lens magnifies the same picture it sits on: a second copy of the image inside a round window,
+  // translated so the point under the lens centre is the point the lens shows.
+  const lens = props.lens ? el('div', 'wlens', shot) : null;
+  const lensImg = lens ? document.createElement('img') : null;
+  if (lens && src) { lensImg.src = src; lensImg.alt = ''; lens.appendChild(lensImg); }
+  const ring = props.lens ? el('div', 'wring', shot) : null;
+  if (ring) { const ns2 = 'http://www.w3.org/2000/svg'; const svg2 = document.createElementNS(ns2, 'svg');
+    svg2.setAttribute('viewBox', '0 0 100 100'); svg2.style.width = '100%'; svg2.style.height = '100%';
+    const c2 = document.createElementNS(ns2, 'circle'); c2.setAttribute('cx', '50'); c2.setAttribute('cy', '50'); c2.setAttribute('r', '47');
+    c2.setAttribute('fill', 'none'); c2.setAttribute('stroke', 'currentColor'); c2.setAttribute('stroke-width', '1.6');
+    c2.setAttribute('stroke-linecap', 'round'); c2.setAttribute('pathLength', '100');
+    svg2.appendChild(c2); ring.appendChild(svg2);
+    // A thin dark rim with a faint light edge inside it: the glass edge of a lens, not a badge.
+    ring.style.color = 'rgba(14,14,18,0.62)';
+    ring.style.filter = 'drop-shadow(0 0 1px rgba(255,255,255,0.35))';
+    ring._c = c2; }
+  cur.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 2 L4 19 L9 14 L12.5 21 L15.5 19.5 L12 12.5 L18 12 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  const t0 = ctx.T(props.at);
+  const hov = props.hover || { x: 32, y: 44, w: 42, h: 9, at: props.at };
+  // The row's own end is in the picture, not in the plan: sample the screenshot along the band and
+  // stop the highlight where the card it sits on stops, so it can never run into the next column.
+  let fitted = false;
+  const fitHighlight = () => {
+    const img = shot.querySelector('img'); if (!img || !img.complete || !img.naturalWidth) return;
+    const w = 260, h = Math.max(1, Math.round((img.naturalHeight / img.naturalWidth) * w));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    if (!g) return; g.drawImage(img, 0, 0, w, h);
+    const y0 = Math.max(0, Math.round((hov.y + hov.h * 0.5) / 100 * h));
+    const y1 = Math.min(h - 1, Math.round((hov.y + hov.h * 0.9) / 100 * h));
+    const data = g.getImageData(0, y0, w, Math.max(1, y1 - y0 + 1)).data; const rows = Math.max(1, y1 - y0 + 1);
+    const med = (x) => { const r = [], gg = [], b = []; for (let y = 0; y < rows; y++) { const i = (y * w + x) * 4; r.push(data[i]); gg.push(data[i + 1]); b.push(data[i + 2]); }
+      const m = (a) => a.sort((p, q2) => p - q2)[a.length >> 1]; return [m(r), m(gg), m(b)]; };
+    const startX = Math.min(w - 1, Math.round(hov.x / 100 * w)); const ref = med(startX);
+    let end = startX;
+    for (let x = startX; x < w; x++) { const p = med(x); if (Math.abs(p[0] - ref[0]) + Math.abs(p[1] - ref[1]) + Math.abs(p[2] - ref[2]) > 34) break; end = x; }
+    if (end > startX + 4) hov.w = Math.min(hov.w, ((end - startX) / w) * 100);
+    fitted = true;
+  };
+  const hAt = ctx.T(hov.at);
+  return { el: box, fit: [], update(u) {
+    if (!fitted) fitHighlight();
+    const enter = ramp(u, t0 - 0.25, 0.55); box.style.opacity = enter;
+    const rise = ramp(u, t0 - 0.25, 0.6); win.style.transform = 'translateY(' + ((1 - eOut(rise)) * 26).toFixed(1) + 'px)';
+    // The cursor crosses the line, then the line lights up behind it. A drawn rectangle over an
+    // image, never a real text selection: it reads as a hover, it cannot follow the actual glyphs.
+    // A hand does not travel at constant speed: the pointer accelerates, overshoots the end of the
+    // line by a few pixels and settles back, with a slight arc rather than a straight ruler line.
+    const trav = ramp(u, hAt - 0.45, 1.0);
+    const p = trav < 1 ? eBack(trav) : 1 + 0.02 * Math.sin(Math.PI * Math.min(1, (u - (hAt + 0.55)) * 2));
+    const x1 = hov.x - 3, x2 = hov.x + hov.w + 2, y1 = hov.y + hov.h * 0.55, y2 = hov.y + hov.h * 0.35;
+    const cx = x1 + (x2 - x1) * Math.max(0, p), cy = y1 + (y2 - y1) * Math.min(1, trav) - 3.2 * Math.sin(Math.PI * Math.min(1, trav));
+    cur.style.left = cx + '%'; cur.style.top = cy + '%';
+    cur.style.opacity = trav > 0 ? (trav >= 1 ? 0.85 : 1) : 0;
+    hl.style.left = hov.x + '%'; hl.style.top = hov.y + '%'; hl.style.width = hov.w + '%'; hl.style.height = hov.h + '%';
+    // The line lights up only once the pointer is on it, never before it arrives.
+    hl.style.opacity = ramp(u, hAt + 0.62, 0.35) * 0.9;
+    if (lens && props.lens && shot.clientWidth) {
+      const L = props.lens;
+      // Measure the picture that is actually drawn, not the box around it: the window's gutter makes
+      // the two different, and a lens that used the box would sit off centre by half the gutter.
+      // Layout offsets, never getBoundingClientRect: the stage is scaled to fit, and a rect comes back
+      // already multiplied by that scale, which put the disc a few percent off its own picture.
+      const pic = shot.querySelector('img');
+      const sw = (pic && pic.offsetWidth) || shot.clientWidth, sh = (pic && pic.offsetHeight) || shot.clientHeight;
+      const bx = pic ? pic.offsetLeft : 0, by = pic ? pic.offsetTop : 0;
+      const lw = (L.r * 2 / 100) * sw; const cx2 = bx + (L.x / 100) * sw, cy2 = by + (L.y / 100) * sh;
+      const appear = ramp(u, hAt + 0.9, 0.5);
+      lens.style.width = lw + 'px'; lens.style.height = lw + 'px';
+      lens.style.left = (cx2 - lw / 2) + 'px'; lens.style.top = (cy2 - lw / 2) + 'px';
+      lens.style.opacity = Math.min(1, appear * 1.4);
+      lens.style.transform = 'scale(' + (0.72 + 0.28 * eBack(appear)).toFixed(3) + ')';
+      const z = L.zoom * (1 + 0.06 * ramp(u, hAt + 1.6, 2.2));
+      // The disc is opaque and clipped to a circle; the copy inside is the same picture at z times
+      // the size, shifted so the point at the disc's centre stays the point at the disc's centre.
+      lensImg.style.width = (sw * z).toFixed(2) + 'px'; lensImg.style.height = (sh * z).toFixed(2) + 'px';
+      lensImg.style.left = (lw / 2 - (L.x / 100) * sw * z).toFixed(2) + 'px';
+      lensImg.style.top = (lw / 2 - (L.y / 100) * sh * z).toFixed(2) + 'px';
+      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); const inset = 2;
+        ring.style.left = (cx2 - lw / 2 - inset) + 'px'; ring.style.top = (cy2 - lw / 2 - inset) + 'px';
+        ring.style.width = (lw + inset * 2) + 'px'; ring.style.height = (lw + inset * 2) + 'px';
+        ring.style.opacity = draw > 0 ? 0.95 : 0;
+        if (ring._c) ring._c.setAttribute('stroke-dasharray', (100 * eOut(draw)).toFixed(1) + ' 200'); }
+    }
+  } };
+};
+C.notification = (props, ctx) => {
+  const box = el('div', 'notifbox', null); const card = el('div', 'notif', box);
+  const ic = el('div', 'nicon', card); ic.textContent = props.app.slice(0, 2);
+  const tx = el('div', 'ntext', card); const tt = el('div', 'ntitle', tx); tt.textContent = props.title;
+  const bd = el('div', 'nbody', tx); bd.textContent = props.body;
+  const t = ctx.T(props.at);
+  return { el: box, fit: [bd], update(u) {
+    // A banner arrives from above the frame, decelerating into place, and lands with a small settle
+    // rather than sliding at one speed.
+    const p = ramp(u, t - 0.1, 0.5); const drop = 1 - eBack(p);
+    card.style.opacity = Math.min(1, p * 2);
+    card.style.transform = 'translateY(' + (-96 * drop).toFixed(1) + 'px) scale(' + (0.965 + 0.035 * p).toFixed(3) + ')';
+    card.style.filter = 'blur(' + ((1 - p) * 2.5).toFixed(2) + 'px)';
+  } };
+};
+C.stamp = (props, ctx) => {
+  const ns = 'http://www.w3.org/2000/svg';
+  // One shared ink filter: turbulence pushes the edge about, and a second finer noise eats the
+  // coverage unevenly, so the face is heavy in places and thin in others the way ink is.
+  if (!document.getElementById('ink-rough')) {
+    const holder = document.createElementNS(ns, 'svg'); holder.setAttribute('width', '0'); holder.setAttribute('height', '0'); holder.style.position = 'absolute';
+    const defs = document.createElementNS(ns, 'defs');
+    const f = document.createElementNS(ns, 'filter'); f.setAttribute('id', 'ink-rough');
+    f.setAttribute('x', '-10%'); f.setAttribute('y', '-14%'); f.setAttribute('width', '120%'); f.setAttribute('height', '128%');
+    const t1 = document.createElementNS(ns, 'feTurbulence'); t1.setAttribute('type', 'fractalNoise');
+    t1.setAttribute('baseFrequency', '0.04'); t1.setAttribute('numOctaves', '3'); t1.setAttribute('seed', '9'); t1.setAttribute('result', 'n');
+    const d1 = document.createElementNS(ns, 'feDisplacementMap'); d1.setAttribute('in', 'SourceGraphic'); d1.setAttribute('in2', 'n');
+    d1.setAttribute('scale', '8'); d1.setAttribute('xChannelSelector', 'R'); d1.setAttribute('yChannelSelector', 'G'); d1.setAttribute('result', 'rough');
+    const t2 = document.createElementNS(ns, 'feTurbulence'); t2.setAttribute('type', 'fractalNoise');
+    t2.setAttribute('baseFrequency', '0.8'); t2.setAttribute('numOctaves', '2'); t2.setAttribute('seed', '4'); t2.setAttribute('result', 'g');
+    const cm = document.createElementNS(ns, 'feColorMatrix'); cm.setAttribute('in', 'g'); cm.setAttribute('type', 'matrix');
+    // Mostly opaque with occasional thin patches: heavy sandpaper grain reads as noise, not ink.
+    cm.setAttribute('values', '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.5 1.32');
+    const cp = document.createElementNS(ns, 'feComposite'); cp.setAttribute('in', 'rough'); cp.setAttribute('in2', 'cm'); cp.setAttribute('operator', 'in');
+    [t1, d1, t2, cm, cp].forEach((node) => f.appendChild(node));
+    defs.appendChild(f); holder.appendChild(defs); document.body.appendChild(holder);
+  }
+  const box = el('div', 'stampbox', null); const wrap = el('div', 'stampwrap ' + props.tone, box);
+  const uid = 'inkcut' + ((window.__INKCUT__ = (window.__INKCUT__ || 0) + 1));
+  const SW = props.size || 340, SH = Math.round(SW * 160 / 340);
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 340 160');
+  svg.setAttribute('class', 'stampsvg'); svg.style.width = SW + 'px'; svg.style.height = SH + 'px';
+  const defs = document.createElementNS(ns, 'defs');
+  const mask = document.createElementNS(ns, 'mask'); mask.setAttribute('id', uid);
+  mask.setAttribute('maskUnits', 'userSpaceOnUse'); mask.setAttribute('x', '0'); mask.setAttribute('y', '0');
+  mask.setAttribute('width', '340'); mask.setAttribute('height', '160');
+  const mrect = document.createElementNS(ns, 'rect'); mrect.setAttribute('x', '0'); mrect.setAttribute('y', '0');
+  mrect.setAttribute('width', '340'); mrect.setAttribute('height', '160'); mrect.setAttribute('fill', '#fff');
+  const mtext = document.createElementNS(ns, 'text'); mtext.setAttribute('x', '170'); mtext.setAttribute('y', '106');
+  mtext.setAttribute('text-anchor', 'middle'); mtext.setAttribute('fill', '#000');
+  mtext.setAttribute('font-family', 'var(--font-print)'); mtext.setAttribute('font-size', '66'); mtext.setAttribute('font-weight', '700');
+  mtext.textContent = props.text;
+  mask.appendChild(mrect); mask.appendChild(mtext); defs.appendChild(mask); svg.appendChild(defs);
+  const g = document.createElementNS(ns, 'g'); g.setAttribute('filter', 'url(#ink-rough)');
+  // The paper impression: a faint pale mark under the ink where the stamp pressed the sheet.
+  const press = document.createElementNS(ns, 'rect');
+  press.setAttribute('x', '15'); press.setAttribute('y', '20'); press.setAttribute('width', '312'); press.setAttribute('height', '124');
+  press.setAttribute('rx', '10'); press.setAttribute('fill', '#fff'); press.setAttribute('opacity', '0.05');
+  const wash = document.createElementNS(ns, 'rect');
+  wash.setAttribute('x', '14'); wash.setAttribute('y', '18'); wash.setAttribute('width', '312'); wash.setAttribute('height', '124');
+  wash.setAttribute('rx', '10'); wash.setAttribute('fill', 'currentColor'); wash.setAttribute('opacity', '0.66');
+  // A stamped frame carries more ink than the field inside it, and the field lets the paper grain
+  // through: a flat opaque block reads as a printed label, not as a rubber stamp.
+  wash.setAttribute('stroke', 'currentColor'); wash.setAttribute('stroke-width', '6'); wash.setAttribute('stroke-opacity', '0.92');
+  wash.setAttribute('mask', 'url(#' + uid + ')');
+  g.appendChild(press); g.appendChild(wash); svg.appendChild(g); wrap.appendChild(svg);
+  const t = ctx.T(props.at);
+  return { el: box, fit: [], update(u) {
+    const p = ramp(u, t - 0.12, 0.32);
+    wrap.style.opacity = Math.min(1, p * 1.5);
+    const sc = p < 1 ? 1.42 - 0.42 * eOut(p) : 1;
+    wrap.style.transform = 'rotate(-4deg) scale(' + sc.toFixed(3) + ')';
+    // The impact shakes the frame for a quarter of a second, decaying, then the stage is left alone.
+    const sh = ramp(u, t + 0.12, 0.28);
+    if (sh > 0 && sh < 1) { const amp = 7 * (SW / 340) * (1 - sh) * Math.sin(sh * Math.PI * 6); root.style.transform = 'translate(' + amp.toFixed(2) + 'px,' + (amp * 0.35).toFixed(2) + 'px)'; }
+    else if (u > t + 0.4) root.style.transform = '';
+  } };
+};
+
+C.newspaper = (props, ctx) => {
+  const box = el('div', 'paper', null); const sheet = el('div', 'psheet np', box);
+  el('div', 'pmottle', sheet); el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
+  const page = el('div', 'np', sheet);
+  const mast = el('div', 'npmast', page); mast.textContent = props.masthead;
+  el('div', 'nprule', page);
+  const head = el('div', 'nphead', page); head.textContent = props.headline;
+  const deck = props.deck ? el('div', 'npdeck', page) : null; if (deck) deck.textContent = props.deck;
+  el('div', 'nprule thin', page);
+  const bodyWrap = el('div', 'npbody', page);
+  const FILLER = 'يوضع هنا نص الخبر الذي يشرح الفكرة في سطرين أو ثلاثة، بجمل متصلة تكفي ليمتلئ العمود ويقرأ الصفحة كصفحة جريدة حقيقية لا كعنوان وحده.';
+  const cols = props.columns.length ? props.columns : [FILLER, FILLER];
+  cols.forEach((t) => { const p = el('p', '', bodyWrap); p.textContent = t; });
+  const foot = el('div', 'npfoot', page);
+  let stampInst = null;
+  if (props.stamp) {
+    stampInst = C.stamp({ text: props.stamp, tone: props.stampTone || 'bad', at: props.stampAt == null ? props.at : props.stampAt, size: 190 }, ctx);
+    foot.appendChild(stampInst.el);
+  }
+  const t0 = ctx.T(props.at); const tz = ctx.T(props.zoomTo == null ? props.at + 1 : props.zoomTo);
+  return { el: box, fit: [head], update(u) {
+    const enter = ramp(u, t0 - 0.35, 0.6); box.style.opacity = enter;
+    // The page comes up to the reader and the headline keeps growing inside it: the push is on the
+    // type, not just on the sheet, so the line fills the frame by the end of the scene.
+    const push = eOut(clamp((u - tz) / Math.max(ctx.T(999) - tz, 1.4)));
+    sheet.style.transform = 'rotate(-1.2deg) scale(' + (0.982 + 0.028 * eOut(enter) + 0.05 * push).toFixed(4) + ')';
+    head.style.transform = 'scale(' + (1 + 0.11 * push).toFixed(4) + ')';
+    if (deck) deck.style.opacity = String((0.92 - 0.35 * push).toFixed(3));
+    if (stampInst) stampInst.update(u);
+  } };
+};
+C.receipt = (props, ctx) => {
+  const box = el('div', 'paper', null);
+  const wrap = el('div', 'rcptwrap', box);
+  el('div', 'rcptslot', wrap); el('div', 'rcptlip', wrap);
+  const slip = el('div', 'rcpt', wrap); el('div', 'rcpttear', wrap);
+  const printed = [];
+  const print = (node, t) => { printed.push({ node, t }); return node; };
+  const row = (label, value, cls) => {
+    const r = el('div', 'rline' + (cls ? ' ' + cls : ''), slip);
+    const l = el('span', 'rl', r); l.textContent = label;
+    el('span', 'rd', r);
+    const v = el('span', 'rv', r); v.textContent = value == null ? '' : value;
+    return r;
+  };
+  const shop = el('div', 'rshop', slip); shop.textContent = props.shop;
+  // A rule belongs to the line under it, not to the line above: it prints when that line prints,
+  // so the slip is never left showing a rule with nothing under it.
+  el('div', 'rrule', slip);
+  print(row(props.items[0].label, props.items[0].value), ctx.T(props.at));
+  props.items.forEach((it, i) => {
+    if (i === 0) return;
+    print(row(it.label, it.value), ctx.T(props.at + i));
+  });
+  if (props.total) {
+    const t = ctx.T(props.at + props.items.length);
+    const rule = el('div', 'rrule', slip);
+    print(rule, t); print(row(props.total.label, props.total.value, 'rtotal'), t);
+  }
+  if (props.note) {
+    const n = el('div', 'rnote', slip); n.textContent = props.note;
+    print(n, ctx.T(props.at + props.items.length + 1));
+  }
+  return { el: box, fit: [], update(u) {
+    box.style.opacity = ramp(u, ctx.T(props.at) - 0.5, 0.5);
+    // Each line is wiped open from its own edge, the way a head lays ink across the slip, and the
+    // paper takes a small downward jolt at that moment: it is being fed, not fading in.
+    let jolt = 0;
+    printed.forEach((p) => {
+      const k = clamp((u - p.t) / 0.26);
+      p.node.style.opacity = String(k > 0 ? 1 : 0);
+      p.node.style.clipPath = 'inset(0 0 0 ' + ((1 - eOut(k)) * 100).toFixed(1) + '%)';
+      const j = clamp((u - p.t) / 0.16);
+      if (j > 0 && j < 1) jolt = Math.max(jolt, 2.4 * (1 - j));
+    });
+    slip.style.transform = 'translateY(' + jolt.toFixed(2) + 'px)';
+  } };
+};
+C.terminal = (props, ctx) => {
+  const box = el('div', 'paper', null);
+  const win = el('div', 'term', box);
+  const bar = el('div', 'termbar', win);
+  for (let i = 0; i < 3; i += 1) el('div', 'termdot', bar);
+  const title = el('div', 'termtitle', bar); title.textContent = props.title;
+  const body = el('div', 'termbody', win);
+  const cmd = el('div', 'termcmd', body);
+  const prompt = el('span', 'tprompt', cmd); prompt.textContent = '$ ';
+  const typed = el('span', '', cmd);
+  const cursor = el('span', 'tcursor', cmd);
+  const tType0 = ctx.T(props.at);
+  // Typing takes as long as typing takes. The words of the narration set where the output lands, but
+  // no line may land before the command has finished being typed, or the machine answers itself.
+  const outs = props.output.map((line, i) => {
+    const d = el('div', 'termout', body); d.textContent = line;
+    return { d, t: Math.max(ctx.T(props.at + 1 + i), tType0 + 0.85 + i * 0.1) };
+  });
+  const note = props.note ? el('div', 'termnote', body) : null;
+  if (note) note.textContent = props.note;
+  const tType = tType0;
+  const tOut = outs.length ? outs[0].t : tType + 0.85;
+  const tNote = Math.max(ctx.T(props.at + 1 + props.output.length), tOut + 0.35 * outs.length);
+  return { el: box, fit: [], update(u) {
+    box.style.opacity = ramp(u, tType - 0.45, 0.45);
+    // The command is typed, not pasted: the pace follows the narration instead of finishing before
+    // the first word is said.
+    const typing = clamp((u - tType) / 0.78);
+    const shown = Math.round(typing * props.command.length);
+    typed.textContent = props.command.slice(0, shown);
+    // A terminal cursor blinks only while the machine is waiting, so it stops once output runs.
+    const waiting = u < tOut - 0.1;
+    cursor.style.opacity = waiting ? String(0.35 + 0.65 * (Math.sin((u - tType) * 9) > 0 ? 1 : 0)) : '0';
+    outs.forEach((o) => {
+      const k = eOut(clamp((u - o.t) / 0.28));
+      o.d.style.opacity = String(k);
+      o.d.style.transform = 'translateY(' + ((1 - k) * 7).toFixed(2) + 'px)';
+    });
+    if (note) note.style.opacity = String(eOut(clamp((u - tNote) / 0.3)));
+  } };
+};
+C.codeerror = (props, ctx) => {
+  const wrap = el('div', 'cewrap', null);
+  const panel = el('div', 'panel codep', wrap);
+  const bar = el('div', 'pbar', panel); [0, 1, 2].forEach(() => el('i', '', bar));
+  const ttl = el('b', 'mono', bar); ttl.textContent = props.file;
+  const pre = el('div', 'cpre', panel);
+  const rows = props.lines.map((ln) => {
+    const row = el('div', 'cline', pre);
+    const segs = ln.map(([text, cls]) => { const sp = el('span', 'tk ' + cls, row); return { sp, s: text }; });
+    return { row, segs };
+  });
+  const err = el('div', 'errbox', wrap);
+  const eh = el('div', 'eh mono', err); const ic = el('span', 'eic', eh); ic.textContent = '!';
+  const eti = el('b', '', eh); eti.textContent = 'خطأ';
+  const ed = el('div', 'ed mono', err); ed.textContent = props.error;
+  const total = props.lines.reduce((n, ln) => n + ln.reduce((m, [x]) => m + x.length, 0), 0);
+  const a = ctx.T(props.typeFrom), b = ctx.T(props.typeTo), t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    setIn(panel, ramp(u, 0, 0.45), 26);
+    let n = Math.floor(total * eInOut(ramp(u, a, Math.max(b - a, 0.4))));
+    let drawn = 0;
+    rows.forEach((r) => r.segs.forEach((g) => { const take = clamp(n - drawn, 0, g.s.length); g.sp.textContent = g.s.slice(0, take); drawn += g.s.length; }));
+    // The line is marked where it stands and the rest of the panel steps back, so the eye has one
+    // place to go: the type does not move, only the light on it changes.
+    const m = ramp(u, t - 0.05, 0.3);
+    rows.forEach((r, i) => {
+      const isFail = i === props.failLine;
+      r.row.classList.toggle('cfl', isFail && m > 0.5);
+      r.row.style.opacity = String(isFail ? 1 : 1 - 0.45 * m);
+    });
+    const pe = ramp(u, t + 0.1, 0.4);
+    err.style.opacity = String(pe);
+    err.style.transform = 'translateY(' + ((1 - eOut(pe)) * 22).toFixed(1) + 'px)';
+  } };
 };
 /* ---------- scenes ---------- */
 const scenes = PLAN.scenes.map((sc, idx) => {
@@ -295,17 +800,38 @@ function seek(t) {
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
+// five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
+// sharp, large enough that the last second of a scene is visibly not its first.
+    // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    // The push is an entrance, not a drift: it lands by sixty percent of the scene and holds, and the
+    // motion from then on is the content's own (a cursor, a beat, a typing line).
+    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * eOut(Math.min(1, prog / 0.6))) / 1.12; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
-  counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
+  // A chunk draws part of a video, so the counter counts the whole video: the offset says how many
+  // scenes came before this chunk. Without it the counter read 41/40 in the second chunk.
+  const shownNumber = (PLAN.sceneOffset || 0) + active.idx + 1;
+  const shownTotal = PLAN.sceneTotal || scenes.length;
+  counter.textContent = AR(String(shownNumber).padStart(2, '0')) + '/' + AR(String(shownTotal).padStart(2, '0'));
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: 4-word window around active word, active word highlighted
-  let wi = sc.words.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = sc.words.findIndex((w) => u < w[1]) - 1;
-  if (wi < 0 && u >= sc.words[sc.words.length - 1][2]) wi = sc.words.length - 1;
-  if (wi < 0) { caps.style.opacity = 0; } else {
-    const start = Math.floor(wi / 4) * 4; const grp = sc.words.slice(start, start + 4);
-    caps.style.opacity = 1; caps.innerHTML = ''; grp.forEach((w, k) => { const s = el('span', start + k === wi ? 'on' : '', caps); s.textContent = w[0] + ' '; }); }
+  // Word times are absolute in the plan, like the component cues; the caption compares them with u, the
+  // scene's own clock. Left absolute, only the first scene (which starts at 0) ever matched a word and
+  // every later scene drew an empty caption band.
+  // Captions off hides the band and the progress rule together, so the underline cannot outlive the
+  // text it belongs to.
+  if (window.__CAPTIONS__ === false) { caps.style.display = 'none'; prog.style.display = 'none'; }
+  else {
+  const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
+  let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
+  if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
+  if (wi < 0) { caps.style.opacity = 0; capKey = ''; } else {
+    const start = Math.floor(wi / 4) * 4; const grp = relWords.slice(start, start + 4);
+    caps.style.opacity = 1;
+    const key = active.idx + ':' + start;
+    if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
+    [...capPill.children].forEach((s, k) => { s.className = start + k === wi ? 'on' : ''; }); }
+  }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
 const SAFE_X = 40, SAFE_W = W - 2 * SAFE_X;

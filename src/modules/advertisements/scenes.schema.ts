@@ -27,6 +27,14 @@ export const SCENE_COMPONENT_KINDS = [
     'error',
     'flow',
     'list',
+    'paper',
+    'screen',
+    'notification',
+    'stamp',
+    'newspaper',
+    'receipt',
+    'terminal',
+    'codeerror',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -86,23 +94,132 @@ const codeProps = z.object({
         .min(1)
         .max(5),
 });
+const codeErrorProps = z.object({
+    /** The file name in the panel's title bar. */
+    file: txt(24),
+    /** The code, one array per line, each line a list of [text, token class] pieces. */
+    lines: z
+        .array(z.array(z.tuple([z.string().min(1).max(40), z.enum(['kw', 'fn', 'id', 'pl'])])))
+        .min(1)
+        .max(5),
+    /** Which line throws, counting from zero. */
+    failLine: z.number().int().min(0).max(4),
+    /** What the machine says went wrong. */
+    error: txt(70),
+    /** Word index the typing starts and finishes on. */
+    typeFrom: at,
+    typeTo: at,
+    /** Word index the line is marked and the error arrives on. */
+    at,
+});
 const barsProps = z.object({
     growAt: at,
-    rows: z.array(z.object({ label: txt(24), value: z.number().positive().max(1e9), unit: txt(6), tone })).min(2).max(4),
+    // A row without a tone is a plain measurement, not a good or bad one: it draws in the
+    // project's own accent instead of borrowing the semantic red or green.
+    rows: z
+        .array(z.object({ label: txt(24), value: z.number().positive().max(1e9), unit: txt(6), tone: tone.optional() }))
+        .min(2)
+        .max(4),
 });
 const statProps = z.object({ value: txt(14), label: txt(40), at, tone: tone.default('warn') });
 const compareProps = z.object({
-    left: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
-    right: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
+    // A side can carry a picture instead of a list: the same window the screen component uses, so a
+    // before and after is two real captures scrolling in step rather than two sets of bullets.
+    left: z.object({ title: txt(20), items: z.array(txt(30)).max(3).default([]), image: txt(40).optional(), at }),
+    right: z.object({ title: txt(20), items: z.array(txt(30)).max(3).default([]), image: txt(40).optional(), at }),
+    /** How far the two pictures drift, as a fraction of their own height. */
+    drift: z.number().min(0).max(0.6).default(0.18),
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const newspaperProps = z.object({
+    /** The paper's name across the top. */
+    masthead: txt(24),
+    /** The one line the whole scene is about. */
+    headline: txt(60),
+    /** The line under the headline, printed smaller. */
+    deck: txt(90).optional(),
+    /** Column text. Left out, the columns are filled so the page reads as a page. */
+    columns: z.array(txt(160)).max(3).default([]),
+    /** Word index the sheet lands on. */
+    at,
+    /** Word index the push on the headline completes on. */
+    zoomTo: at.optional(),
+    /** A stamp pressed into the sheet's own bottom margin, clear of every line of type. */
+    stamp: txt(16).optional(),
+    stampTone: tone.default('bad'),
+    stampAt: at.optional(),
+});
+const receiptProps = z.object({
+    /** The shop's name printed across the head of the slip. */
+    shop: txt(24),
+    /** One printed line per item: what it was, and what it came to. */
+    items: z.array(z.object({ label: txt(40), value: txt(14) })).min(1).max(6),
+    /** What the slip adds up to, printed heavier under a rule. */
+    total: z.object({ label: txt(20), value: txt(14) }).optional(),
+    /** Small print under the total. */
+    note: txt(40).optional(),
+    /** Word index the first line prints on; each following line prints on the next word. */
+    at,
+});
+const terminalProps = z.object({
+    /** The window's title, shown next to the three dots. */
+    title: txt(24),
+    /** The command typed at the prompt, one character at a time. Latin, so it stays in the mono face. */
+    command: txt(60),
+    /** What the command prints, one line per narration word after the command finishes. */
+    output: z.array(txt(70)).max(6).default([]),
+    /** A last, dimmer line under the output. */
+    note: txt(40).optional(),
+    /** Word index the typing starts on. */
+    at,
+});
+const notificationProps = z.object({
+    /** The app name on the banner; its first two letters make the icon. */
+    app: txt(16),
+    title: txt(40),
+    body: txt(90),
+    at,
+});
+const stampProps = z.object({
+    /** The one word in the stamp. */
+    text: txt(16),
+    tone: tone.default('bad'),
+    at,
+});
+const screenProps = z.object({
+    /** The image key in the render's image map: the user's own screenshot. */
+    query: txt(60),
+    /** What the window's title bar says. */
+    title: txt(40),
+    /** mac: title bar with the three lights. browser: the same bar with an address pill. */
+    frame: z.enum(['mac', 'browser']).default('mac'),
+    at,
+    /** The line the cursor crosses, in percent of the screenshot box. Absent sweeps the middle third. */
+    hover: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(4).max(100), h: z.number().min(2).max(100), at }).optional(),
+    /** A magnifier over a region of the same screenshot: centre and radius in percent of the shot. */
+    lens: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), r: z.number().min(4).max(40), zoom: z.number().min(1.2).max(4).default(2.2), at }).optional(),
+});
+const paperProps = z.object({
+    /** The quote itself: one or two printed lines. */
+    text: txt(140),
+    /** Who said it, printed under the line. */
+    attribution: txt(40).optional(),
+    /** Word index the sheet lands on. */
+    at,
+    /** Word index the typing finishes on. */
+    typeTo: at,
+});
 const listProps = z.object({
     title: txt(24),
-    items: z.array(txt(28)).min(2).max(5),
-    highlight: z.number().int().min(0).max(4),
+    items: z.array(txt(28)).min(2).max(6),
+    highlight: z.number().int().min(0).max(5),
     highlightAt: at,
     enterAt: at,
+    /** What was typed into the search field above the list. */
+    search: txt(24).optional(),
+    /** Scroll the rows inside the panel, so a list longer than the panel reads as a real list. */
+    scroll: z.boolean().default(false),
 });
 
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
@@ -119,6 +236,14 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('error', errorProps),
     component('flow', flowProps),
     component('list', listProps),
+    component('paper', paperProps),
+    component('screen', screenProps),
+    component('notification', notificationProps),
+    component('stamp', stampProps),
+    component('newspaper', newspaperProps),
+    component('receipt', receiptProps),
+    component('terminal', terminalProps),
+    component('codeerror', codeErrorProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */
@@ -171,6 +296,11 @@ export const scenesProjectSchema = z.object({
     topic: txt(60),
     theme: themeTokensSchema,
     scenes: z.array(sceneSchema).min(1).max(MAX_SCENES),
+    // A chunk of a longer video draws part of a project, and the counter has to say which part of
+    // the whole it is: the offset is how many scenes came before this chunk and the total is how
+    // many the whole video has. Both absent, the project is whole and counts itself.
+    sceneOffset: z.number().int().min(0).optional(),
+    sceneTotal: z.number().int().min(1).optional(),
 });
 
 export type ScenesProject = z.infer<typeof scenesProjectSchema>;
