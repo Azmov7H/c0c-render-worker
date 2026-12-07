@@ -95,6 +95,14 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
 const eInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+// Camera moves for a photo backdrop, chosen by scene index so neighbours never repeat: slow push in, pull out, pan left, pan right. Pans start at 1.12x so the edge never shows. Pure functions of progress, like everything else in seek.
+const CAMERA = [
+  (p) => \`scale(\${1.04 + 0.08 * p})\`,
+  (p) => \`scale(\${1.12 - 0.08 * p})\`,
+  (p) => \`scale(1.12) translateX(\${(-1 + 2 * p) * 2.5}%)\`,
+  (p) => \`scale(1.12) translateX(\${(1 - 2 * p) * 2.5}%)\`,
+];
 const eBack = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 const AR = (n) => String(n).replace(/\\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const el = (tag, cls, parent, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
@@ -282,7 +290,7 @@ function seek(t) {
     const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = \`scale(\${1.04 + 0.06 * (u / dur)})\`; } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
