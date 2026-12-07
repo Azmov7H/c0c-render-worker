@@ -31,6 +31,7 @@ export const SCENE_COMPONENT_KINDS = [
     'screen',
     'notification',
     'stamp',
+    'newspaper',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -110,6 +111,24 @@ const compareProps = z.object({
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const newspaperProps = z.object({
+    /** The paper's name across the top. */
+    masthead: txt(24),
+    /** The one line the whole scene is about. */
+    headline: txt(60),
+    /** The line under the headline, printed smaller. */
+    deck: txt(90).optional(),
+    /** Column text. Left out, the columns are filled so the page reads as a page. */
+    columns: z.array(txt(160)).max(3).default([]),
+    /** Word index the sheet lands on. */
+    at,
+    /** Word index the push on the headline completes on. */
+    zoomTo: at.optional(),
+    /** A stamp pressed into the sheet's own bottom margin, clear of every line of type. */
+    stamp: txt(16).optional(),
+    stampTone: tone.default('bad'),
+    stampAt: at.optional(),
+});
 const notificationProps = z.object({
     /** The app name on the banner; its first two letters make the icon. */
     app: txt(16),
@@ -176,6 +195,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('screen', screenProps),
     component('notification', notificationProps),
     component('stamp', stampProps),
+    component('newspaper', newspaperProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */

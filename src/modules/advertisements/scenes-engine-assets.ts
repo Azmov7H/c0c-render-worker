@@ -58,6 +58,20 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
 #stage.paperish::before{background-image:none}
 .psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
+/* A newspaper is the same stock as the quote sheet, laid out as a page: a masthead, rules, a headline
+   that takes the push, columns of type, and a foot margin that belongs to the stamp. */
+.psheet.np{width:900px;max-width:94%;padding:44px 54px 28px;margin-bottom:34px}
+.np{display:flex;flex-direction:column;gap:12px}
+.npmast{font-family:var(--font-print);font-size:26px;letter-spacing:0;word-spacing:.12em;text-align:center;color:var(--ink);opacity:.92}
+.nprule{height:2px;background:var(--ink);opacity:.7}
+.nprule.thin{height:1px;opacity:.4}
+.nphead{font-family:var(--font-print);font-weight:700;font-size:58px;line-height:1.16;text-align:center;color:var(--ink);transform-origin:50% 50%}
+.npdeck{font-family:var(--font-print);font-size:21px;line-height:1.5;text-align:center;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+.npbody{display:flex;gap:26px;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
+.npbody p{flex:1;margin:0;font-family:var(--font-print);font-size:15px;line-height:1.8;text-align:justify;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+/* The stamp's own band at the foot of the page: it can never land on a line of type. */
+.npfoot{display:flex;align-items:center;justify-content:flex-end;height:130px;padding-inline-end:16px}
+.npfoot .stampbox{width:auto}
 /* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
    falls apart. Pulling the tracking in closes them without changing the face. */
 .ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
@@ -510,8 +524,9 @@ C.stamp = (props, ctx) => {
   }
   const box = el('div', 'stampbox', null); const wrap = el('div', 'stampwrap ' + props.tone, box);
   const uid = 'inkcut' + ((window.__INKCUT__ = (window.__INKCUT__ || 0) + 1));
+  const SW = props.size || 340, SH = Math.round(SW * 160 / 340);
   const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 340 160');
-  svg.setAttribute('class', 'stampsvg'); svg.style.width = '340px'; svg.style.height = '160px';
+  svg.setAttribute('class', 'stampsvg'); svg.style.width = SW + 'px'; svg.style.height = SH + 'px';
   const defs = document.createElementNS(ns, 'defs');
   const mask = document.createElementNS(ns, 'mask'); mask.setAttribute('id', uid);
   mask.setAttribute('maskUnits', 'userSpaceOnUse'); mask.setAttribute('x', '0'); mask.setAttribute('y', '0');
@@ -530,7 +545,10 @@ C.stamp = (props, ctx) => {
   press.setAttribute('rx', '10'); press.setAttribute('fill', '#fff'); press.setAttribute('opacity', '0.05');
   const wash = document.createElementNS(ns, 'rect');
   wash.setAttribute('x', '14'); wash.setAttribute('y', '18'); wash.setAttribute('width', '312'); wash.setAttribute('height', '124');
-  wash.setAttribute('rx', '10'); wash.setAttribute('fill', 'currentColor'); wash.setAttribute('opacity', '0.9');
+  wash.setAttribute('rx', '10'); wash.setAttribute('fill', 'currentColor'); wash.setAttribute('opacity', '0.66');
+  // A stamped frame carries more ink than the field inside it, and the field lets the paper grain
+  // through: a flat opaque block reads as a printed label, not as a rubber stamp.
+  wash.setAttribute('stroke', 'currentColor'); wash.setAttribute('stroke-width', '6'); wash.setAttribute('stroke-opacity', '0.92');
   wash.setAttribute('mask', 'url(#' + uid + ')');
   g.appendChild(press); g.appendChild(wash); svg.appendChild(g); wrap.appendChild(svg);
   const t = ctx.T(props.at);
@@ -541,8 +559,40 @@ C.stamp = (props, ctx) => {
     wrap.style.transform = 'rotate(-4deg) scale(' + sc.toFixed(3) + ')';
     // The impact shakes the frame for a quarter of a second, decaying, then the stage is left alone.
     const sh = ramp(u, t + 0.12, 0.28);
-    if (sh > 0 && sh < 1) { const amp = 7 * (1 - sh) * Math.sin(sh * Math.PI * 6); root.style.transform = 'translate(' + amp.toFixed(2) + 'px,' + (amp * 0.35).toFixed(2) + 'px)'; }
+    if (sh > 0 && sh < 1) { const amp = 7 * (SW / 340) * (1 - sh) * Math.sin(sh * Math.PI * 6); root.style.transform = 'translate(' + amp.toFixed(2) + 'px,' + (amp * 0.35).toFixed(2) + 'px)'; }
     else if (u > t + 0.4) root.style.transform = '';
+  } };
+};
+
+C.newspaper = (props, ctx) => {
+  const box = el('div', 'paper', null); const sheet = el('div', 'psheet np', box);
+  el('div', 'pmottle', sheet); el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
+  const page = el('div', 'np', sheet);
+  const mast = el('div', 'npmast', page); mast.textContent = props.masthead;
+  el('div', 'nprule', page);
+  const head = el('div', 'nphead', page); head.textContent = props.headline;
+  const deck = props.deck ? el('div', 'npdeck', page) : null; if (deck) deck.textContent = props.deck;
+  el('div', 'nprule thin', page);
+  const bodyWrap = el('div', 'npbody', page);
+  const FILLER = 'يوضع هنا نص الخبر الذي يشرح الفكرة في سطرين أو ثلاثة، بجمل متصلة تكفي ليمتلئ العمود ويقرأ الصفحة كصفحة جريدة حقيقية لا كعنوان وحده.';
+  const cols = props.columns.length ? props.columns : [FILLER, FILLER];
+  cols.forEach((t) => { const p = el('p', '', bodyWrap); p.textContent = t; });
+  const foot = el('div', 'npfoot', page);
+  let stampInst = null;
+  if (props.stamp) {
+    stampInst = C.stamp({ text: props.stamp, tone: props.stampTone || 'bad', at: props.stampAt == null ? props.at : props.stampAt, size: 190 }, ctx);
+    foot.appendChild(stampInst.el);
+  }
+  const t0 = ctx.T(props.at); const tz = ctx.T(props.zoomTo == null ? props.at + 1 : props.zoomTo);
+  return { el: box, fit: [head], update(u) {
+    const enter = ramp(u, t0 - 0.35, 0.6); box.style.opacity = enter;
+    // The page comes up to the reader and the headline keeps growing inside it: the push is on the
+    // type, not just on the sheet, so the line fills the frame by the end of the scene.
+    const push = eOut(clamp((u - tz) / Math.max(ctx.T(999) - tz, 1.4)));
+    sheet.style.transform = 'rotate(-1.2deg) scale(' + (0.982 + 0.028 * eOut(enter) + 0.05 * push).toFixed(4) + ')';
+    head.style.transform = 'scale(' + (1 + 0.11 * push).toFixed(4) + ')';
+    if (deck) deck.style.opacity = String((0.92 - 0.35 * push).toFixed(3));
+    if (stampInst) stampInst.update(u);
   } };
 };
 /* ---------- scenes ---------- */
