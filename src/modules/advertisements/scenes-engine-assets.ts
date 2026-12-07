@@ -27,19 +27,20 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  radial-gradient(24% 18% at 32% 62%,color-mix(in srgb,var(--ink) 6%,transparent),transparent 70%),
  radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#fff8e6 26%,transparent),transparent 60%),
  radial-gradient(120% 80% at 50% 100%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 62%),
- repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 4%,transparent) 0 1px,transparent 1px 5px),
- repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 3%,transparent) 0 1px,transparent 1px 7px),
  var(--paper);
  color:var(--ink);font-family:var(--font-print);transform:rotate(-1.6deg) translate(-4%,-3%);
- clip-path:polygon(0.0% 1.29%, 3.85% 1.54%, 7.69% 2.42%, 11.54% 1.32%, 15.38% 1.42%, 19.23% 1.61%, 23.08% 0.64%, 26.92% 1.43%, 30.77% 1.71%, 34.62% 2.1%, 38.46% 0.43%, 42.31% 0.93%, 46.15% 0.42%, 50.0% 2.14%, 53.85% 1.86%, 57.69% 0.3%, 61.54% 2.56%, 65.38% 2.52%, 69.23% 1.77%, 73.08% 1.68%, 76.92% 0.58%, 80.77% 0.24%, 84.62% 1.47%, 88.46% 0.34%, 92.31% 0.66%, 96.15% 0.78%, 100.0% 0.27%, 97.84% 5.0%, 99.01% 10.62%, 99.65% 16.25%, 98.54% 21.88%, 98.24% 27.5%, 99.26% 33.12%, 99.63% 38.75%, 99.13% 44.38%, 97.87% 50.0%, 98.28% 55.62%, 99.56% 61.25%, 99.31% 66.88%, 99.6% 72.5%, 99.68% 78.12%, 98.21% 83.75%, 99.44% 89.38%, 98.68% 95.0%, 100.0% 98.58%, 96.15% 97.43%, 92.31% 99.25%, 88.46% 99.8%, 84.62% 97.6%, 80.77% 97.31%, 76.92% 98.8%, 73.08% 97.6%, 69.23% 98.76%, 65.38% 97.81%, 61.54% 99.62%, 57.69% 99.05%, 53.85% 99.2%, 50.0% 98.98%, 46.15% 97.96%, 42.31% 97.62%, 38.46% 97.21%, 34.62% 97.21%, 30.77% 99.08%, 26.92% 98.61%, 23.08% 98.08%, 19.23% 98.5%, 15.38% 98.14%, 11.54% 98.45%, 7.69% 97.61%, 3.85% 98.65%, 0.0% 98.59%, 14% 97.6%, 7% 95.5%, 1.4% 88%, 1.18% 92.0%, 0.62% 86.38%, 1.81% 80.75%, 0.49% 75.12%, 1.62% 69.5%, 0.46% 63.88%, 1.13% 58.25%, 0.67% 52.62%, 0.79% 47.0%, 2.34% 41.38%, 1.97% 35.75%, 0.87% 30.12%, 2.15% 24.5%, 0.66% 18.88%, 1.07% 13.25%, 2.08% 7.62%, 1.61% 2.0%)}
+ clip-path:polygon(0.0% 0.6%, 1.79% 0.8%, 3.57% 0.6%, 5.36% 1.1%, 7.14% 1.8%, 8.93% 0.6%, 10.71% 1.8%, 12.5% 1.9%, 14.29% 0.9%, 16.07% 1.1%, 17.86% 0.8%, 19.64% 0.9%, 21.43% 2.3%, 23.21% 0.9%, 25.0% 0.9%, 26.79% 0.6%, 28.57% 1.8%, 30.36% 0.9%, 32.14% 3.83%, 33.93% 1.9%, 35.71% 0.9%, 37.5% 0.8%, 39.29% 0.9%, 41.07% 0.9%, 42.86% 1.4%, 44.64% 2.3%, 46.43% 1.9%, 48.21% 2.3%, 50.0% 1.1%, 51.79% 1.4%, 53.57% 1.4%, 55.36% 3.91%, 57.14% 2.3%, 58.93% 1.1%, 60.71% 1.4%, 62.5% 0.9%, 64.29% 0.9%, 66.07% 1.9%, 67.86% 0.6%, 69.64% 1.1%, 71.43% 1.1%, 73.21% 0.9%, 75.0% 1.8%, 76.79% 1.9%, 78.57% 1.4%, 80.36% 1.9%, 82.14% 0.6%, 83.93% 1.9%, 85.71% 1.9%, 87.5% 0.6%, 89.29% 1.9%, 91.07% 0.6%, 92.86% 1.4%, 94.64% 0.6%, 96.43% 0.6%, 98.21% 0.9%, 100.0% 1.4%, 96.08% 6.5%, 98.1% 9.36%, 98.1% 12.24%, 99.4% 15.1%, 97.7% 17.96%, 98.9% 20.84%, 96.4% 23.7%, 97.7% 26.56%, 99.1% 29.44%, 99.4% 32.3%, 96.18% 35.16%, 98.1% 38.04%, 98.2% 40.9%, 97.7% 43.76%, 98.6% 46.64%, 95.98% 49.5%, 98.6% 52.36%, 99.1% 55.24%, 99.2% 58.1%, 98.6% 60.96%, 99.2% 63.84%, 98.6% 66.7%, 99.2% 69.56%, 98.2% 72.44%, 98.6% 75.3%, 98.2% 78.16%, 98.9% 81.04%, 98.6% 83.9%, 98.1% 86.76%, 98.9% 89.64%, 97.7% 92.5%, 100.0% 98.1%, 98.21% 99.1%, 96.43% 99.4%, 94.64% 99.4%, 92.86% 99.2%, 91.07% 98.1%, 89.29% 99.4%, 87.5% 98.9%, 85.71% 97.7%, 83.93% 95.86%, 82.14% 99.1%, 80.36% 99.4%, 78.57% 99.1%, 76.79% 99.1%, 75.0% 99.2%, 73.21% 98.6%, 71.43% 98.1%, 69.64% 98.1%, 67.86% 95.93%, 66.07% 97.7%, 64.29% 98.2%, 62.5% 99.1%, 60.71% 99.2%, 58.93% 99.1%, 57.14% 98.6%, 55.36% 98.6%, 53.57% 99.4%, 51.79% 98.6%, 50.0% 96.52%, 48.21% 98.6%, 46.43% 98.1%, 44.64% 98.1%, 42.86% 96.85%, 41.07% 97.7%, 39.29% 97.7%, 37.5% 99.1%, 35.71% 99.2%, 33.93% 99.4%, 32.14% 97.7%, 30.36% 99.1%, 28.57% 98.6%, 26.79% 96.34%, 25.0% 98.6%, 23.21% 99.1%, 21.43% 98.6%, 19.64% 98.6%, 17.86% 99.1%, 16.07% 99.2%, 14.29% 96.26%, 12.5% 98.6%, 10.71% 97.7%, 8.93% 97.7%, 7.14% 98.1%, 5.36% 98.1%, 3.57% 99.1%, 1.79% 99.2%, 0.0% 98.1%, 1.9% 90.5%, 1.8% 87.64%, 1.9% 84.76%, 1.4% 81.9%, 2.3% 79.04%, 1.4% 76.16%, 2.3% 73.3%, 0.9% 70.44%, 1.8% 67.56%, 1.4% 64.7%, 1.9% 61.84%, 1.4% 58.96%, 1.8% 56.1%, 1.8% 53.24%, 1.8% 50.36%, 1.8% 47.5%, 1.8% 44.64%, 2.3% 41.76%, 1.9% 38.9%, 1.9% 36.04%, 1.9% 33.16%, 0.9% 30.3%, 1.9% 27.44%, 1.8% 24.56%, 1.1% 21.7%, 1.9% 18.84%, 1.8% 15.96%, 1.1% 13.1%, 1.4% 10.24%, 1.1% 7.36%, 0.6% 4.5%)}
+.pmottle{position:absolute;inset:0;filter:url(#pmottle);opacity:.22;mix-blend-mode:multiply;pointer-events:none;transform:scale(1.04)}
 .pgrain{position:absolute;inset:0;filter:url(#pgrain);opacity:.34;mix-blend-mode:multiply;pointer-events:none}
-.pcurl{position:absolute;left:0;bottom:0;width:58px;height:58px;pointer-events:none;
- background:linear-gradient(45deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 44%,color-mix(in srgb,#fff6e2 78%,transparent) 47% 100%);
- box-shadow:3px 3px 9px rgba(0,0,0,.28)}
+.pcurl{position:absolute;left:0;bottom:0;width:64px;height:64px;pointer-events:none;
+ background:linear-gradient(45deg,color-mix(in srgb,var(--ink) 30%,var(--paper)) 0 44%,color-mix(in srgb,var(--ink) 14%,var(--paper)) 45.5% 68%,color-mix(in srgb,#fff6e2 62%,var(--paper)) 70% 100%);
+ border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-right:1px solid color-mix(in srgb,var(--ink) 18%,transparent);
+ box-shadow:-3px -3px 12px rgba(0,0,0,.25)}
 .psheet::after{content:'';position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
 #stage.paperish::before{background-image:none}
-.ptext{font-size:46px;line-height:1.5;margin:0;font-weight:400;text-shadow:0 0 .6px color-mix(in srgb,var(--ink) 70%,transparent)}
+.psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
+.ptext{font-family:var(--font-type);font-size:42px;line-height:1.65;margin:0;font-weight:400;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
 .ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
 .psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
@@ -311,10 +312,17 @@ C.paper = (props, ctx) => {
     const f = document.createElementNS(ns, 'filter'); f.setAttribute('id', 'pgrain'); f.setAttribute('x', '0'); f.setAttribute('y', '0'); f.setAttribute('width', '100%'); f.setAttribute('height', '100%');
     const turb = document.createElementNS(ns, 'feTurbulence'); turb.setAttribute('type', 'fractalNoise'); turb.setAttribute('baseFrequency', '0.85'); turb.setAttribute('numOctaves', '4'); turb.setAttribute('stitchTiles', 'stitch');
     const sat = document.createElementNS(ns, 'feColorMatrix'); sat.setAttribute('type', 'saturate'); sat.setAttribute('values', '0');
-    f.appendChild(turb); f.appendChild(sat); svg.appendChild(f); document.body.appendChild(svg); }
+    f.appendChild(turb); f.appendChild(sat); svg.appendChild(f);
+    const f2 = document.createElementNS(ns, 'filter'); f2.setAttribute('id', 'pmottle'); f2.setAttribute('x', '0'); f2.setAttribute('y', '0'); f2.setAttribute('width', '100%'); f2.setAttribute('height', '100%');
+    const t2 = document.createElementNS(ns, 'feTurbulence'); t2.setAttribute('type', 'fractalNoise'); t2.setAttribute('baseFrequency', '0.012'); t2.setAttribute('numOctaves', '2');
+    const s2 = document.createElementNS(ns, 'feColorMatrix'); s2.setAttribute('type', 'saturate'); s2.setAttribute('values', '0');
+    f2.appendChild(t2); f2.appendChild(s2); svg.appendChild(f2); document.body.appendChild(svg); }
   const box = el('div', 'paper', null); const sheet = el('div', 'psheet', box); const body = el('p', 'ptext', sheet);
-  el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
-  const chars = Array.from(props.text).map((ch) => { const s = el('span', '', body); s.textContent = ch; return s; });
+  el('div', 'pmottle', sheet); el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
+  // Ribbon ink: no two characters print at exactly the same weight or height, so the line never
+  // reads as a vector fill. Deterministic from the index, so a re-render is identical.
+  const chars = Array.from(props.text).map((ch, i) => { const s = el('span', '', body); s.textContent = ch;
+    s.style.opacity = (0.84 + ((i * 37) % 11) / 11 * 0.16).toFixed(2); s.style.transform = 'translateY(' + ((((i * 53) % 7) - 3) * 0.14).toFixed(2) + 'px)'; return s; });
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
   const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);

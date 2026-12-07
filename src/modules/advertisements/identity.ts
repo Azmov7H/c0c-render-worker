@@ -405,6 +405,7 @@ export const themeFromIdentity = (identity: Identity, name?: string): ThemeToken
     displayFont: 'Noto Sans Arabic',
     monoFont: 'DejaVu Sans Mono',
     printFont: 'Amiri',
+    typeFont: 'Kawkab Mono',
 });
 
 /** A stored identity when the project has one, otherwise the derived default for that project. */
