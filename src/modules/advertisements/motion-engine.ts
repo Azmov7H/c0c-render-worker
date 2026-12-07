@@ -842,7 +842,12 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
-  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.12) 82%, rgba(0,0,0,0) 95%); }
+  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: none; }
+  /* The scrim behind a title is a blurred glow, not a box: a gradient painted inside the text box has a hard
+     edge wherever the box stops, which reads as another broken layer on a flat photograph. A blurred
+     pseudo-element fades to nothing on every side and follows the text's own size. */
+  .ad-text::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 62% 62% at 50% 50%, rgba(4,6,10,0.9) 0%, rgba(4,6,10,0.62) 42%, rgba(4,6,10,0.22) 68%, rgba(4,6,10,0) 86%); }
+  .ad-layer.no-scrim .ad-text::before { opacity: 0; }
   .ad-shape, .ad-line { width: 100%; height: 100%; }
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
@@ -867,6 +872,49 @@ window.__AD_SCENES__ = ${serialized};
 window.__AD_DURATION__ = ${Number((motion.totalDurationSec + introSec).toFixed(4))};
 ${introSec > 0 ? `window.__AD_INTRO__ = ${introSec};\n` : ''}
 ${captions ? `window.__AD_CAPTIONS__ = ${captions};\n` : ''}window.__AD_AUTOPLAY__ = ${options.autoplay ? 'true' : 'false'};
+window.__AD_NO_SCRIM__ = (function () {
+  // A photograph that is already dark or uniform needs no scrim: painting one over it only makes the text
+  // sit in a visible pool. Measure the pixels behind each text box once the photo has decoded.
+  var DARK_ENOUGH = 0.32;
+  function measure() {
+    var scenes = document.querySelectorAll('.ad-scene');
+    for (var s = 0; s < scenes.length; s += 1) {
+      var img = scenes[s].querySelector('img.ad-image');
+      if (!img) continue;
+      var canvas = document.createElement('canvas');
+      canvas.width = 64; canvas.height = 36;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      try { ctx.drawImage(img, 0, 0, 64, 36); } catch (error) { continue; }
+      var layers = scenes[s].querySelectorAll('.ad-layer');
+      for (var l = 0; l < layers.length; l += 1) {
+        if (!layers[l].querySelector('.ad-text')) continue;
+        var left = parseFloat(layers[l].style.left || '0') / 100;
+        var top = parseFloat(layers[l].style.top || '0') / 100;
+        var width = parseFloat(layers[l].style.width || '100') / 100;
+        var height = parseFloat(layers[l].style.height || '100') / 100;
+        var x = Math.max(0, Math.min(63, Math.round(left * 64)));
+        var y = Math.max(0, Math.min(35, Math.round(top * 36)));
+        var w = Math.max(1, Math.min(64 - x, Math.round(width * 64)));
+        var h = Math.max(1, Math.min(36 - y, Math.round(height * 36)));
+        var data;
+        try { data = ctx.getImageData(x, y, w, h).data; } catch (error) { continue; }
+        var sum = 0;
+        var n = 0;
+        for (var i = 0; i < data.length; i += 4) { sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255; n += 1; }
+        if (n && sum / n < DARK_ENOUGH) layers[l].className += ' no-scrim';
+      }
+    }
+    return true;
+  }
+  var pending = [];
+  var images = document.querySelectorAll('img.ad-image');
+  for (var k = 0; k < images.length; k += 1) {
+    if (images[k].complete) continue;
+    pending.push(new Promise(function (resolve) { images[k].addEventListener('load', resolve); images[k].addEventListener('error', resolve); }));
+  }
+  return Promise.all(pending).then(measure).catch(function () { return false; });
+})();
 ${PLAYER_SCRIPT}
 </script>
 </body>
