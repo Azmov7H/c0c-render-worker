@@ -115,6 +115,31 @@ const sceneCaptionChunks = (text: string, startSec: number, durationSec: number)
     return out;
 };
 
+/** A hook reads as a title, not as a paragraph: the first clause, cut at a word boundary. */
+const TITLE_MAX_CHARS = 62;
+const titleOf = (text: string): string => {
+    const clean = text.trim().replace(/\s+/gu, ' ');
+    if (clean.length <= TITLE_MAX_CHARS) return clean;
+    const cut = clean.slice(0, TITLE_MAX_CHARS);
+    const at = cut.lastIndexOf(' ');
+    return (at > 24 ? cut.slice(0, at) : cut).replace(/[،,.:;؛]+$/u, '').trim();
+};
+
+/**
+ * The title box: inside the frame, above the caption band, never taller than a quarter of it, so a
+ * long hook cannot grow down into the subtitles.
+ */
+const TITLE_MAX_HEIGHT_PCT = 26;
+const titleBox = (position: { x: number; y: number; width: number; height: number }) => {
+    const height = Math.min(position.height, TITLE_MAX_HEIGHT_PCT);
+    return {
+        ...position,
+        width: Math.min(position.width, 88),
+        y: clamp(position.y, 8, CAPTION_BAND_TOP_PCT - height - 6),
+        height,
+    };
+};
+
 /**
  * Takes sentence-length text out of the scenes and returns it as captions.
  *
@@ -133,16 +158,28 @@ export const liftSentenceLayers = (
     const scenes = motion.scenes.map((scene) => {
         const start = cursor;
         cursor += scene.durationSec;
-        const kept = scene.layers.filter((layer) => {
-            if (layer.type !== 'text' || !isSentenceText(layer.text)) return true;
+        // The scene keeps one line as its own title. A photo with only a subtitle strip under it is a
+        // text slider, not a video: the hook belongs on screen as type, the spoken line belongs in
+        // the caption band, and the two bands never meet.
+        let titled = false;
+        let sceneChanged = false;
+        const kept: typeof scene.layers = [];
+        for (const layer of scene.layers) {
+            if (layer.type !== 'text' || !isSentenceText(layer.text)) {
+                kept.push(layer);
+                continue;
+            }
             const text = String(layer.text ?? '').trim();
             const spokenFrom = start + clamp(safeNumber(layer.delaySec ?? 0), 0, 30);
             const remaining = Math.max(0.4, scene.durationSec - (spokenFrom - start));
             captions.push(...sceneCaptionChunks(text, spokenFrom, remaining));
             changed = true;
-            return false;
-        });
-        return kept.length === scene.layers.length ? scene : { ...scene, layers: kept };
+            sceneChanged = true;
+            if (titled) continue;
+            titled = true;
+            kept.push({ ...layer, role: 'headline', text: titleOf(text), position: titleBox(layer.position) });
+        }
+        return sceneChanged ? { ...scene, layers: kept } : scene;
     });
     return { motion: changed ? { ...motion, scenes } : motion, captions };
 };
@@ -232,8 +269,12 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         // composer's width estimate comes up short, wrapping would break the word
         // and strand an orphan letter (e.g. a lone "ي") on the next line.
         const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
-        const fit = text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1;
-        const sized = Math.round(fontSize * fit);
+        // The plan's font sizes are written for a headline that fits two lines. A longer hook shrinks
+        // instead of growing out of its box, and a title never exceeds the frame.
+        const titleFit = layer.role === 'headline'
+            ? (text.length > 44 ? Math.max(0.58, 44 / text.length) : 1)
+            : (text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1);
+        const sized = Math.round(Math.min(fontSize * titleFit, layer.role === 'headline' ? 78 : fontSize));
         return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
@@ -278,15 +319,26 @@ const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     const height = layer.type === 'text' && captionBandActive
         ? Math.min(wantedHeight, Math.max(6, CAPTION_BAND_TOP_PCT - layer.position.y))
         : wantedHeight;
+    const titleTop = layer.type === 'text' && captionBandActive
+        ? clamp(layer.position.y, 4, Math.max(4, CAPTION_BAND_TOP_PCT - height - 4))
+        : undefined;
     const overflow = 'hidden';
     const radius = layer.type === 'image' ? '18px' : isShape ? '14px' : '0';
     // A box that starts at x with width w must end inside the frame. A model-written layer at x 50 / width 80 would
     // run past the edge and clip its text, so the box is moved back inside.
-    const left = clamp(layer.position.x, 0, Math.max(0, 100 - width));
-    const top = clamp(layer.position.y, 0, Math.max(0, 100 - height));
+    // x and y are the centre of the box, not its corner: a 90%-wide box at x 50 is inset 5% on both
+    // sides. Read as a corner it sat flush against the frame edge and the Arabic title touched it.
+    const centred = layer.type !== 'image' && layer.type !== 'background';
+    const rawLeft = centred ? layer.position.x - width / 2 : layer.position.x;
+    const rawTop = centred ? layer.position.y - height / 2 : layer.position.y;
+    const left = clamp(rawLeft, 0, Math.max(0, 100 - width));
+    const top = titleTop ?? clamp(rawTop, 0, Math.max(0, 100 - height));
+    // Physical `left`, not `inset-inline-start`: an Arabic scene is dir="rtl", where the logical
+    // property resolves to `right` and mirrors the box across the frame, which is how a centred
+    // accent ended up over the lower-left of the photo.
     return [
         `<div class="ad-layer" data-layer="${escapeHtml(layer.id)}"`,
-        ` style="inset-inline-start:${left}%;top:${top}%;`,
+        ` style="left:${left}%;top:${top}%;`,
         `width:${width}%;height:${height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
         layerContent(layer, language),
@@ -533,7 +585,6 @@ const PLAYER_SCRIPT = String.raw`
 
   var captionNode = document.getElementById('ad-captions');
   var captionLine = document.getElementById('ad-caption-line');
-  var captionProgress = document.getElementById('ad-caption-progress');
   var captionList = window.__AD_CAPTIONS__ || [];
   var captionShown = -2;
   function applyCaption(time) {
@@ -555,7 +606,6 @@ const PLAYER_SCRIPT = String.raw`
       captionNode.style.opacity = '1';
       captionShown = idx;
     }
-    if (captionProgress) captionProgress.style.transform = 'scaleX(' + p.toFixed(4) + ')';
   }
 
   var introSec = window.__AD_INTRO__ || 0;
@@ -731,9 +781,8 @@ const identityCss = (identity: Identity): string => {
   .ad-intro-bar { position: absolute; left: 50%; top: 59%; width: 192px; height: 8px; margin-left: -96px; border-radius: 4px; background: ${p.accent}; transform: scaleX(0); }
   .ad-progress-track { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 997; background: ${p.line}; }
   .ad-progress { width: 100%; height: 100%; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
-  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); background: rgba(0,0,0,0.68); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  #ad-caption-line { display: block; }
-  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: ${p.accent}; transform-origin: center center; transform: scaleX(0); }`;
+  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); left: 6%; right: 6%; background: none; padding: 0; }
+  #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }`;
 };
 
 export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOptions): string => {
@@ -774,7 +823,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
         ? JSON.stringify(shiftedCaptions).replace(/</g, '\\u003c')
         : null;
     const captionLayer = captions
-        ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div><div id="ad-caption-progress"></div></div>`
+        ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div></div>`
         : '';
 
     return `<!doctype html>
@@ -799,9 +848,8 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-line { height: 3px; align-self: center; }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
   .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
-  .ad-captions { position: absolute; left: 10%; right: 10%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.72); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  #ad-caption-line { display: block; }
-  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: #ffffff; transform-origin: center center; transform: scaleX(0); }
+  .ad-captions { position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.96); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: none; padding: 0; }
+  #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }
 ${identity ? identityCss(identity) : ''}
   @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
 </style>

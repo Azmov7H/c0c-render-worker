@@ -135,6 +135,11 @@ export const cleanSceneLayers = (layers: MotionLayer[]): MotionLayer[] => {
             if (singleWordChips.includes(layer)) return false;
             return true;
         }
+        // A flat colour block laid over a photograph reads as a rendering fault, not a design:
+        // the model asks for a 50% x 50% accent and the frame looks like a broken overlay. When the
+        // scene has a photo the photo carries the frame, so the block is dropped and the plan's
+        // line layers remain as the accent.
+        if (layer.type === 'shape' && image && !isFullBleed(layer)) return false;
         if ((layer.type === 'shape' || layer.type === 'icon') && !isFullBleed(layer)) {
             return !singleWordChips.some((chip) => overlaps(layer, chip) || (layer.type === 'icon' && Math.abs(layer.position.y - chip.position.y) < chip.position.height));
         }

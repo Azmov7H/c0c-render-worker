@@ -61,7 +61,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* bars (originate at the start side, values sit under their label) */
 .bars{width:100%;display:flex;flex-direction:column;gap:30px;padding-top:30px}
 .blab{font-size:26px;font-weight:700;margin-bottom:10px}
-.btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:rtl}
+.btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:inherit}
 .bfill{height:100%;border-radius:12px}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
 .bval{margin-top:10px;font-size:30px;font-weight:800;direction:ltr;text-align:right;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
 /* stat, error, flow, compare, list */
