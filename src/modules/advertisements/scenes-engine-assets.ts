@@ -141,7 +141,8 @@ C.kinetic = (props, ctx) => {
   // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
   // handover instead of the second phrase printing over the first.
   spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].t : null; });
-  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t, out }) => { const p = ramp(u, t - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26); const live = clamp(p * 2) * (1 - q); s.style.opacity = live; s.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)}) translateY(\${(1 - eOut(p)) * 18 - q * 14}px)\`; s.style.filter = \`blur(\${(1 - p) * 8 + q * 6}px)\`; }); } };
+  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, t, out }) => { const p = ramp(u, t - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26); const live = clamp(p * 2) * (1 - q); const beat = ramp(u, t + 0.5, 0.55); const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
+    s.style.opacity = live; s.style.transform = \`scale(\${(0.7 + 0.3 * eBack(p)) * thump}) translateY(\${(1 - eOut(p)) * 18 - q * 14}px)\`; s.style.filter = \`blur(\${(1 - p) * 8 + q * 6}px)\`; }); } };
 };
 
 C.table = (props, ctx) => {
@@ -237,7 +238,8 @@ C.bars = (props, ctx) => {
   const max = Math.max(...props.rows.map((r) => r.value));
   return { el: box, update(u) { rows.forEach((o, i) => { const pe = ramp(u, g - 0.4 + i * 0.25, 0.45); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
-    o.fill.style.width = (frac * 100 * p) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
+    const settle = ramp(u, g + 0.2 + i * 0.5 + 0.9, 0.55); const over = settle > 0 ? 1 + 0.035 * Math.sin(Math.PI * eOut(settle)) : 1;
+    o.fill.style.width = (frac * 100 * p * over) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
 };
 
 
@@ -245,7 +247,10 @@ C.stat = (props, ctx) => {
   const b = el('div', 'statcard ' + props.tone, null); const v = el('div', 'v mono', b); v.textContent = props.value; const l = el('div', 'l', b); l.textContent = props.label; const t = ctx.T(props.at);
   const m = /^[\\d,\\.]+/.exec(props.value); const target = m ? parseFloat(m[0].replace(/,/g, '')) : null; const suffix = m ? props.value.slice(m[0].length) : '';
   return { el: b, fit: [v], update(u) { const p = ramp(u, t - 0.1, 0.5); b.style.opacity = p; b.style.transform = \`scale(\${0.85 + 0.15 * eBack(p)})\`;
-    if (target !== null) { const c = target * eOut(ramp(u, t, 1.0)); v.textContent = (target % 1 ? c.toFixed(2) : fmt(c)) + suffix; } } };
+    if (target !== null) { const c = target * eOut(ramp(u, t, 1.0)); v.textContent = (target % 1 ? c.toFixed(2) : fmt(c)) + suffix; }
+    // One beat after the number lands the card breathes once, so the scene is not frozen once the
+    // count is over.
+    const pulse = ramp(u, t + 1.15, 0.6); if (pulse > 0 && pulse < 1) { b.style.transform = \`scale(\${(0.85 + 0.15 * eBack(p)) * (1 + 0.025 * Math.sin(Math.PI * pulse))})\`; } } };
 };
 C.error = (props, ctx) => {
   const b = el('div', 'errbox', null); const h = el('div', 'eh mono', b); const ic = el('span', 'eic', h); ic.textContent = '!'; const ti = el('b', '', h); ti.textContent = props.title;
@@ -304,7 +309,7 @@ function seek(t) {
     const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
 // five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
 // sharp, large enough that the last second of a scene is visibly not its first.
-    const prog = clamp(u / Math.max(dur, 0.001)); const push = 1 + 0.06 * prog; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${prog * 6}px) scale(\${push - ex * 0.02})\`;
+    const prog = clamp(u / Math.max(dur, 0.001)); const push = 1 + 0.12 * prog; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${prog * 14}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
