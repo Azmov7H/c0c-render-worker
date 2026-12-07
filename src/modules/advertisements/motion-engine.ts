@@ -279,6 +279,12 @@ const sceneHtml = (scene: MotionScene, language: 'ar' | 'en'): string =>
             .slice()
             .sort((a, b) => a.z - b.z)
             .map((layer) => layerHtml(layer, language)),
+        // The stock photo's credit, drawn on the frame. It sits in the corner the
+        // brand watermark does not use, and only when the planner put a line on
+        // the scene, so a project's own photos stay clean.
+        ...(scene.imageCredit
+            ? [`<div class="ad-credit" aria-hidden="true">${escapeHtml(scene.imageCredit)}</div>`]
+            : []),
         '</section>',
     ].join('');
 
@@ -767,6 +773,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+  .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
   .ad-captions { position: absolute; left: 10%; right: 10%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
   .ad-captions .hl { color: #ffd23f; }
 ${identity ? identityCss(identity) : ''}

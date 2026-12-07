@@ -284,6 +284,13 @@ export const motionSceneSchema = z
         }).default({}),
         /** A4-M — per-scene explanation of the chosen visual and sound cues. */
         directionNotes: sceneDirectionSchema.optional(),
+        /**
+         * The attribution line the photo in this scene has to carry, assembled by
+         * the planner. Drawn small in the bottom corner so a stock photo is
+         * credited on the frame itself. Absent when the scene has no stock photo,
+         * or the photo the project owns needs no credit.
+         */
+        imageCredit: z.string().max(120).optional(),
     })
     .superRefine((scene, ctx) => {
         const ids = new Set<string>();
