@@ -97,6 +97,20 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .rline .rv{flex:0 0 auto;font-variant-numeric:tabular-nums}
 .rline.rtotal{font-weight:700;font-size:23px}
 .rnote{font-family:var(--font-print);font-size:14px;text-align:center;opacity:.66;margin-top:14px}
+/* A terminal is the one scene that is a window and not a sheet: a title bar, a prompt, and lines
+   that arrive as the machine finishes them. */
+.term{width:840px;border-radius:14px;background:#0e1113;border:1px solid rgba(255,255,255,.09);
+ box-shadow:0 34px 80px rgba(0,0,0,.65);overflow:hidden}
+.termbar{display:flex;align-items:center;gap:8px;padding:13px 16px;background:#171b1e;
+ border-bottom:1px solid rgba(255,255,255,.07)}
+.termdot{width:11px;height:11px;border-radius:50%;background:#3c434a}
+.termtitle{margin-inline-start:12px;font-family:var(--font-print);font-size:14px;color:#98a3ad}
+.termbody{padding:24px 26px;min-height:330px;direction:ltr;text-align:left}
+.termcmd{font-family:var(--font-type);font-size:17px;line-height:1.8;color:#d9e0e6;white-space:pre-wrap}
+.termcmd .tprompt{color:#7ee787}
+.termout{font-family:var(--font-print);font-size:19px;line-height:1.95;color:#b6c0c9;opacity:0}
+.termnote{font-family:var(--font-print);font-size:15px;line-height:2;color:#6e7a84;opacity:0}
+.tcursor{display:inline-block;width:9px;height:19px;background:#d9e0e6;vertical-align:-3px;margin-inline-start:3px}
 /* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
    falls apart. Pulling the tracking in closes them without changing the face. */
 .ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
@@ -665,6 +679,47 @@ C.receipt = (props, ctx) => {
       if (j > 0 && j < 1) jolt = Math.max(jolt, 2.4 * (1 - j));
     });
     slip.style.transform = 'translateY(' + jolt.toFixed(2) + 'px)';
+  } };
+};
+C.terminal = (props, ctx) => {
+  const box = el('div', 'paper', null);
+  const win = el('div', 'term', box);
+  const bar = el('div', 'termbar', win);
+  for (let i = 0; i < 3; i += 1) el('div', 'termdot', bar);
+  const title = el('div', 'termtitle', bar); title.textContent = props.title;
+  const body = el('div', 'termbody', win);
+  const cmd = el('div', 'termcmd', body);
+  const prompt = el('span', 'tprompt', cmd); prompt.textContent = '$ ';
+  const typed = el('span', '', cmd);
+  const cursor = el('span', 'tcursor', cmd);
+  const tType0 = ctx.T(props.at);
+  // Typing takes as long as typing takes. The words of the narration set where the output lands, but
+  // no line may land before the command has finished being typed, or the machine answers itself.
+  const outs = props.output.map((line, i) => {
+    const d = el('div', 'termout', body); d.textContent = line;
+    return { d, t: Math.max(ctx.T(props.at + 1 + i), tType0 + 0.85 + i * 0.1) };
+  });
+  const note = props.note ? el('div', 'termnote', body) : null;
+  if (note) note.textContent = props.note;
+  const tType = tType0;
+  const tOut = outs.length ? outs[0].t : tType + 0.85;
+  const tNote = Math.max(ctx.T(props.at + 1 + props.output.length), tOut + 0.35 * outs.length);
+  return { el: box, fit: [], update(u) {
+    box.style.opacity = ramp(u, tType - 0.45, 0.45);
+    // The command is typed, not pasted: the pace follows the narration instead of finishing before
+    // the first word is said.
+    const typing = clamp((u - tType) / 0.78);
+    const shown = Math.round(typing * props.command.length);
+    typed.textContent = props.command.slice(0, shown);
+    // A terminal cursor blinks only while the machine is waiting, so it stops once output runs.
+    const waiting = u < tOut - 0.1;
+    cursor.style.opacity = waiting ? String(0.35 + 0.65 * (Math.sin((u - tType) * 9) > 0 ? 1 : 0)) : '0';
+    outs.forEach((o) => {
+      const k = eOut(clamp((u - o.t) / 0.28));
+      o.d.style.opacity = String(k);
+      o.d.style.transform = 'translateY(' + ((1 - k) * 7).toFixed(2) + 'px)';
+    });
+    if (note) note.style.opacity = String(eOut(clamp((u - tNote) / 0.3)));
   } };
 };
 /* ---------- scenes ---------- */

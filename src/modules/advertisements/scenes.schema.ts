@@ -33,6 +33,7 @@ export const SCENE_COMPONENT_KINDS = [
     'stamp',
     'newspaper',
     'receipt',
+    'terminal',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -142,6 +143,18 @@ const receiptProps = z.object({
     /** Word index the first line prints on; each following line prints on the next word. */
     at,
 });
+const terminalProps = z.object({
+    /** The window's title, shown next to the three dots. */
+    title: txt(24),
+    /** The command typed at the prompt, one character at a time. Latin, so it stays in the mono face. */
+    command: txt(60),
+    /** What the command prints, one line per narration word after the command finishes. */
+    output: z.array(txt(70)).max(6).default([]),
+    /** A last, dimmer line under the output. */
+    note: txt(40).optional(),
+    /** Word index the typing starts on. */
+    at,
+});
 const notificationProps = z.object({
     /** The app name on the banner; its first two letters make the icon. */
     app: txt(16),
@@ -210,6 +223,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('stamp', stampProps),
     component('newspaper', newspaperProps),
     component('receipt', receiptProps),
+    component('terminal', terminalProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */
