@@ -18,6 +18,23 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
    one flat colour at any zoom. */
+.notifbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.notif{display:flex;align-items:flex-start;gap:14px;width:520px;max-width:92%;padding:18px 20px;border-radius:18px;
+ background:color-mix(in srgb,var(--surface-raised) 92%,transparent);box-shadow:0 22px 44px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent);
+ -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.nicon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+ background:var(--accent);color:var(--on-accent);font-weight:700;font-size:15px}
+.ntext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ntitle{font-weight:700;font-size:19px;color:var(--text)}
+.nbody{font-size:15px;line-height:1.45;color:var(--text-muted)}
+.stampbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.stamp{display:inline-block;padding:14px 30px;border:5px solid currentColor;border-radius:10px;font-family:var(--font-print);
+ font-size:64px;font-weight:700;letter-spacing:.06em;transform-origin:50% 50%;opacity:0;
+ color:color-mix(in srgb,var(--danger) 88%,#7a0d0d);text-shadow:0 0 1px currentColor}
+.stamp.good{color:color-mix(in srgb,var(--positive, #2ea043) 88%,#0d5a24)}
+.stamp.warn{color:color-mix(in srgb,var(--warning) 88%,#6b4b00)}
+.stamp::after{content:'';position:absolute;inset:-2px;border-radius:12px;pointer-events:none;
+ background:repeating-linear-gradient(38deg,color-mix(in srgb,var(--surface) 22%,transparent) 0 2px,transparent 2px 7px);opacity:.55}
 .screen{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .win{position:relative;width:780px;max-width:92%;border-radius:11px;overflow:hidden;background:var(--surface-raised);
  box-shadow:0 26px 54px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--text) 13%,transparent)}
@@ -31,9 +48,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* A window shows a viewport, not a whole document: the screenshot is cropped from the top, so
    the frame reads as a page scrolled to its start rather than a picture with a cut edge. */
 .wshot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
-.wlens{position:absolute;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;
- box-shadow:0 12px 30px rgba(0,0,0,.55),inset 0 0 24px rgba(0,0,0,.25)}
-.wlens img{position:absolute;display:block;max-width:none}
+/* A lens shows only what it magnifies: the disc is opaque, its interior is a circular clip, and the
+   copy inside it is placed so the point under the centre of the disc is the point the disc shows. */
+.wlens{position:absolute;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;isolation:isolate;
+ background:var(--surface-raised);box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.22)}
+/* The copy is cropped exactly the way the window crops its own picture, so a point at the same
+   fraction of both is the same point of the page. Fill would stretch the crop and drift the centre. */
+.wlens img{position:absolute;display:block;max-width:none;object-fit:cover;object-position:top center}
 .wring{position:absolute;pointer-events:none;opacity:0;transform:rotate(-90deg)}
 .whl{position:absolute;border-radius:3px;opacity:0;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
 .wcur{position:absolute;width:20px;height:20px;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
@@ -420,20 +441,61 @@ C.screen = (props, ctx) => {
     // The line lights up only once the pointer is on it, never before it arrives.
     hl.style.opacity = ramp(u, hAt + 0.62, 0.35) * 0.9;
     if (lens && props.lens && shot.clientWidth) {
-      const L = props.lens; const sw = shot.clientWidth, sh = shot.clientHeight;
-      const lw = (L.r * 2 / 100) * sw; const cx2 = (L.x / 100) * sw, cy2 = (L.y / 100) * sh;
+      const L = props.lens;
+      // Measure the picture that is actually drawn, not the box around it: the window's gutter makes
+      // the two different, and a lens that used the box would sit off centre by half the gutter.
+      // Layout offsets, never getBoundingClientRect: the stage is scaled to fit, and a rect comes back
+      // already multiplied by that scale, which put the disc a few percent off its own picture.
+      const pic = shot.querySelector('img');
+      const sw = (pic && pic.offsetWidth) || shot.clientWidth, sh = (pic && pic.offsetHeight) || shot.clientHeight;
+      const bx = pic ? pic.offsetLeft : 0, by = pic ? pic.offsetTop : 0;
+      const lw = (L.r * 2 / 100) * sw; const cx2 = bx + (L.x / 100) * sw, cy2 = by + (L.y / 100) * sh;
       const appear = ramp(u, hAt + 0.9, 0.5);
       lens.style.width = lw + 'px'; lens.style.height = lw + 'px';
       lens.style.left = (cx2 - lw / 2) + 'px'; lens.style.top = (cy2 - lw / 2) + 'px';
-      lens.style.opacity = appear; lens.style.transform = 'scale(' + (0.72 + 0.28 * eBack(appear)).toFixed(3) + ')';
+      lens.style.opacity = Math.min(1, appear * 1.4);
+      lens.style.transform = 'scale(' + (0.72 + 0.28 * eBack(appear)).toFixed(3) + ')';
       const z = L.zoom * (1 + 0.06 * ramp(u, hAt + 1.6, 2.2));
-      lensImg.style.width = (sw * z) + 'px'; lensImg.style.height = 'auto';
-      lensImg.style.left = (lw / 2 - (L.x / 100) * sw * z) + 'px';
-      lensImg.style.top = (lw / 2 - (L.y / 100) * sh * z) + 'px';
-      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); ring.style.left = (cx2 - lw / 2 - 9) + 'px'; ring.style.top = (cy2 - lw / 2 - 9) + 'px';
-        ring.style.width = (lw + 18) + 'px'; ring.style.height = (lw + 18) + 'px'; ring.style.opacity = draw > 0 ? 0.95 : 0;
+      // The disc is opaque and clipped to a circle; the copy inside is the same picture at z times
+      // the size, shifted so the point at the disc's centre stays the point at the disc's centre.
+      lensImg.style.width = (sw * z).toFixed(2) + 'px'; lensImg.style.height = (sh * z).toFixed(2) + 'px';
+      lensImg.style.left = (lw / 2 - (L.x / 100) * sw * z).toFixed(2) + 'px';
+      lensImg.style.top = (lw / 2 - (L.y / 100) * sh * z).toFixed(2) + 'px';
+      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); const inset = 4;
+        ring.style.left = (cx2 - lw / 2 - inset) + 'px'; ring.style.top = (cy2 - lw / 2 - inset) + 'px';
+        ring.style.width = (lw + inset * 2) + 'px'; ring.style.height = (lw + inset * 2) + 'px';
+        ring.style.opacity = draw > 0 ? 0.95 : 0;
         if (ring._c) ring._c.setAttribute('stroke-dasharray', (100 * eOut(draw)).toFixed(1) + ' 200'); }
     }
+  } };
+};
+C.notification = (props, ctx) => {
+  const box = el('div', 'notifbox', null); const card = el('div', 'notif', box);
+  const ic = el('div', 'nicon', card); ic.textContent = props.app.slice(0, 2);
+  const tx = el('div', 'ntext', card); const tt = el('div', 'ntitle', tx); tt.textContent = props.title;
+  const bd = el('div', 'nbody', tx); bd.textContent = props.body;
+  const t = ctx.T(props.at);
+  return { el: box, fit: [bd], update(u) {
+    // A banner arrives from above the frame, decelerating into place, and lands with a small settle
+    // rather than sliding at one speed.
+    const p = ramp(u, t - 0.1, 0.5); const drop = 1 - eBack(p);
+    card.style.opacity = Math.min(1, p * 2);
+    card.style.transform = 'translateY(' + (-96 * drop).toFixed(1) + 'px) scale(' + (0.965 + 0.035 * p).toFixed(3) + ')';
+    card.style.filter = 'blur(' + ((1 - p) * 2.5).toFixed(2) + 'px)';
+  } };
+};
+C.stamp = (props, ctx) => {
+  const box = el('div', 'stampbox', null); const st = el('div', 'stamp ' + props.tone, box); st.textContent = props.text;
+  const t = ctx.T(props.at);
+  return { el: box, fit: [], update(u) {
+    const p = ramp(u, t - 0.12, 0.3);
+    st.style.opacity = Math.min(1, p * 1.7);
+    const sc = p < 1 ? 1.5 - 0.5 * eOut(p) : 1;
+    st.style.transform = 'rotate(-9deg) scale(' + sc.toFixed(3) + ')';
+    // The impact shakes the frame for a quarter of a second, decaying, then the stage is left alone.
+    const sh = ramp(u, t + 0.12, 0.28);
+    if (sh > 0 && sh < 1) { const amp = 7 * (1 - sh) * Math.sin(sh * Math.PI * 6); root.style.transform = 'translate(' + amp.toFixed(2) + 'px,' + (amp * 0.35).toFixed(2) + 'px)'; }
+    else if (u > t + 0.4) root.style.transform = '';
   } };
 };
 /* ---------- scenes ---------- */

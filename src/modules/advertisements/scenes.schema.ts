@@ -29,6 +29,8 @@ export const SCENE_COMPONENT_KINDS = [
     'list',
     'paper',
     'screen',
+    'notification',
+    'stamp',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -104,6 +106,19 @@ const compareProps = z.object({
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const notificationProps = z.object({
+    /** The app name on the banner; its first two letters make the icon. */
+    app: txt(16),
+    title: txt(40),
+    body: txt(90),
+    at,
+});
+const stampProps = z.object({
+    /** The one word in the stamp. */
+    text: txt(16),
+    tone: tone.default('bad'),
+    at,
+});
 const screenProps = z.object({
     /** The image key in the render's image map: the user's own screenshot. */
     query: txt(60),
@@ -151,6 +166,8 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('list', listProps),
     component('paper', paperProps),
     component('screen', screenProps),
+    component('notification', notificationProps),
+    component('stamp', stampProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */
