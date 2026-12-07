@@ -31,8 +31,14 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 3%,transparent) 0 1px,transparent 1px 7px),
  var(--paper);
  color:var(--ink);font-family:var(--font-print);transform:rotate(-1.6deg) translate(-4%,-3%);
- clip-path:polygon(0.0% 0.51%, 4.17% 0.37%, 8.33% 0.77%, 12.5% 0.31%, 16.67% 0.68%, 20.83% 0.54%, 25.0% 0.3%, 29.17% 0.66%, 33.33% 0.28%, 37.5% 0.6%, 41.67% 0.31%, 45.83% 0.32%, 50.0% 0.59%, 54.17% 0.91%, 58.33% 0.35%, 62.5% 0.43%, 66.67% 0.75%, 70.83% 1.01%, 75.0% 0.71%, 79.17% 0.57%, 83.33% 1.03%, 87.5% 0.29%, 91.67% 0.94%, 95.83% 0.48%, 100.0% 0.37%, 99.01% 11.92%, 99.62% 7.04%, 99.41% 8.72%, 99.17% 10.64%, 99.59% 7.28%, 99.36% 9.12%, 99.67% 6.64%, 99.23% 10.16%, 100.0% 99.52%, 95.83% 99.17%, 91.67% 99.05%, 87.5% 99.33%, 83.33% 99.29%, 79.17% 99.55%, 75.0% 99.19%, 70.83% 99.11%, 66.67% 99.51%, 62.5% 99.39%, 58.33% 99.28%, 54.17% 99.5%, 50.0% 99.41%, 45.83% 99.21%, 41.67% 99.59%, 37.5% 99.7%, 33.33% 99.7%, 29.17% 99.31%, 25.0% 99.45%, 20.83% 99.24%, 16.67% 99.28%, 12.5% 99.61%, 8.33% 99.1%, 4.17% 99.5%, 0.0% 99.66%, 0.84% 89.28%, 0.7% 90.4%, 0.91% 88.72%, 0.52% 91.84%, 0.79% 89.68%, 0.72% 90.24%, 0.71% 90.32%, 0.62% 91.04%);
- filter:drop-shadow(0 22px 34px rgba(0,0,0,.55)) drop-shadow(0 2px 1px color-mix(in srgb,var(--ink) 22%,transparent))}
+ clip-path:polygon(0.0% 1.29%, 3.85% 1.54%, 7.69% 2.42%, 11.54% 1.32%, 15.38% 1.42%, 19.23% 1.61%, 23.08% 0.64%, 26.92% 1.43%, 30.77% 1.71%, 34.62% 2.1%, 38.46% 0.43%, 42.31% 0.93%, 46.15% 0.42%, 50.0% 2.14%, 53.85% 1.86%, 57.69% 0.3%, 61.54% 2.56%, 65.38% 2.52%, 69.23% 1.77%, 73.08% 1.68%, 76.92% 0.58%, 80.77% 0.24%, 84.62% 1.47%, 88.46% 0.34%, 92.31% 0.66%, 96.15% 0.78%, 100.0% 0.27%, 97.84% 5.0%, 99.01% 10.62%, 99.65% 16.25%, 98.54% 21.88%, 98.24% 27.5%, 99.26% 33.12%, 99.63% 38.75%, 99.13% 44.38%, 97.87% 50.0%, 98.28% 55.62%, 99.56% 61.25%, 99.31% 66.88%, 99.6% 72.5%, 99.68% 78.12%, 98.21% 83.75%, 99.44% 89.38%, 98.68% 95.0%, 100.0% 98.58%, 96.15% 97.43%, 92.31% 99.25%, 88.46% 99.8%, 84.62% 97.6%, 80.77% 97.31%, 76.92% 98.8%, 73.08% 97.6%, 69.23% 98.76%, 65.38% 97.81%, 61.54% 99.62%, 57.69% 99.05%, 53.85% 99.2%, 50.0% 98.98%, 46.15% 97.96%, 42.31% 97.62%, 38.46% 97.21%, 34.62% 97.21%, 30.77% 99.08%, 26.92% 98.61%, 23.08% 98.08%, 19.23% 98.5%, 15.38% 98.14%, 11.54% 98.45%, 7.69% 97.61%, 3.85% 98.65%, 0.0% 98.59%, 14% 97.6%, 7% 95.5%, 1.4% 88%, 1.18% 92.0%, 0.62% 86.38%, 1.81% 80.75%, 0.49% 75.12%, 1.62% 69.5%, 0.46% 63.88%, 1.13% 58.25%, 0.67% 52.62%, 0.79% 47.0%, 2.34% 41.38%, 1.97% 35.75%, 0.87% 30.12%, 2.15% 24.5%, 0.66% 18.88%, 1.07% 13.25%, 2.08% 7.62%, 1.61% 2.0%)}
+.pgrain{position:absolute;inset:0;filter:url(#pgrain);opacity:.34;mix-blend-mode:multiply;pointer-events:none}
+.pcurl{position:absolute;left:0;bottom:0;width:58px;height:58px;pointer-events:none;
+ background:linear-gradient(45deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 44%,color-mix(in srgb,#fff6e2 78%,transparent) 47% 100%);
+ box-shadow:3px 3px 9px rgba(0,0,0,.28)}
+.psheet::after{content:'';position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
+#stage.paperish::before{background-image:none}
 .ptext{font-size:46px;line-height:1.5;margin:0;font-weight:400;text-shadow:0 0 .6px color-mix(in srgb,var(--ink) 70%,transparent)}
 .ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
 .psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
@@ -137,6 +143,9 @@ const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.im
 const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
 
 const root = document.getElementById('stage');
+// A paper scene carries its own ground: the stage's 48px grid is the opposite of a printed page,
+// so a project that prints anything drops it for the whole video rather than only under the sheet.
+if (PLAN.scenes.some((sc) => sc.components.some((c) => c.kind === 'paper'))) root.classList.add('paperish');
 const DIR = PLAN.direction === 'rtl' ? 1 : -1; // +1: things enter from the right (start side) in RTL
 
 /* ---------- persistent chrome ---------- */
@@ -298,7 +307,13 @@ C.list = (props, ctx) => {
     r.style.transform = \`translateX(\${(1 - eOut(p)) * DIR * 24 - DIR * hp * 10}px)\`; r.style.background = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(16 * hp)}%, transparent)\` : ''; r.style.borderColor = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(70 * hp)}%, transparent)\` : 'transparent'; r.style.color = hot ? 'var(--accent-text)' : ''; }); } };
 };
 C.paper = (props, ctx) => {
+  if (!document.getElementById('pgrain')) { const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.style.position = 'absolute';
+    const f = document.createElementNS(ns, 'filter'); f.setAttribute('id', 'pgrain'); f.setAttribute('x', '0'); f.setAttribute('y', '0'); f.setAttribute('width', '100%'); f.setAttribute('height', '100%');
+    const turb = document.createElementNS(ns, 'feTurbulence'); turb.setAttribute('type', 'fractalNoise'); turb.setAttribute('baseFrequency', '0.85'); turb.setAttribute('numOctaves', '4'); turb.setAttribute('stitchTiles', 'stitch');
+    const sat = document.createElementNS(ns, 'feColorMatrix'); sat.setAttribute('type', 'saturate'); sat.setAttribute('values', '0');
+    f.appendChild(turb); f.appendChild(sat); svg.appendChild(f); document.body.appendChild(svg); }
   const box = el('div', 'paper', null); const sheet = el('div', 'psheet', box); const body = el('p', 'ptext', sheet);
+  el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
   const chars = Array.from(props.text).map((ch) => { const s = el('span', '', body); s.textContent = ch; return s; });
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
