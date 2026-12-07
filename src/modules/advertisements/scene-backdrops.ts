@@ -1,5 +1,5 @@
 import { isAllowedAssetUrl } from './advertisements.constants';
-import { validateScenesProject, type ScenesProject } from './scenes.schema';
+import { validateScenesProject, type Scene, type ScenesProject } from './scenes.schema';
 
 /**
  * The photographs a hybrid video puts behind its story and summary scenes.
@@ -14,10 +14,36 @@ export interface BackdropPort {
     search(query: string): Promise<string | null>;
 }
 
+/**
+ * Whether a scene carries a photograph at all.
+ *
+ * A hybrid video is not a slideshow with diagrams pasted on top: the photographs carry the narrative
+ * beats and the components carry the explanations. A scene that draws a chart, a flow or a table is
+ * the explanation, and a photograph behind it only competes with it. So a photo goes on a scene that
+ * draws nothing but type, and only when the script put it in a story or summary section.
+ */
+const PHOTO_SECTIONS = new Set(['القصة', 'الخلاصة']);
+
+export const sceneWantsPhoto = (scene: Scene): boolean =>
+    scene.components.every((component) => component.kind === 'kinetic') && PHOTO_SECTIONS.has(scene.section);
+
+/** The plan with photographs only where they belong: diagram scenes lose any backdrop the plan carried. */
+export const hybridMix = (project: ScenesProject): ScenesProject => {
+    let changed = false;
+    const scenes = project.scenes.map((scene) => {
+        if (sceneWantsPhoto(scene) || !scene.backdrop) return scene;
+        changed = true;
+        const { backdrop: _dropped, ...rest } = scene;
+        return rest as Scene;
+    });
+    return changed ? { ...project, scenes } : project;
+};
+
 /** The distinct backdrop queries a project asks for, in the order they first appear. */
 export const backdropQueries = (project: ScenesProject): string[] => {
     const seen = new Set<string>();
     for (const scene of project.scenes) {
+        if (!sceneWantsPhoto(scene)) continue;
         const query = scene.backdrop?.query?.trim();
         if (query) seen.add(query);
     }

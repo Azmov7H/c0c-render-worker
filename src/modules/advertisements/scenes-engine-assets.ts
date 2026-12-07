@@ -301,10 +301,14 @@ function seek(t) {
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: 4-word window around active word, active word highlighted
-  let wi = sc.words.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = sc.words.findIndex((w) => u < w[1]) - 1;
-  if (wi < 0 && u >= sc.words[sc.words.length - 1][2]) wi = sc.words.length - 1;
+  // Word times are absolute in the plan, like the component cues; the caption compares them with u, the
+  // scene's own clock. Left absolute, only the first scene (which starts at 0) ever matched a word and
+  // every later scene drew an empty caption band.
+  const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
+  let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
+  if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
   if (wi < 0) { caps.style.opacity = 0; } else {
-    const start = Math.floor(wi / 4) * 4; const grp = sc.words.slice(start, start + 4);
+    const start = Math.floor(wi / 4) * 4; const grp = relWords.slice(start, start + 4);
     caps.style.opacity = 1; caps.innerHTML = ''; grp.forEach((w, k) => { const s = el('span', start + k === wi ? 'on' : '', caps); s.textContent = w[0] + ' '; }); }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
