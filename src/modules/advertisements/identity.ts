@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { ThemeTokens } from './scene-theme';
+import { deriveTheme, type ThemeTokens } from './scene-theme';
 
 /**
  * identity.v1 - the editable brand identity that drives how an animated video
@@ -290,13 +290,17 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     const seed = seedOf(`${platform}:${topic}`);
     const base = ZERO_DEV_IDENTITY;
 
-    // The topic turns the accent inside the platform's own family: +-20 degrees of hue, so two
     // topics on one platform are visibly different and neither wanders off the platform's colour.
-    const hue = (feel.hue + (topic ? (seed % 41) - 20 : 0) + 360) % 360;
-    const accent = hslToHex(hue, 0.82, 0.52);
+    // The topic turns the accent inside the platform's family: +-30 degrees of hue plus its own
+    // saturation and lightness, so two topics on one platform are plainly different rather than two
+    // shades of the same red, and neither leaves the platform's colour family.
+    const hue = (feel.hue + (topic ? (seed % 101) - 50 : 0) + 360) % 360;
+    const saturation = topic ? 0.6 + ((seed >>> 5) % 4) * 0.09 : 0.82;
+    const lightness = topic ? 0.42 + ((seed >>> 9) % 5) * 0.045 : 0.52;
+    const accent = hslToHex(hue, saturation, lightness);
     const accent2 = hslToHex((hue + 150) % 360, 0.7, 0.58);
-    const background = mixHex(base.palette.background, accent, 0.06);
-    const surface = mixHex(base.palette.surface, accent, 0.05);
+    const background = mixHex(base.palette.background, accent, topic ? 0.1 : 0.06);
+    const surface = mixHex(base.palette.surface, accent, topic ? 0.08 : 0.05);
 
     const motion: Identity['motion'] = { ...base.motion, ...feel.motion };
     if (topic) {
@@ -325,7 +329,50 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
         motion,
         layout: { ...LAYOUTS[vertical ? 'vertical' : 'landscape'] },
     };
-    return identitySchema.parse(identity);
+    // The engine refuses a theme it cannot read, so a derived accent is walked toward legibility
+    // here rather than failing a render later: same hue family, lighter and calmer until the
+    // engine's own contrast gate accepts it.
+    for (const [light, sat] of LEGIBILITY_STEPS) {
+        const candidateAccent = hslToHex(hue, Math.max(0.35, saturation * sat), light);
+        const candidate = identitySchema.parse({
+            ...identity,
+            palette: {
+                ...identity.palette,
+                accent: candidateAccent,
+                accentDim: mixHex(candidateAccent, background, 0.78),
+            },
+        });
+        if (themePasses(candidate)) return candidate;
+    }
+    // Nothing in that family is legible on this ground: keep the reference palette rather than ship
+    // a video the engine would refuse to draw.
+    return identitySchema.parse({
+        ...identity,
+        palette: {
+            ...base.palette,
+            background,
+            backgroundAlt: mixHex(background, base.palette.accent, 0.05),
+            surface,
+        },
+    });
+};
+
+const LEGIBILITY_STEPS: Array<[number, number]> = [
+    [0.42, 1],
+    [0.46, 1],
+    [0.5, 1],
+    [0.54, 0.95],
+    [0.58, 0.9],
+    [0.62, 0.85],
+];
+
+const themePasses = (identity: Identity): boolean => {
+    try {
+        deriveTheme(themeFromIdentity(identity));
+        return true;
+    } catch {
+        return false;
+    }
 };
 
 
