@@ -34,6 +34,7 @@ export const SCENE_COMPONENT_KINDS = [
     'newspaper',
     'receipt',
     'terminal',
+    'codeerror',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -92,6 +93,24 @@ const codeProps = z.object({
         .array(z.array(z.tuple([z.string().min(1).max(40), z.enum(['kw', 'fn', 'id', 'pl'])])).min(1).max(8))
         .min(1)
         .max(5),
+});
+const codeErrorProps = z.object({
+    /** The file name in the panel's title bar. */
+    file: txt(24),
+    /** The code, one array per line, each line a list of [text, token class] pieces. */
+    lines: z
+        .array(z.array(z.tuple([z.string().min(1).max(40), z.enum(['kw', 'fn', 'id', 'pl'])])))
+        .min(1)
+        .max(5),
+    /** Which line throws, counting from zero. */
+    failLine: z.number().int().min(0).max(4),
+    /** What the machine says went wrong. */
+    error: txt(70),
+    /** Word index the typing starts and finishes on. */
+    typeFrom: at,
+    typeTo: at,
+    /** Word index the line is marked and the error arrives on. */
+    at,
 });
 const barsProps = z.object({
     growAt: at,
@@ -224,6 +243,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('newspaper', newspaperProps),
     component('receipt', receiptProps),
     component('terminal', terminalProps),
+    component('codeerror', codeErrorProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */

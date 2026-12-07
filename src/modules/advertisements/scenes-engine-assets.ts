@@ -97,6 +97,18 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .rline .rv{flex:0 0 auto;font-variant-numeric:tabular-nums}
 .rline.rtotal{font-weight:700;font-size:23px}
 .rnote{font-family:var(--font-print);font-size:14px;text-align:center;opacity:.66;margin-top:14px}
+/* A line that throws: the panel types, the failing line is marked where it stands, and the machine's
+   complaint arrives under it. */
+.cewrap{display:flex;flex-direction:column;align-items:center;gap:22px}
+.cewrap .panel{width:820px}
+.cpre{padding:22px 26px;direction:ltr;text-align:left;font-family:var(--font-type);font-size:17px;line-height:1.85}
+.cline{white-space:pre;padding:0 8px;margin:0 -8px;border-radius:4px;transition:none}
+.cline.cfl{background:color-mix(in srgb,var(--bad) 16%,transparent);text-decoration:underline wavy var(--bad);text-underline-offset:5px}
+.cewrap .errbox{width:820px}
+/* The machine's complaint is an Arabic sentence: it reads right to left, in the print face, even
+   though the code above it is Latin and left to right. */
+.cewrap .errbox .ed{direction:rtl;text-align:right;font-family:var(--font-print);font-size:20px}
+.cewrap .errbox .eh{direction:rtl}
 /* A terminal is the one scene that is a window and not a sheet: a title bar, a prompt, and lines
    that arrive as the machine finishes them. */
 .term{width:840px;border-radius:14px;background:#0e1113;border:1px solid rgba(255,255,255,.09);
@@ -720,6 +732,41 @@ C.terminal = (props, ctx) => {
       o.d.style.transform = 'translateY(' + ((1 - k) * 7).toFixed(2) + 'px)';
     });
     if (note) note.style.opacity = String(eOut(clamp((u - tNote) / 0.3)));
+  } };
+};
+C.codeerror = (props, ctx) => {
+  const wrap = el('div', 'cewrap', null);
+  const panel = el('div', 'panel codep', wrap);
+  const bar = el('div', 'pbar', panel); [0, 1, 2].forEach(() => el('i', '', bar));
+  const ttl = el('b', 'mono', bar); ttl.textContent = props.file;
+  const pre = el('div', 'cpre', panel);
+  const rows = props.lines.map((ln) => {
+    const row = el('div', 'cline', pre);
+    const segs = ln.map(([text, cls]) => { const sp = el('span', 'tk ' + cls, row); return { sp, s: text }; });
+    return { row, segs };
+  });
+  const err = el('div', 'errbox', wrap);
+  const eh = el('div', 'eh mono', err); const ic = el('span', 'eic', eh); ic.textContent = '!';
+  const eti = el('b', '', eh); eti.textContent = 'خطأ';
+  const ed = el('div', 'ed mono', err); ed.textContent = props.error;
+  const total = props.lines.reduce((n, ln) => n + ln.reduce((m, [x]) => m + x.length, 0), 0);
+  const a = ctx.T(props.typeFrom), b = ctx.T(props.typeTo), t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    setIn(panel, ramp(u, 0, 0.45), 26);
+    let n = Math.floor(total * eInOut(ramp(u, a, Math.max(b - a, 0.4))));
+    let drawn = 0;
+    rows.forEach((r) => r.segs.forEach((g) => { const take = clamp(n - drawn, 0, g.s.length); g.sp.textContent = g.s.slice(0, take); drawn += g.s.length; }));
+    // The line is marked where it stands and the rest of the panel steps back, so the eye has one
+    // place to go: the type does not move, only the light on it changes.
+    const m = ramp(u, t - 0.05, 0.3);
+    rows.forEach((r, i) => {
+      const isFail = i === props.failLine;
+      r.row.classList.toggle('cfl', isFail && m > 0.5);
+      r.row.style.opacity = String(isFail ? 1 : 1 - 0.45 * m);
+    });
+    const pe = ramp(u, t + 0.1, 0.4);
+    err.style.opacity = String(pe);
+    err.style.transform = 'translateY(' + ((1 - eOut(pe)) * 22).toFixed(1) + 'px)';
   } };
 };
 /* ---------- scenes ---------- */
