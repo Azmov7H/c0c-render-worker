@@ -296,6 +296,11 @@ export const scenesProjectSchema = z.object({
     topic: txt(60),
     theme: themeTokensSchema,
     scenes: z.array(sceneSchema).min(1).max(MAX_SCENES),
+    // A chunk of a longer video draws part of a project, and the counter has to say which part of
+    // the whole it is: the offset is how many scenes came before this chunk and the total is how
+    // many the whole video has. Both absent, the project is whole and counts itself.
+    sceneOffset: z.number().int().min(0).optional(),
+    sceneTotal: z.number().int().min(1).optional(),
 });
 
 export type ScenesProject = z.infer<typeof scenesProjectSchema>;

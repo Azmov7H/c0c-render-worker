@@ -808,7 +808,11 @@ function seek(t) {
     const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * eOut(Math.min(1, prog / 0.6))) / 1.12; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
-  counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
+  // A chunk draws part of a video, so the counter counts the whole video: the offset says how many
+  // scenes came before this chunk. Without it the counter read 41/40 in the second chunk.
+  const shownNumber = (PLAN.sceneOffset || 0) + active.idx + 1;
+  const shownTotal = PLAN.sceneTotal || scenes.length;
+  counter.textContent = AR(String(shownNumber).padStart(2, '0')) + '/' + AR(String(shownTotal).padStart(2, '0'));
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: 4-word window around active word, active word highlighted
   // Word times are absolute in the plan, like the component cues; the caption compares them with u, the
