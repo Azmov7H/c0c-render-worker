@@ -50,14 +50,15 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .wshot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
 /* A lens shows only what it magnifies: the disc is opaque, its interior is a circular clip, and the
    copy inside it is placed so the point under the centre of the disc is the point the disc shows. */
-.wlens{position:absolute;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;isolation:isolate;
- background:var(--surface-raised);box-shadow:0 14px 34px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.22)}
+.wlens{position:absolute;z-index:3;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;isolation:isolate;
+ background:var(--surface-raised);box-shadow:0 9px 22px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.30)}
 /* The copy is cropped exactly the way the window crops its own picture, so a point at the same
    fraction of both is the same point of the page. Fill would stretch the crop and drift the centre. */
 .wlens img{position:absolute;display:block;max-width:none;object-fit:cover;object-position:top center}
-.wring{position:absolute;pointer-events:none;opacity:0;transform:rotate(-90deg)}
-.whl{position:absolute;border-radius:3px;opacity:0;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
-.wcur{position:absolute;width:20px;height:20px;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.wring{position:absolute;z-index:4;pointer-events:none;opacity:0;transform:rotate(-90deg)}
+.wshot > img{position:relative;z-index:0}
+.whl{position:absolute;border-radius:3px;opacity:0;z-index:1;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
+.wcur{position:absolute;width:20px;height:20px;opacity:0;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
  position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
@@ -396,9 +397,12 @@ C.screen = (props, ctx) => {
   if (ring) { const ns2 = 'http://www.w3.org/2000/svg'; const svg2 = document.createElementNS(ns2, 'svg');
     svg2.setAttribute('viewBox', '0 0 100 100'); svg2.style.width = '100%'; svg2.style.height = '100%';
     const c2 = document.createElementNS(ns2, 'circle'); c2.setAttribute('cx', '50'); c2.setAttribute('cy', '50'); c2.setAttribute('r', '47');
-    c2.setAttribute('fill', 'none'); c2.setAttribute('stroke', 'currentColor'); c2.setAttribute('stroke-width', '3.2');
+    c2.setAttribute('fill', 'none'); c2.setAttribute('stroke', 'currentColor'); c2.setAttribute('stroke-width', '1.6');
     c2.setAttribute('stroke-linecap', 'round'); c2.setAttribute('pathLength', '100');
-    svg2.appendChild(c2); ring.appendChild(svg2); ring.style.color = 'color-mix(in srgb, var(--accent) 85%, white)';
+    svg2.appendChild(c2); ring.appendChild(svg2);
+    // A thin dark rim with a faint light edge inside it: the glass edge of a lens, not a badge.
+    ring.style.color = 'rgba(14,14,18,0.62)';
+    ring.style.filter = 'drop-shadow(0 0 1px rgba(255,255,255,0.35))';
     ring._c = c2; }
   cur.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 2 L4 19 L9 14 L12.5 21 L15.5 19.5 L12 12.5 L18 12 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   const t0 = ctx.T(props.at);
@@ -461,7 +465,7 @@ C.screen = (props, ctx) => {
       lensImg.style.width = (sw * z).toFixed(2) + 'px'; lensImg.style.height = (sh * z).toFixed(2) + 'px';
       lensImg.style.left = (lw / 2 - (L.x / 100) * sw * z).toFixed(2) + 'px';
       lensImg.style.top = (lw / 2 - (L.y / 100) * sh * z).toFixed(2) + 'px';
-      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); const inset = 4;
+      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); const inset = 2;
         ring.style.left = (cx2 - lw / 2 - inset) + 'px'; ring.style.top = (cy2 - lw / 2 - inset) + 'px';
         ring.style.width = (lw + inset * 2) + 'px'; ring.style.height = (lw + inset * 2) + 'px';
         ring.style.opacity = draw > 0 ? 0.95 : 0;

@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 import { readFile } from 'fs/promises';
 import { scenesProjectSchema } from './dist/modules/advertisements/scenes.schema.js';
 import { renderScenesHtml } from './dist/modules/advertisements/scenes-engine.js';
-const payload = JSON.parse(await readFile('/tmp/proof/lensdbg.json','utf8'));
+const payload = JSON.parse(await readFile('/tmp/proof/lens.json','utf8'));
 const images = JSON.parse(await readFile('/tmp/proof/shot.json','utf8'));
 const project = scenesProjectSchema.parse(payload);
 const html = renderScenesHtml(project, { width: 1280, height: 720, fps: 30, images });
