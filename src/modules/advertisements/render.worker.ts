@@ -470,8 +470,16 @@ const seek = async (
     time: number
 ): Promise<void> => {
     await page.evaluate(async (seconds) => {
+        const stage = window as unknown as {
+            __seek(value: number): void;
+            __seekSettled?: () => Promise<void>;
+        };
         // eslint-disable-next-line no-unused-vars -- parameter name documents the seek contract
-        (window as unknown as { __seek(value: number): void }).__seek(seconds);
+        stage.__seek(seconds);
+        // A clip backdrop decodes asynchronously: the frame on screen is still the old one until
+        // the engine's own seek reports done. Called immediately after __seek, which is what
+        // queues the work it waits for.
+        await stage.__seekSettled?.();
         await new Promise<void>((resolve) =>
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
         );
