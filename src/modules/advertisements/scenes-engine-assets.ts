@@ -127,7 +127,7 @@ const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', '
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
-function fitCaps() { const avail = W - 2 * 40 - 2 * 30; let fs = 34; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > 22 && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
+function fitCaps() { const avail = (root.clientWidth || W) - 2 * 40 - 2 * 30; let fs = 34; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > 22 && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
 /* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
