@@ -134,3 +134,6 @@ export type SetVoiceSource = (typeof SET_VOICE_SOURCES)[number];
  * voiceover. 64 MB is under Cloudinary's 100 MB single-video limit and covers about 22 minutes.
  */
 export const MAX_NARRATION_BYTES = 64 * 1024 * 1024;
+
+/** Highest allowed stacking index for a layer; motionLayerSchema enforces it. */
+export const MAX_LAYER_Z = 30;

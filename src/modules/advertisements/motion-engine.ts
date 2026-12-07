@@ -3,6 +3,7 @@ import { applyCreativeDirectionToMotion } from './creative-direction';
 import { cleanSceneLayers, keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
+import { renderFontFaceCss } from './render-font-assets';
 
 /**
  * A4-M — the pure motion engine.
@@ -50,6 +51,32 @@ export interface CaptionChunk {
 
 const CAPTION_MAX_CHARS = 38;
 
+/**
+ * Text longer than this is a sentence, not a design element.
+ *
+ * A scene paragraph of narration is a text slide: it is small, it sits on the photography, and it
+ * reads as a slide at any phone size. Sentence-length text belongs in the caption track, which is
+ * where a video puts narration; the kinetic headline and the chip labels stay exactly as they are.
+ */
+export const SENTENCE_TEXT_CHARS = 60;
+
+export const isSentenceText = (value: unknown): boolean => {
+    const text = String(value ?? '').trim();
+    return text.length > SENTENCE_TEXT_CHARS && /\s/u.test(text);
+};
+
+/** Groups words into caption-sized lines. */
+const captionWordGroups = (text: string): string[][] => {
+    const words = String(text ?? '').split(/\s+/).filter(Boolean);
+    const groups: string[][] = [[]];
+    for (const w of words) {
+        const cur = groups[groups.length - 1];
+        if (cur.length && cur.join(' ').length + 1 + w.length > CAPTION_MAX_CHARS) groups.push([w]);
+        else cur.push(w);
+    }
+    return groups.filter((group) => group.length > 0);
+};
+
 /** Splits each voiced segment into short caption chunks timed by text length. */
 export const buildCaptionChunks = (
     segments: ReadonlyArray<{ startSec: number; endSec: number; text: string }> | undefined
@@ -59,12 +86,7 @@ export const buildCaptionChunks = (
         const words = String(seg.text ?? '').split(/\s+/).filter(Boolean);
         const span = seg.endSec - seg.startSec;
         if (!words.length || !(span > 0)) continue;
-        const groups: string[][] = [[]];
-        for (const w of words) {
-            const cur = groups[groups.length - 1];
-            if (cur.length && cur.join(' ').length + 1 + w.length > CAPTION_MAX_CHARS) groups.push([w]);
-            else cur.push(w);
-        }
+        const groups = captionWordGroups(seg.text);
         const total = words.length;
         let used = 0;
         for (const g of groups) {
@@ -75,6 +97,54 @@ export const buildCaptionChunks = (
         }
     }
     return out;
+};
+
+/** Caption chunks for one block of narration spoken across a scene's own span. */
+const sceneCaptionChunks = (text: string, startSec: number, durationSec: number): CaptionChunk[] => {
+    const groups = captionWordGroups(text);
+    const words = String(text ?? '').split(/\s+/).filter(Boolean);
+    if (!groups.length || !(durationSec > 0)) return [];
+    const out: CaptionChunk[] = [];
+    let used = 0;
+    for (const group of groups) {
+        const start = startSec + (durationSec * used) / words.length;
+        used += group.length;
+        const end = startSec + (durationSec * used) / words.length;
+        out.push({ startSec: Number(start.toFixed(3)), endSec: Number(end.toFixed(3)), text: group.join(' ') });
+    }
+    return out;
+};
+
+/**
+ * Takes sentence-length text out of the scenes and returns it as captions.
+ *
+ * Deterministic: the test is the text itself (>60 characters with a space), never the model's role
+ * or a guess about intent. Short text - the kinetic headline tokens, the chip labels, the badges -
+ * keeps its current behaviour, and a scene that has both keeps its short layers and contributes
+ * only its sentence to the caption track.
+ */
+export const liftSentenceLayers = (
+    motion: MotionProject,
+    offsetSec = 0
+): { motion: MotionProject; captions: CaptionChunk[] } => {
+    const captions: CaptionChunk[] = [];
+    let cursor = offsetSec;
+    let changed = false;
+    const scenes = motion.scenes.map((scene) => {
+        const start = cursor;
+        cursor += scene.durationSec;
+        const kept = scene.layers.filter((layer) => {
+            if (layer.type !== 'text' || !isSentenceText(layer.text)) return true;
+            const text = String(layer.text ?? '').trim();
+            const spokenFrom = start + clamp(safeNumber(layer.delaySec ?? 0), 0, 30);
+            const remaining = Math.max(0.4, scene.durationSec - (spokenFrom - start));
+            captions.push(...sceneCaptionChunks(text, spokenFrom, remaining));
+            changed = true;
+            return false;
+        });
+        return kept.length === scene.layers.length ? scene : { ...scene, layers: kept };
+    });
+    return { motion: changed ? { ...motion, scenes } : motion, captions };
 };
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -96,17 +166,24 @@ const safeNumber = (value: number, fallback = 0): number =>
 
 const fontStack = (language: 'ar' | 'en'): string =>
     language === 'ar'
-        ? "'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif"
+        ? "'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif"
         : "'Inter', 'Segoe UI', Helvetica, Arial, sans-serif";
 
 /** Smallest readable size (in 1080p units) for running text; models sometimes ask for tiny text. */
 const MIN_READABLE_SIZE: Partial<Record<NonNullable<MotionLayer['role']>, number>> = { body: 52, caption: 36 };
 
 const roleFontSize = (layer: MotionLayer): number => {
+    // The floor has to apply to a layer with no role too: an unroled paragraph was exactly the one
+    // that escaped it and came out at 38/1080, unreadable on a phone.
+    const floor = layer.role
+        ? MIN_READABLE_SIZE[layer.role] ?? 0
+        : isSentenceText(layer.text)
+          ? MIN_READABLE_SIZE.body ?? 0
+          : 0;
     if (layer.style?.fontSize) {
-        const floor = layer.role ? MIN_READABLE_SIZE[layer.role] ?? 0 : 0;
         return Math.max(layer.style.fontSize, floor);
     }
+    if (!layer.role && floor > 0) return floor;
     switch (layer.role) {
         case 'headline':
             return 72;
@@ -155,7 +232,7 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         // composer's width estimate comes up short, wrapping would break the word
         // and strand an orphan letter (e.g. a lone "ي") on the next line.
         const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
-        return `<div class="ad-text" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
+        return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
         const background = style.background ?? '#5D61EF';
@@ -501,10 +578,86 @@ const PLAYER_SCRIPT = String.raw`
     window.__AD_CURRENT_TIME__ = time;
   }
 
+  // Text boxes are sized for the composition, not for a face. A face with wider advances wraps the
+  // same words into more lines and spills past the box, which is what happened when the real Arabic
+  // face replaced the substitute. Only a layer that overflows is shrunk, in small steps and never
+  // past the readable floor, so a box that already fits is untouched.
+  function fitText() {
+    // Inactive scenes are hidden, and a hidden box has no height to measure against. They are shown
+    // for the measurement and put back exactly as they were: this runs before the first frame.
+    var sceneNodes = document.querySelectorAll('.ad-scene');
+    var hidden = [];
+    for (var s = 0; s < sceneNodes.length; s += 1) {
+      hidden.push(sceneNodes[s].style.display);
+      sceneNodes[s].style.display = 'block';
+    }
+    var boxes = document.querySelectorAll('.ad-text');
+    for (var i = 0; i < boxes.length; i += 1) {
+      var box = boxes[i];
+      if (!box.clientHeight) continue;
+      var size = parseFloat(window.getComputedStyle(box).fontSize);
+      if (!isFinite(size) || size <= 0) continue;
+      // The fit runs more than once, so the size the composition asked for is remembered on the
+      // element: measured against the current size instead, every pass would lower the floor and a
+      // layer could shrink without limit.
+      if (!box.getAttribute('data-fit-base')) box.setAttribute('data-fit-base', String(size));
+      var requested = parseFloat(box.getAttribute('data-fit-base')) || size;
+      // Never below 92% of the size the composition asked for: readability is the standing complaint
+      // about this style, and the engine must not be the thing that quietly makes text smaller.
+      var floor = requested * 0.92;
+      var steps = 0;
+      // One percent at a time: a coarser step overshoots, because a small change can drop a whole line.
+      while (box.scrollHeight - box.clientHeight > 4 && size > floor && steps < 12) {
+        size = size * 0.99;
+        box.style.fontSize = size + 'px';
+        steps += 1;
+      }
+      // The loop multiplies before it re-tests, so clamp once so the floor is a guarantee, not an
+      // approximation.
+      if (size < floor) {
+        size = floor;
+        box.style.fontSize = size + 'px';
+      }
+      var shrunk = 1 - size / requested;
+      // A layer that needed more than a rounding adjustment is a composition that overflows its own
+      // box, and that should be fixed where it is authored rather than compensated for on every
+      // render. The renderer reports it instead of hiding it.
+      if (shrunk > 0.02) {
+        window.__FIT_WARNINGS__ = window.__FIT_WARNINGS__ || [];
+        window.__FIT_WARNINGS__.push({
+          layer: box.getAttribute('data-layer') || '(unnamed)',
+          fromPx: Math.round(requested * 100) / 100,
+          toPx: Math.round(size * 100) / 100,
+          percent: Math.round(shrunk * 1000) / 10,
+          text: (box.textContent || '').slice(0, 40),
+        });
+      }
+    }
+    for (var r = 0; r < sceneNodes.length; r += 1) {
+      sceneNodes[r].style.display = hidden[r];
+    }
+  }
+
+  // The fit has to be measured against the face that actually draws. document.fonts.ready is not
+  // enough: it resolves before the swap has been laid out, so a single pass measures the substitute
+  // and shrinks nothing while the real face later wraps into an extra line. The fit therefore
+  // repeats until the font set reports loaded and has been measured at least twice, bounded so a
+  // document that never settles still renders.
+  var fitPasses = 0;
+  var settle = function () {
+    fitText();
+    fitPasses += 1;
+    var fontsDone = !document.fonts || document.fonts.status === 'loaded';
+    if ((!fontsDone || fitPasses < 3) && fitPasses < 60) {
+      requestAnimationFrame(settle);
+      return;
+    }
+    window.__ready = true;
+    seek(0);
+  };
   window.__seek = seek;
   window.__duration = duration;
-  window.__ready = true;
-  seek(0);
+  settle();
 
   if (autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     var loop = function (now) {
@@ -568,14 +721,22 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     };
     const identity = options.identity;
     const introSec = identity ? clamp(safeNumber(options.introSec ?? 2.4, 2.4), 0.5, 6) : 0;
-    const scenes = serializeScenes(directed, introSec);
+    // A paragraph of narration is not a composition element. It leaves the scene and becomes a
+    // caption, so the frame shows footage with a caption on it instead of a text slide.
+    const lifted = liftSentenceLayers(directed, introSec);
+    const directedScenes = lifted.motion;
+    const scenes = serializeScenes(directedScenes, introSec);
     const serialized = JSON.stringify(scenes).replace(/</g, '\\u003c');
-    const lang = options.lang ?? directed.contentLanguage;
+    const lang = options.lang ?? directedScenes.contentLanguage;
     const watermark = options.watermark
         ? `<div class="ad-watermark" aria-hidden="true">Avyra</div>`
         : '';
 
-    const shiftedCaptions = (options.captions ?? []).map((chunk) => ({
+    // Word-synced captions from the narration audio win when they exist; the lifted sentences are
+    // the fallback that keeps narration readable when captions were switched off. Either way the
+    // same words never appear twice.
+    const captionSource = options.captions && options.captions.length ? options.captions : lifted.captions;
+    const shiftedCaptions = captionSource.map((chunk) => ({
         ...chunk,
         startSec: chunk.startSec + introSec,
         endSec: chunk.endSec + introSec,
@@ -586,12 +747,13 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const captionLayer = captions ? `<div id="ad-captions" class="ad-captions" aria-live="off"></div>` : '';
 
     return `<!doctype html>
-<html lang="${escapeHtml(lang)}" dir="${directed.direction}">
+<html lang="${escapeHtml(lang)}" dir="${directedScenes.direction}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Advertisement preview</title>
 <style>
+  ${renderFontFaceCss()}
   :root { --stage-w: ${options.width}px; --stage-h: ${options.height}px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d14; }
@@ -605,16 +767,16 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
-  .ad-captions { position: absolute; left: 6%; right: 6%; bottom: 9%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; }
+  .ad-captions { position: absolute; left: 10%; right: 10%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
   .ad-captions .hl { color: #ffd23f; }
 ${identity ? identityCss(identity) : ''}
   @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
 </style>
 </head>
 <body>
-<div id="ad-stage" dir="${directed.direction}">
+<div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
-${directed.scenes.map((scene) => sceneHtml(scene, directed.contentLanguage)).join('\n')}
+${directedScenes.scenes.map((scene) => sceneHtml(scene, directedScenes.contentLanguage)).join('\n')}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand) : ''}
 ${captionLayer}
 ${watermark}
