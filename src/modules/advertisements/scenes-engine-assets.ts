@@ -19,18 +19,23 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
    one flat colour at any zoom. */
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
-.psheet{--paper:color-mix(in srgb,var(--accent) 12%,#f1e6d3);--ink:color-mix(in srgb,#201409 82%,var(--accent));
- position:relative;max-width:540px;padding:40px 44px 34px;background:
- radial-gradient(circle at 22% 16%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 58%),
- radial-gradient(circle at 82% 88%,color-mix(in srgb,var(--ink) 7%,transparent),transparent 55%),
- repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 5%,transparent) 0 1px,transparent 1px 4px),
- repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 0 2px,transparent 2px 6px),
+.psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
+ position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
+ radial-gradient(38% 30% at 18% 12%,color-mix(in srgb,var(--ink) 11%,transparent),transparent 70%),
+ radial-gradient(30% 26% at 78% 22%,color-mix(in srgb,var(--ink) 7%,transparent),transparent 72%),
+ radial-gradient(46% 40% at 62% 88%,color-mix(in srgb,var(--ink) 12%,transparent),transparent 74%),
+ radial-gradient(24% 18% at 32% 62%,color-mix(in srgb,var(--ink) 6%,transparent),transparent 70%),
+ radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#fff8e6 26%,transparent),transparent 60%),
+ radial-gradient(120% 80% at 50% 100%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 62%),
+ repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 4%,transparent) 0 1px,transparent 1px 5px),
+ repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 3%,transparent) 0 1px,transparent 1px 7px),
  var(--paper);
- color:var(--ink);font-family:var(--font-print);border-radius:2px;transform:rotate(-0.5deg);
- box-shadow:0 20px 44px rgba(0,0,0,.5),0 2px 0 color-mix(in srgb,var(--ink) 12%,transparent) inset,0 0 70px color-mix(in srgb,var(--ink) 12%,transparent) inset;
- clip-path:polygon(.5% .6%,99.4% 0,100% 99.2%,.3% 100%)}
+ color:var(--ink);font-family:var(--font-print);transform:rotate(-1.6deg) translate(-4%,-3%);
+ clip-path:polygon(0.0% 0.51%, 4.17% 0.37%, 8.33% 0.77%, 12.5% 0.31%, 16.67% 0.68%, 20.83% 0.54%, 25.0% 0.3%, 29.17% 0.66%, 33.33% 0.28%, 37.5% 0.6%, 41.67% 0.31%, 45.83% 0.32%, 50.0% 0.59%, 54.17% 0.91%, 58.33% 0.35%, 62.5% 0.43%, 66.67% 0.75%, 70.83% 1.01%, 75.0% 0.71%, 79.17% 0.57%, 83.33% 1.03%, 87.5% 0.29%, 91.67% 0.94%, 95.83% 0.48%, 100.0% 0.37%, 99.01% 11.92%, 99.62% 7.04%, 99.41% 8.72%, 99.17% 10.64%, 99.59% 7.28%, 99.36% 9.12%, 99.67% 6.64%, 99.23% 10.16%, 100.0% 99.52%, 95.83% 99.17%, 91.67% 99.05%, 87.5% 99.33%, 83.33% 99.29%, 79.17% 99.55%, 75.0% 99.19%, 70.83% 99.11%, 66.67% 99.51%, 62.5% 99.39%, 58.33% 99.28%, 54.17% 99.5%, 50.0% 99.41%, 45.83% 99.21%, 41.67% 99.59%, 37.5% 99.7%, 33.33% 99.7%, 29.17% 99.31%, 25.0% 99.45%, 20.83% 99.24%, 16.67% 99.28%, 12.5% 99.61%, 8.33% 99.1%, 4.17% 99.5%, 0.0% 99.66%, 0.84% 89.28%, 0.7% 90.4%, 0.91% 88.72%, 0.52% 91.84%, 0.79% 89.68%, 0.72% 90.24%, 0.71% 90.32%, 0.62% 91.04%);
+ filter:drop-shadow(0 22px 34px rgba(0,0,0,.55)) drop-shadow(0 2px 1px color-mix(in srgb,var(--ink) 22%,transparent))}
+.ptext{font-size:46px;line-height:1.5;margin:0;font-weight:400;text-shadow:0 0 .6px color-mix(in srgb,var(--ink) 70%,transparent)}
 .ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
-.psig{margin-top:16px;font-size:22px;opacity:0;letter-spacing:.02em}
+.psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
 .chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
