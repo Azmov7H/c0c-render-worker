@@ -132,6 +132,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .cic{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:21px;flex:none}
 .bad .cic{background:var(--bad);color:var(--on-bad)}.good .cic{background:var(--pos);color:var(--on-pos)}
 .ci{font-size:24px;color:var(--text);padding:16px 0;border-top:1px solid var(--line);opacity:0}
+.ccol.pic{padding:0;overflow:hidden;position:relative;min-height:340px;display:flex;flex-direction:column}
+.ccol.pic .ch{padding:16px 18px 12px}
+.cimgwrap{flex:1;overflow:hidden;position:relative;min-height:0}
+.cimg{position:absolute;left:0;top:0;width:100%;height:auto;display:block}
+.lsearch{margin:0 10px 16px;padding:12px 18px;border-radius:12px;background:var(--surface-raised);
+ border:2px solid var(--line);color:var(--text);font-size:24px;font-family:var(--font-mono);opacity:0}
+.lbody{overflow:hidden}
 .listp{padding:22px 16px}.lh{font-size:32px;font-weight:700;color:var(--muted);padding:10px 16px 20px}
 .li{display:flex;gap:18px;align-items:center;padding:24px 18px;border-radius:12px;border:2px solid transparent;font-size:32px;color:var(--text);opacity:0;direction:inherit}
 .lt{unicode-bidi:isolate;text-align:start}
@@ -317,14 +324,28 @@ C.flow = (props, ctx) => {
   return { el: b, update(u) { items.forEach(({ e, i }) => { const p = ramp(u, t + i * 0.28, 0.4); e.style.opacity = p; e.style.transform = \`scale(\${0.7 + 0.3 * eBack(p)})\`; }); const last = items[items.length - 1]; const g = ramp(u, t + (props.steps.length - 1) * 0.28 + 0.4, 0.3); last.e.style.background = g > 0 ? 'var(--accent)' : ''; last.e.style.color = g > 0 ? 'var(--on-accent)' : ''; } };
 };
 C.compare = (props, ctx) => {
-  const b = el('div', 'cmp', null); const cols = [['bad', props.left], ['good', props.right]].map(([tone, c]) => { const col = el('div', 'ccol ' + tone, b); const h = el('div', 'ch', col); const ic = el('span', 'cic', h); ic.textContent = tone === 'bad' ? '✕' : '✓'; const ti = el('b', '', h); ti.textContent = c.title;
-    const its = c.items.map((x) => { const r = el('div', 'ci', col); r.textContent = x; return r; }); return { col, its, t: ctx.T(c.at) }; });
-  return { el: b, update(u) { cols.forEach(({ col, its, t }) => { const p = ramp(u, t - 0.1, 0.45); col.style.opacity = p; col.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px)\`; its.forEach((r, i) => { const q = ramp(u, t + 0.25 + i * 0.3, 0.35); r.style.opacity = q; r.style.transform = \`translateX(\${(1 - eOut(q)) * DIR * 16}px)\`; }); }); } };
+  const b = el('div', 'cmp', null); const lastT = ctx.T(999);
+  const cols = [['bad', props.left], ['good', props.right]].map(([tone, c]) => { const col = el('div', 'ccol ' + tone, b); const h = el('div', 'ch', col); const ic = el('span', 'cic', h); ic.textContent = tone === 'bad' ? '✕' : '✓'; const ti = el('b', '', h); ti.textContent = c.title;
+    // A side can be a picture. The header stays above it, and the picture is cropped by its own
+    // window so the two panes can drift without pushing the frame around.
+    const src = c.image && window.__IMAGES__ && window.__IMAGES__[c.image];
+    if (src) { col.classList.add('pic'); const wrap = el('div', 'cimgwrap', col); const im = document.createElement('img'); im.className = 'cimg'; im.src = src; im.alt = ''; wrap.appendChild(im); return { col, its: [], img: im, wrap, t: ctx.T(c.at) }; }
+    const its = c.items.map((x) => { const r = el('div', 'ci', col); r.textContent = x; return r; }); return { col, its, img: null, wrap: null, t: ctx.T(c.at) }; });
+  return { el: b, update(u) { cols.forEach(({ col, its, img, wrap, t }) => { const p = ramp(u, t - 0.1, 0.45); col.style.opacity = p; col.style.transform = \`translateY(\${(1 - eOut(p)) * 30}px)\`;
+    if (img) { const prog = eOut(clamp((u - t) / Math.max(lastT - t, 0.6))); img.style.transform = \`translateY(\${(-props.drift * (wrap ? wrap.clientHeight : col.clientHeight) * prog).toFixed(1)}px)\`; }
+    its.forEach((r, i) => { const q = ramp(u, t + 0.25 + i * 0.3, 0.35); r.style.opacity = q; r.style.transform = \`translateX(\${(1 - eOut(q)) * DIR * 16}px)\`; }); }); } };
 };
 C.list = (props, ctx) => {
-  const b = el('div', 'panel listp', null); const h = el('div', 'lh', b); h.textContent = props.title; const rows = props.items.map((x, i) => { const r = el('div', 'li', b); const n = el('span', 'ln mono', r); n.textContent = PLAN.language === 'ar' ? AR(i + 1) : String(i + 1); const tx = el('span', 'lt mono', r); tx.textContent = x; return { r, i }; });
+  const b = el('div', 'panel listp', null); const h = el('div', 'lh', b); h.textContent = props.title;
+  const search = props.search ? el('div', 'lsearch', b) : null; if (search) search.textContent = props.search;
+  // A list longer than the panel scrolls inside it, so it reads as a list rather than a tall block.
+  const body = props.scroll ? el('div', 'lbody', b) : b;
+  const rows = props.items.map((x, i) => { const r = el('div', 'li', body); const n = el('span', 'ln mono', r); n.textContent = PLAN.language === 'ar' ? AR(i + 1) : String(i + 1); const tx = el('span', 'lt mono', r); tx.textContent = x; return { r, i }; });
   const te = ctx.T(props.enterAt), th = ctx.T(props.highlightAt);
-  return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30); rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
+  return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30);
+    if (search) search.style.opacity = ramp(u, te - 0.35, 0.4);
+    if (props.scroll && body.clientHeight) { const over = Math.max(0, body.scrollHeight - body.clientHeight); body.style.transform = \`translateY(\${(-over * eOut(ramp(u, te + 0.6, 2.4))).toFixed(1)}px)\`; }
+    rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
     r.style.transform = \`translateX(\${(1 - eOut(p)) * DIR * 24 - DIR * hp * 10}px)\`; r.style.background = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(16 * hp)}%, transparent)\` : ''; r.style.borderColor = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(70 * hp)}%, transparent)\` : 'transparent'; r.style.color = hot ? 'var(--accent-text)' : ''; }); } };
 };
 C.paper = (props, ctx) => {
