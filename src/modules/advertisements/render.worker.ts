@@ -41,6 +41,7 @@ import { parseMotionProject, type MotionProject } from './motion.schema';
 import { compositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
 import { chooseRenderDocument, renderDocumentHtml } from './render-document';
+import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { renderScenesHtml } from './scenes-engine';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity } from './identity';
@@ -996,11 +997,56 @@ export const executeRenderJob = async (
                 : null;
             uploadedPoster = posterUpload;
 
+            // The card is a still of this video's own topic over one of its own photographs: the
+            // thumbnail a project shows before anyone watches it. It is a bonus on top of a render
+            // that already produced a valid MP4, so a card that cannot be drawn is logged and the
+            // render still completes.
+            let cardUpload: Awaited<ReturnType<typeof storageService.uploadBuffer>> | null = null;
+            if (renderDocument.kind === 'scenes' && browser) {
+                try {
+                    const html = cardHtml({
+                        plan: renderDocument.scenes as NonNullable<typeof renderDocument.scenes>,
+                        backdrops: job.config.backdrops,
+                    });
+                    if (html) {
+                        const cardPage = await browser.newPage({
+                            viewport: { width: CARD_WIDTH, height: CARD_HEIGHT },
+                            deviceScaleFactor: 1,
+                        });
+                        try {
+                            await cardPage.setContent(html, { waitUntil: 'load', timeout: 30_000 });
+                            await cardPage.waitForFunction(
+                                () => (window as unknown as { __ready?: boolean }).__ready === true,
+                                null,
+                                { timeout: 30_000 }
+                            );
+                            await seek(cardPage, CARD_SEEK_SEC);
+                            const cardPng = await cardPage.screenshot({ type: 'png' });
+                            cardUpload = await storageService.uploadBuffer(cardPng, {
+                                projectId: String(job.advertisementId),
+                                category: 'thumbnail',
+                                resourceType: 'image',
+                                publicId: `ad-${jobId}-thumbnail-card`,
+                            });
+                        } finally {
+                            await cardPage.close().catch(() => undefined);
+                        }
+                    }
+                } catch (error) {
+                    logger.warn(
+                        `render job ${jobId}: the thumbnail card was not drawn (${
+                            (error as Error).message
+                        }); the render continues`
+                    );
+                }
+            }
+
             const completed = await renderService.complete(jobId, {
                 mp4Url: video.secureUrl,
                 posterUrl: posterUpload?.secureUrl,
                 publicId: video.publicId,
                 posterPublicId: posterUpload?.publicId,
+                thumbnailCardUrl: cardUpload?.secureUrl,
                 sizeBytes: videoBuffer.length,
                 durationSec: verified.durationSec,
                 width: verified.width,
