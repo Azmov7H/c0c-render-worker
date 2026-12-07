@@ -236,7 +236,7 @@ C.bars = (props, ctx) => {
   const rows = props.rows.map((r, i) => { const row = el('div', 'brow', box); const lab = el('div', 'blab', row); lab.textContent = r.label;
     const track = el('div', 'btrack', row); const fill = el('div', 'bfill' + (r.tone ? ' ' + r.tone : ''), track); const val = el('div', 'bval mono' + (r.tone ? ' ' + r.tone : ''), row); return { r, row, fill, val }; });
   const max = Math.max(...props.rows.map((r) => r.value));
-  return { el: box, update(u) { rows.forEach((o, i) => { const pe = ramp(u, g - 0.4 + i * 0.25, 0.45); setIn(o.row, pe, 24);
+  return { el: box, update(u) { rows.forEach((o, i) => { // The rows are on screen within a third of a second; only the growth waits for its word, so the\n    // first thing the eye meets in this scene is never a near-black frame.\n    const pe = ramp(u, Math.min(g - 0.4, 0.05) + i * 0.1, 0.3); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
     const settle = ramp(u, g + 0.2 + i * 0.5 + 0.9, 0.55); const over = settle > 0 ? 1 + 0.035 * Math.sin(Math.PI * eOut(settle)) : 1;
     o.fill.style.width = (frac * 100 * p * over) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
@@ -309,7 +309,7 @@ function seek(t) {
     const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
 // five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
 // sharp, large enough that the last second of a scene is visibly not its first.
-    const prog = clamp(u / Math.max(dur, 0.001)); const push = 1 + 0.12 * prog; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${prog * 14}px) scale(\${push - ex * 0.02})\`;
+    // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * prog) / 1.12; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
