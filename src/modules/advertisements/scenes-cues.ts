@@ -152,3 +152,43 @@ export function renderCueTrack(events: CueEvent[], seconds: number, sampleRate =
     head.write('data', 36); head.writeUInt32LE(data.length, 40);
     return Buffer.concat([head, data]);
 }
+
+/** Cues sit under the speech at a fixed low level: they mark what the eye sees, they do not compete. */
+export const CUE_MIX_VOLUME = 0.35;
+
+interface CueProject {
+    scenes?: CueScene[];
+}
+
+/** Every cue in a whole project, with each scene's own cues shifted onto the project's clock. */
+export function cueEventsForProject(project: unknown): CueEvent[] {
+    const scenes = (((project as CueProject | null)?.scenes) ?? []) as CueScene[];
+    const out: CueEvent[] = [];
+    for (const scene of scenes) {
+        if (!scene || !Array.isArray(scene.words) || !Array.isArray(scene.components)) continue;
+        for (const e of cueEventsForScene(scene)) out.push({ ...e, at: (scene.start || 0) + e.at });
+    }
+    return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Write the project's cue track next to the render and hand back its path, or null when the project
+ * asks for no cues at all. Null matters: a silent project must not add an empty audio input to the
+ * mix, because an input with nothing in it is a way to end up with a silent render.
+ */
+export async function writeCueTrack(
+    project: unknown,
+    directory: string,
+    sampleRate = 44100
+): Promise<string | null> {
+    const events = cueEventsForProject(project);
+    if (!events.length) return null;
+    const scenes = (((project as CueProject | null)?.scenes) ?? []) as CueScene[];
+    const duration = scenes.reduce((end, scene) => Math.max(end, scene.end || 0), 0);
+    const track = renderCueTrack(events, Math.max(duration, events[events.length - 1].at + 0.5), sampleRate);
+    const { writeFile } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    const path = join(directory, 'scenes-cues.wav');
+    await writeFile(path, track);
+    return path;
+}

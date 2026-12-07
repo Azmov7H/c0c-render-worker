@@ -43,6 +43,8 @@ import { assertExecutableMotionComposition } from './creative-direction';
 import { chooseRenderDocument, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { renderScenesHtml } from './scenes-engine';
+import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
+import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -166,11 +168,6 @@ const writeFrame = async (
     if (!stdin.write(frame)) await waitForDrain(stdin);
 };
 
-interface AudioLayer {
-    path: string;
-    volume: number;
-    delayMs: number;
-}
 
 const layerVolume = (row: { volume?: number; muted?: boolean; enabled?: boolean }): number => {
     if (row.muted || row.enabled === false) return 0;
@@ -243,7 +240,9 @@ const loadAudioLayers = async (
         projectId: unknown;
         voiceover?: { segments?: NarrationPartRow[] };
     },
-    directory: string
+    directory: string,
+    /** The scenes project this render draws, when it draws one: it is where the cues come from. */
+    scenesProject?: unknown
 ): Promise<AudioLayer[]> => {
     const projectId = ad.projectId;
     const isPlayable = { fileUrl: { $exists: true, $ne: null } } as const;
@@ -337,33 +336,12 @@ const loadAudioLayers = async (
         if (!downloaded) continue;
         layers.push({ path: downloaded.path, volume: candidate.volume, delayMs: candidate.delayMs });
     }
+    // The scene cues are one more layer under everything else: keystrokes, print feeds and thunks,
+    // each already timed to the event the scene draws. They are computed from the same project the
+    // render is drawing, so a cue cannot describe a moment the video does not show.
+    const cuePath = scenesProject ? await writeCueTrack(scenesProject, directory) : null;
+    if (cuePath) layers.push({ path: cuePath, volume: CUE_MIX_VOLUME, delayMs: 0 });
     return layers;
-};
-
-const buildAudioMixArgs = (
-    layers: AudioLayer[],
-    durationSec: number,
-    introSec = 0
-): { inputs: string[]; filter?: string; outputs: string[] } => {
-    if (layers.length === 0) {
-        return { inputs: [], outputs: ['-an'] };
-    }
-    const trimSec = Math.max(0.1, durationSec).toFixed(3);
-    const streams = layers.map((layer, index) => {
-        const input = index + 1;
-        const delay = Math.max(0, Math.round(layer.delayMs + introSec * 1000));
-        return `[${input}:a]atrim=0:${trimSec},asetpts=PTS-STARTPTS,volume=${layer.volume.toFixed(3)},adelay=${delay}|${delay}[a${index}]`;
-    });
-    const labels = layers.map((_, index) => `[a${index}]`).join('');
-    const filter = [
-        ...streams,
-        `${labels}amix=inputs=${layers.length}:duration=longest:dropout_transition=0,alimiter=limit=0.95,apad,atrim=0:${trimSec},asetpts=PTS-STARTPTS[aout]`,
-    ].join(';');
-    return {
-        inputs: layers.flatMap((layer) => ['-i', layer.path]),
-        filter,
-        outputs: ['-map', '0:v:0', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k', '-t', trimSec],
-    };
 };
 
 const preparePage = async (
@@ -571,7 +549,11 @@ const executeMergeJob = async (
 
     // The whole-video audio mix is laid on the joined video here, with the same intro shift the
     // first chunk rendered, so narration stays in sync with the scenes.
-    const audioLayers = await loadAudioLayers(ad, directory);
+    const audioLayers = await loadAudioLayers(
+        ad,
+        directory,
+        (ad as unknown as { scenesProject?: unknown }).scenesProject
+    );
     const brandName = await brandNameFor(ad);
     const introSec = brandName ? 2.4 : 0;
     const totalSec = motion.totalDurationSec + introSec;
@@ -739,7 +721,13 @@ export const executeRenderJob = async (
         const chunk = job.config.chunk && !job.config.chunk.merge ? job.config.chunk : undefined;
         // Chunk jobs render silently: the merge job joins the chunks and lays the whole-video
         // audio mix on top, so per-chunk audio would double it.
-        const audioLayers = chunk ? [] : await loadAudioLayers(ad, directory);
+        const audioLayers = chunk
+            ? []
+            : await loadAudioLayers(
+                  ad,
+                  directory,
+                  job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject
+              );
         // Brand identity: animated background, intro card and progress bar.
         // The intro shifts every scene and caption, so audio and the total
         // length shift by the same amount and stay in sync.

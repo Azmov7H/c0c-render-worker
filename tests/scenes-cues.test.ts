@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { cueEventsForScene, MARK_DELAY, renderCueTrack, TYPING_SECONDS } from '../src/modules/advertisements/scenes-cues';
+import {
+    cueEventsForProject,
+    cueEventsForScene,
+    MARK_DELAY,
+    renderCueTrack,
+    TYPING_SECONDS,
+    writeCueTrack,
+} from '../src/modules/advertisements/scenes-cues';
 
 const words = (times: number[]): Array<[string, number, number]> => times.map((t, i) => [`w${i}`, t, t + 0.3]);
 const scene = (components: Array<{ kind: string; props: Record<string, any> }>, times = [0, 1, 2, 3, 4, 5]) => ({
@@ -77,5 +87,30 @@ describe('the cue track it renders', () => {
     it('renders the same bytes twice, so a cue pack is reproducible', () => {
         const events = [{ at: 0.5, kind: 'feed' as const, gain: 0.6 }];
         expect(renderCueTrack(events, 1).equals(renderCueTrack(events, 1))).toBe(true);
+    });
+});
+
+describe('the cue track a whole project asks for', () => {
+    it('shifts each scene onto the project clock and writes one file', async () => {
+        const project = {
+            scenes: [
+                { start: 0, end: 6, words: words([0, 1, 2]), components: [{ kind: 'terminal', props: { at: 0, command: 'x', output: ['a'] } }] },
+                { start: 6, end: 12, words: words([6, 7, 8]), components: [{ kind: 'codeerror', props: { at: 1, typeFrom: 0, typeTo: 1, lines: [], error: 'e', failLine: 0 } }] },
+            ],
+        };
+        const cues = cueEventsForProject(project);
+        const thunk = cues.filter((c) => c.kind === 'thunk');
+        expect(thunk).toHaveLength(1);
+        expect(thunk[0].at).toBeCloseTo(6 + 1 + MARK_DELAY, 5);
+        const dir = mkdtempSync(join(tmpdir(), 'cues-'));
+        const path = await writeCueTrack(project, dir);
+        expect(path).toBe(join(dir, 'scenes-cues.wav'));
+        expect(readFileSync(path!).slice(0, 4).toString()).toBe('RIFF');
+    });
+
+    it('adds no audio input at all when a project asks for no cues', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'cues-'));
+        const path = await writeCueTrack({ scenes: [{ start: 0, end: 3, words: words([0, 1]), components: [{ kind: 'kinetic', props: { at: 0 } }] }] }, dir);
+        expect(path).toBeNull();
     });
 });
