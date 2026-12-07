@@ -6,6 +6,7 @@ import {
     AD_TYPOGRAPHY_PROFILES,
     AD_VISUAL_STYLES,
     MAX_KEYFRAMES_PER_LAYER,
+    MAX_LAYER_Z,
     MAX_LAYERS_PER_SCENE,
     MAX_MOTION_SCENES,
     MAX_SCENE_DURATION_SECONDS,
@@ -219,7 +220,7 @@ export const motionLayerSchema = z
     .object({
         id: z.string().min(1).max(64),
         type: motionLayerTypeSchema,
-        z: z.number().int().min(0).max(30),
+        z: z.number().int().min(0).max(MAX_LAYER_Z),
         text: z.string().max(MAX_TEXT_LENGTH).optional(),
         role: motionRoleSchema.optional(),
         assetRef: objectId.optional(),
@@ -307,7 +308,7 @@ export const motionProjectSchema = z
         direction: z.enum(AD_DIRECTIONS),
         audioAnalysisRef: z
             .object({
-                totalDurationSec: z.number().min(0.1).max(600),
+                totalDurationSec: z.number().min(0.1),
                 durationSource: z.enum(['probe', 'fallback']),
             })
             .optional(),
@@ -432,7 +433,7 @@ export const audioAnalysisSegmentSchema = z.object({
 });
 
 export const audioAnalysisSchema = z.object({
-    totalDurationSec: z.number().min(0.1).max(600),
+    totalDurationSec: z.number().min(0.1),
     durationSource: z.enum(['probe', 'fallback']),
     segments: z.array(audioAnalysisSegmentSchema).min(1).max(MAX_MOTION_SCENES),
     wordTimings: z
