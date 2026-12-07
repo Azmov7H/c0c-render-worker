@@ -307,6 +307,10 @@ function seek(t) {
   // Word times are absolute in the plan, like the component cues; the caption compares them with u, the
   // scene's own clock. Left absolute, only the first scene (which starts at 0) ever matched a word and
   // every later scene drew an empty caption band.
+  // Captions off hides the band and the progress rule together, so the underline cannot outlive the
+  // text it belongs to.
+  if (window.__CAPTIONS__ === false) { caps.style.display = 'none'; prog.style.display = 'none'; }
+  else {
   const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
   let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
   if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
@@ -316,6 +320,7 @@ function seek(t) {
     const key = active.idx + ':' + start;
     if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
     [...capPill.children].forEach((s, k) => { s.className = start + k === wi ? 'on' : ''; }); }
+  }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
 const SAFE_X = 40, SAFE_W = W - 2 * SAFE_X;

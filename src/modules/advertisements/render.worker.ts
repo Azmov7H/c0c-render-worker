@@ -811,6 +811,8 @@ export const executeRenderJob = async (
                     // image provider of its own, and a backdrop scene without one screenshots as
                     // the theme's near-black ground.
                     images: job.config.backdrops,
+                    // The user's own choice, carried on the job like the video style.
+                    captions: job.config.captions !== false,
                 }),
         });
 
