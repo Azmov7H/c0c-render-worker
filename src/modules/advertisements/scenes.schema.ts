@@ -145,10 +145,6 @@ const paperProps = z.object({
     at,
     /** Word index the typing finishes on. */
     typeTo: at,
-    /** A stamp pressed onto the sheet once the line is typed. */
-    stamp: txt(16).optional(),
-    stampTone: tone.default('good'),
-    stampAt: at.optional(),
 });
 const listProps = z.object({
     title: txt(24),
