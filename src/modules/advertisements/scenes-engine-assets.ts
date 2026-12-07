@@ -31,9 +31,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* A stamp is ink, not a line: a filled translucent wash with the word knocked out of it, coverage
    that varies across the face, and edges that break where the rubber did not press. */
 .stampwrap{display:block;transform-origin:50% 50%;opacity:0}
-.stampwrap.bad{color:color-mix(in srgb,var(--danger) 74%,#4a0808)}
-.stampwrap.good{color:color-mix(in srgb,var(--positive,#2ea043) 76%,#0b3b1c)}
-.stampwrap.warn{color:color-mix(in srgb,var(--warning) 78%,#4a3300)}
+.stampwrap.bad{color:color-mix(in srgb,var(--danger) 52%,#3d0606)}
+.stampwrap.good{color:color-mix(in srgb,var(--positive,#2ea043) 44%,#14351f)}
+.stampwrap.warn{color:color-mix(in srgb,var(--warning) 50%,#3f2c00)}
+/* A stamp pressed onto the sheet, not a badge floating over it. */
+.pstamp{position:absolute;left:26px;bottom:16px}
+.pstamp .stampbox{width:auto}
+.pstamp .stampsvg{width:198px;height:93px}
 .stampsvg{display:block;overflow:visible}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
@@ -344,6 +348,13 @@ C.paper = (props, ctx) => {
     s.style.opacity = (0.84 + ((i * 37) % 11) / 11 * 0.16).toFixed(2); s.style.transform = 'translateY(' + ((((i * 53) % 7) - 3) * 0.14).toFixed(2) + 'px)'; return s; });
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
+  // The stamp is pressed onto the sheet once the line is typed: same ink component, sitting on the
+  // paper so the knocked-out lettering shows paper, not the stage behind it.
+  let stampInst = null;
+  if (props.stamp) {
+    stampInst = C.stamp({ text: props.stamp, tone: props.stampTone || 'good', at: props.stampAt == null ? props.typeTo : props.stampAt }, ctx);
+    const holder = el('div', 'pstamp', sheet); holder.appendChild(stampInst.el);
+  }
   const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
   return { el: box, fit: [body], update(u) {
     const enter = ramp(u, t0 - 0.3, 0.55); box.style.opacity = enter;
@@ -353,6 +364,7 @@ C.paper = (props, ctx) => {
     const last = chars[Math.max(n - 1, 0)]; if (n > 0 && last.nextSibling !== caret) last.after(caret);
     caret.style.opacity = done < 1 && enter > 0 ? (Math.floor(u * 3) % 2 === 0 ? 1 : .15) : 0;
     if (sig) sig.style.opacity = ramp(u, t1 + 0.1, 0.4);
+    if (stampInst) stampInst.update(u);
   } };
 };
 C.screen = (props, ctx) => {
@@ -510,11 +522,7 @@ C.stamp = (props, ctx) => {
   wash.setAttribute('x', '14'); wash.setAttribute('y', '18'); wash.setAttribute('width', '312'); wash.setAttribute('height', '124');
   wash.setAttribute('rx', '10'); wash.setAttribute('fill', 'currentColor'); wash.setAttribute('opacity', '0.9');
   wash.setAttribute('mask', 'url(#' + uid + ')');
-  const inner = document.createElementNS(ns, 'rect');
-  inner.setAttribute('x', '26'); inner.setAttribute('y', '30'); inner.setAttribute('width', '288'); inner.setAttribute('height', '100');
-  inner.setAttribute('rx', '6'); inner.setAttribute('fill', 'none'); inner.setAttribute('stroke', 'currentColor');
-  inner.setAttribute('stroke-width', '3'); inner.setAttribute('opacity', '0.9'); inner.setAttribute('mask', 'url(#' + uid + ')');
-  g.appendChild(press); g.appendChild(wash); g.appendChild(inner); svg.appendChild(g); wrap.appendChild(svg);
+  g.appendChild(press); g.appendChild(wash); svg.appendChild(g); wrap.appendChild(svg);
   const t = ctx.T(props.at);
   return { el: box, fit: [], update(u) {
     const p = ramp(u, t - 0.12, 0.32);

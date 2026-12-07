@@ -101,8 +101,12 @@ const barsProps = z.object({
 });
 const statProps = z.object({ value: txt(14), label: txt(40), at, tone: tone.default('warn') });
 const compareProps = z.object({
-    left: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
-    right: z.object({ title: txt(20), items: z.array(txt(30)).min(1).max(3), at }),
+    // A side can carry a picture instead of a list: the same window the screen component uses, so a
+    // before and after is two real captures scrolling in step rather than two sets of bullets.
+    left: z.object({ title: txt(20), items: z.array(txt(30)).max(3).default([]), image: txt(40).optional(), at }),
+    right: z.object({ title: txt(20), items: z.array(txt(30)).max(3).default([]), image: txt(40).optional(), at }),
+    /** How far the two pictures drift, as a fraction of their own height. */
+    drift: z.number().min(0).max(0.6).default(0.18),
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
@@ -141,13 +145,21 @@ const paperProps = z.object({
     at,
     /** Word index the typing finishes on. */
     typeTo: at,
+    /** A stamp pressed onto the sheet once the line is typed. */
+    stamp: txt(16).optional(),
+    stampTone: tone.default('good'),
+    stampAt: at.optional(),
 });
 const listProps = z.object({
     title: txt(24),
-    items: z.array(txt(28)).min(2).max(5),
-    highlight: z.number().int().min(0).max(4),
+    items: z.array(txt(28)).min(2).max(6),
+    highlight: z.number().int().min(0).max(5),
     highlightAt: at,
     enterAt: at,
+    /** What was typed into the search field above the list. */
+    search: txt(24).optional(),
+    /** Scroll the rows inside the panel, so a list longer than the panel reads as a real list. */
+    scroll: z.boolean().default(false),
 });
 
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
