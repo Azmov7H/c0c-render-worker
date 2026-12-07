@@ -27,6 +27,7 @@ export const SCENE_COMPONENT_KINDS = [
     'error',
     'flow',
     'list',
+    'paper',
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
@@ -102,6 +103,16 @@ const compareProps = z.object({
 });
 const errorProps = z.object({ title: txt(28), detail: txt(40), at });
 const flowProps = z.object({ steps: z.array(txt(14)).min(2).max(4), at });
+const paperProps = z.object({
+    /** The quote itself: one or two printed lines. */
+    text: txt(140),
+    /** Who said it, printed under the line. */
+    attribution: txt(40).optional(),
+    /** Word index the sheet lands on. */
+    at,
+    /** Word index the typing finishes on. */
+    typeTo: at,
+});
 const listProps = z.object({
     title: txt(24),
     items: z.array(txt(28)).min(2).max(5),
@@ -124,6 +135,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('error', errorProps),
     component('flow', flowProps),
     component('list', listProps),
+    component('paper', paperProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */

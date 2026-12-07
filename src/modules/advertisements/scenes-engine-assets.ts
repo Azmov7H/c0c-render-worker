@@ -15,6 +15,23 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 9%,var(--bg)) 0,var(--bg) 60%)}
 #stage::before{content:'';position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 40%,black 0,transparent 75%)}
 .mono{font-family:var(--font-mono);direction:ltr}
+/* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
+   text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
+   one flat colour at any zoom. */
+.paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
+.psheet{--paper:color-mix(in srgb,var(--accent) 12%,#f1e6d3);--ink:color-mix(in srgb,#201409 82%,var(--accent));
+ position:relative;max-width:540px;padding:40px 44px 34px;background:
+ radial-gradient(circle at 22% 16%,color-mix(in srgb,var(--ink) 9%,transparent),transparent 58%),
+ radial-gradient(circle at 82% 88%,color-mix(in srgb,var(--ink) 7%,transparent),transparent 55%),
+ repeating-linear-gradient(0deg,color-mix(in srgb,var(--ink) 5%,transparent) 0 1px,transparent 1px 4px),
+ repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 0 2px,transparent 2px 6px),
+ var(--paper);
+ color:var(--ink);font-family:var(--font-print);border-radius:2px;transform:rotate(-0.5deg);
+ box-shadow:0 20px 44px rgba(0,0,0,.5),0 2px 0 color-mix(in srgb,var(--ink) 12%,transparent) inset,0 0 70px color-mix(in srgb,var(--ink) 12%,transparent) inset;
+ clip-path:polygon(.5% .6%,99.4% 0,100% 99.2%,.3% 100%)}
+.ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
+.psig{margin-top:16px;font-size:22px;opacity:0;letter-spacing:.02em}
+.pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
 .chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
 .head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px}
@@ -274,6 +291,22 @@ C.list = (props, ctx) => {
   const te = ctx.T(props.enterAt), th = ctx.T(props.highlightAt);
   return { el: b, update(u) { setIn(b, ramp(u, te - 0.2, 0.5), 30); rows.forEach(({ r, i }) => { const p = ramp(u, te + i * 0.22, 0.35); r.style.opacity = p; const hot = i === props.highlight && u >= th; const hp = hot ? eOut(ramp(u, th, 0.4)) : 0;
     r.style.transform = \`translateX(\${(1 - eOut(p)) * DIR * 24 - DIR * hp * 10}px)\`; r.style.background = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(16 * hp)}%, transparent)\` : ''; r.style.borderColor = hot ? \`color-mix(in srgb, var(--accent) \${Math.round(70 * hp)}%, transparent)\` : 'transparent'; r.style.color = hot ? 'var(--accent-text)' : ''; }); } };
+};
+C.paper = (props, ctx) => {
+  const box = el('div', 'paper', null); const sheet = el('div', 'psheet', box); const body = el('p', 'ptext', sheet);
+  const chars = Array.from(props.text).map((ch) => { const s = el('span', '', body); s.textContent = ch; return s; });
+  const caret = el('span', 'pcaret', body);
+  const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
+  const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
+  return { el: box, fit: [body], update(u) {
+    const enter = ramp(u, t0 - 0.3, 0.55); box.style.opacity = enter;
+    const done = clamp((u - t0) / Math.max(t1 - t0, 0.3));
+    const n = Math.floor(chars.length * eOut(done));
+    chars.forEach((s, i) => { s.style.opacity = i < n ? 1 : 0; });
+    const last = chars[Math.max(n - 1, 0)]; if (n > 0 && last.nextSibling !== caret) last.after(caret);
+    caret.style.opacity = done < 1 && enter > 0 ? (Math.floor(u * 3) % 2 === 0 ? 1 : .15) : 0;
+    if (sig) sig.style.opacity = ramp(u, t1 + 0.1, 0.4);
+  } };
 };
 /* ---------- scenes ---------- */
 const scenes = PLAN.scenes.map((sc, idx) => {
