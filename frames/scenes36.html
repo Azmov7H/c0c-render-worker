@@ -43,7 +43,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
 #stage.paperish::before{background-image:none}
 .psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
-.ptext{font-family:var(--font-type);font-size:42px;line-height:1.65;margin:0;font-weight:400;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
+/* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
+   falls apart. Pulling the tracking in closes them without changing the face. */
+.ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
 .ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
 .psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
@@ -124,7 +126,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 </head>
 <body>
 <div id="stage"></div>
-<script>window.__PLAN__={"version":"scenes.v1","language":"ar","direction":"rtl","topic":"إعلان من فكرة واحدة","theme":{"name":"Avyra dark","background":"#09090b","surface":"#161618","surfaceRaised":"#27272a","accent":"#b38bf9","positive":"#34d399","warning":"#f59e0b","danger":"#f43e5c","text":"#ffffff","textMuted":"#a1a1aa","displayFont":"Space Grotesk","monoFont":"DejaVu Sans Mono"},"scenes":[{"id":"s2","section":"المشكلة","start":0,"end":6,"narration":"كل مرة كنت بكتب السكريبت بنفسي وبعدين أقعد أظبط الصور لوحدي.","words":[["كل",0,0.4900000000000002],["مرة",0.5499999999999998,1.0300000000000002],["كنت",1.0899999999999999,1.58],["بكتب",1.6399999999999997,2.119999999999999],["السكريبت",2.1799999999999997,2.67],["بنفسي",2.7300000000000004,3.210000000000001],["وبعدين",3.2699999999999996,3.76],["أقعد",3.8200000000000003,4.300000000000001]],"components":[{"kind":"paper","props":{"text":"أول ما شفت الفيديو، حسيت إن حد فاهمني.","attribution":"— علي ناجي","at":0,"typeTo":3}}],"backdrop":{"query":"chart","dim":0.72}}]};window.__IMAGES__={};window.__LOGO__=null;window.__CAPTIONS__=true;</script>
+<script>window.__PLAN__={"version":"scenes.v1","language":"ar","direction":"rtl","topic":"إعلان من فكرة واحدة","theme":{"name":"Avyra dark","background":"#09090b","surface":"#161618","surfaceRaised":"#27272a","accent":"#b38bf9","positive":"#34d399","warning":"#f59e0b","danger":"#f43e5c","text":"#ffffff","textMuted":"#a1a1aa","displayFont":"Space Grotesk","monoFont":"DejaVu Sans Mono"},"scenes":[{"id":"s2","section":"المشكلة","start":0,"end":6,"narration":"كل مرة كنت بكتب السكريبت بنفسي وبعدين أقعد أظبط الصور لوحدي.","words":[["كل",0,0.4900000000000002],["مرة",0.5499999999999998,1.0300000000000002],["كنت",1.0899999999999999,1.58],["بكتب",1.6399999999999997,2.119999999999999],["السكريبت",2.1799999999999997,2.67],["بنفسي",2.7300000000000004,3.210000000000001],["وبعدين",3.2699999999999996,3.76],["أقعد",3.8200000000000003,4.300000000000001]],"components":[{"kind":"paper","props":{"text":"أول ما شفت الفيديو، حسيت إن حد فاهمني.","attribution":"— علي ناجي","at":0,"typeTo":7}}],"backdrop":{"query":"chart","dim":0.72}}]};window.__IMAGES__={};window.__LOGO__=null;window.__CAPTIONS__=true;</script>
 <script>/* Scene engine prototype. Pure function of t. Contract with the renderer: window.__seek(t), window.__ready. */
 (() => {
 const PLAN = window.__PLAN__;

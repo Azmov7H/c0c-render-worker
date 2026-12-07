@@ -40,7 +40,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
 #stage.paperish::before{background-image:none}
 .psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
-.ptext{font-family:var(--font-type);font-size:42px;line-height:1.65;margin:0;font-weight:400;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
+/* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
+   falls apart. Pulling the tracking in closes them without changing the face. */
+.ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
 .ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
 .psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
