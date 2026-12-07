@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cueEventsForScene, MARK_DELAY, TYPING_SECONDS } from '../src/modules/advertisements/scenes-cues';
+import { cueEventsForScene, MARK_DELAY, renderCueTrack, TYPING_SECONDS } from '../src/modules/advertisements/scenes-cues';
 
 const words = (times: number[]): Array<[string, number, number]> => times.map((t, i) => [`w${i}`, t, t + 0.3]);
 const scene = (components: Array<{ kind: string; props: Record<string, any> }>, times = [0, 1, 2, 3, 4, 5]) => ({
@@ -47,5 +47,35 @@ describe('scene cues land on what the viewer can see', () => {
         const cues = cueEventsForScene(scene([{ kind: 'newspaper', props: { at: 0, stamp: 'x', stampAt: 4 } }]));
         const thunk = cues.find((c) => c.kind === 'thunk');
         expect(thunk!.at).toBeCloseTo(4 + MARK_DELAY, 5);
+    });
+});
+
+describe('the cue track it renders', () => {
+    const rms = (buf: Buffer, from: number, to: number, sampleRate = 44100) => {
+        const start = Math.round(from * sampleRate) * 2;
+        const end = Math.min(Math.round(to * sampleRate) * 2, buf.length);
+        let sum = 0; let n = 0;
+        for (let i = start; i < end; i += 2) { const v = buf.readInt16LE(i) / 32768; sum += v * v; n += 1; }
+        return n ? Math.sqrt(sum / n) : 0;
+    };
+
+    it('sounds where a cue is due and is silent where none is', () => {
+        const events = [
+            { at: 0.2, kind: 'key' as const, gain: 0.5 },
+            { at: 0.24, kind: 'key' as const, gain: 0.5 },
+            { at: 0.9, kind: 'feed' as const, gain: 0.7 },
+            { at: 2.0, kind: 'thunk' as const, gain: 1 },
+        ];
+        const wav = renderCueTrack(events, 3);
+        expect(wav.slice(0, 4).toString()).toBe('RIFF');
+        expect(rms(wav, 0.2, 0.26)).toBeGreaterThan(0.002);
+        expect(rms(wav, 1.2, 1.8)).toBe(0);
+        expect(rms(wav, 2.0, 2.3)).toBeGreaterThan(0.02);
+        expect(rms(wav, 2.6, 3.0)).toBe(0);
+    });
+
+    it('renders the same bytes twice, so a cue pack is reproducible', () => {
+        const events = [{ at: 0.5, kind: 'feed' as const, gain: 0.6 }];
+        expect(renderCueTrack(events, 1).equals(renderCueTrack(events, 1))).toBe(true);
     });
 });

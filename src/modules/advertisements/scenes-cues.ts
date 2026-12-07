@@ -76,3 +76,79 @@ export function cueEventsForScene(scene: CueScene): CueEvent[] {
     }
     return out.sort((a, b) => a.at - b.at);
 }
+
+/**
+ * The cue voices, synthesized here rather than loaded: the pack has to work on a free tier with no
+ * sample library and no third-party audio, so each voice is a few hundred lines of maths.
+ *
+ * - key: a 10ms high-passed noise burst, which is what a key actually sounds like close up.
+ * - feed: 180ms of filtered noise with a low body, the paper moving under the head.
+ * - thunk: an 88Hz body with a 132Hz partial and a noise click, the weight of a stamp or a failure.
+ * - blip: a short sine that confirms a finished line.
+ *
+ * The noise is seeded, so a given cue pack renders to the same bytes every time and a test can hold
+ * the track to a measurement instead of a listen.
+ */
+const NOISE_SEED = 0x9e3779b9;
+
+export function renderCueTrack(events: CueEvent[], seconds: number, sampleRate = 44100): Buffer {
+    const total = Math.max(1, Math.ceil(seconds * sampleRate));
+    const mix = new Float32Array(total);
+    let seed = NOISE_SEED;
+    const noise = () => {
+        // xorshift32: deterministic, cheap, and good enough to read as noise.
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed |= 0;
+        return (seed % 20001) / 10000 - 1;
+    };
+    const put = (at: number, samples: Float32Array) => {
+        const start = Math.round(at * sampleRate);
+        for (let i = 0; i < samples.length; i += 1) {
+            const j = start + i;
+            if (j >= 0 && j < total) mix[j] += samples[i];
+        }
+    };
+    for (const e of events) {
+        if (e.kind === 'key') {
+            const n = Math.round(0.010 * sampleRate); const s = new Float32Array(n);
+            let prev = 0;
+            for (let i = 0; i < n; i += 1) { const x = noise(); s[i] = (x - prev) * e.gain * Math.exp(-260 * i / sampleRate); prev = x; }
+            put(e.at, s);
+        } else if (e.kind === 'feed') {
+            const n = Math.round(0.18 * sampleRate); const s = new Float32Array(n);
+            let lp = 0;
+            for (let i = 0; i < n; i += 1) {
+                const env = Math.sin((Math.PI * i) / n);
+                lp = 0.15 * noise() + 0.85 * lp;
+                s[i] = (lp * 0.8 + Math.sin((2 * Math.PI * 118 * i) / sampleRate) * 0.35) * e.gain * 0.55 * env;
+            }
+            put(e.at, s);
+        } else if (e.kind === 'thunk') {
+            const n = Math.round(0.42 * sampleRate); const s = new Float32Array(n);
+            for (let i = 0; i < n; i += 1) {
+                const env = Math.exp((-7.5 * i) / sampleRate);
+                const body = Math.sin((2 * Math.PI * 88 * i) / sampleRate) + 0.4 * Math.sin((2 * Math.PI * 132 * i) / sampleRate);
+                const click = noise() * Math.exp((-260 * i) / sampleRate) * 0.5;
+                s[i] = (body * 0.42 + click) * e.gain * env;
+            }
+            put(e.at, s);
+        } else {
+            const n = Math.round(0.12 * sampleRate); const s = new Float32Array(n);
+            for (let i = 0; i < n; i += 1) s[i] = e.gain * Math.sin((2 * Math.PI * 660 * i) / sampleRate) * Math.exp((-18 * i) / sampleRate) * 0.35;
+            put(e.at, s);
+        }
+    }
+    let peak = 0;
+    for (let i = 0; i < total; i += 1) peak = Math.max(peak, Math.abs(mix[i]));
+    const scale = peak > 0 ? 0.72 / peak : 1;
+    const data = Buffer.alloc(total * 2);
+    for (let i = 0; i < total; i += 1) {
+        const v = Math.max(-1, Math.min(1, mix[i] * scale));
+        data.writeInt16LE(Math.round(v * 32767), i * 2);
+    }
+    const head = Buffer.alloc(44);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8);
+    head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+    head.writeUInt32LE(sampleRate, 24); head.writeUInt32LE(sampleRate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+    head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    return Buffer.concat([head, data]);
+}
