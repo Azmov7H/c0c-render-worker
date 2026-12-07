@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { deriveTheme, type ThemeTokens } from './scene-theme';
+import { deriveTheme, ensureContrast, type ThemeTokens } from './scene-theme';
 
 /**
  * identity.v1 - the editable brand identity that drives how an animated video
@@ -301,6 +301,14 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     const accent2 = hslToHex((hue + 150) % 360, 0.7, 0.58);
     const background = mixHex(base.palette.background, accent, topic ? 0.1 : 0.06);
     const surface = mixHex(base.palette.surface, accent, topic ? 0.08 : 0.05);
+    // A bad number keeps its own red, because a warning must never read as brand colour. It takes
+    // this channel's chroma and lightness so it sits in the palette instead of being the same
+    // stock red on every channel.
+    const danger = ensureContrast(
+        hslToHex(352, Math.min(0.9, Math.max(0.35, saturation)), Math.min(0.68, Math.max(0.5, lightness))),
+        surface,
+        4.5
+    );
 
     const motion: Identity['motion'] = { ...base.motion, ...feel.motion };
     if (topic) {
@@ -321,6 +329,7 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
             accent,
             accentDim: mixHex(accent, background, 0.78),
             accent2,
+            danger,
         },
         typography: {
             profile: input.language === 'en' ? 'latin' : 'arabic',

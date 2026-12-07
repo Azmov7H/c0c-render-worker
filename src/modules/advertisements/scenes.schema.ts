@@ -88,7 +88,12 @@ const codeProps = z.object({
 });
 const barsProps = z.object({
     growAt: at,
-    rows: z.array(z.object({ label: txt(24), value: z.number().positive().max(1e9), unit: txt(6), tone })).min(2).max(4),
+    // A row without a tone is a plain measurement, not a good or bad one: it draws in the
+    // project's own accent instead of borrowing the semantic red or green.
+    rows: z
+        .array(z.object({ label: txt(24), value: z.number().positive().max(1e9), unit: txt(6), tone: tone.optional() }))
+        .min(2)
+        .max(4),
 });
 const statProps = z.object({ value: txt(14), label: txt(40), at, tone: tone.default('warn') });
 const compareProps = z.object({

@@ -275,11 +275,23 @@ export function deriveFromBase(
         accent = ensureContrast(ensureContrast(fromHsl(bh, S, L0), surface, TARGETS.accent), background, TARGETS.accent);
     }
     // Semantic tones keep their own recognisable hue so good, bad and warn never become brand colour.
+    // They do take the identity's own chroma, so a magenta channel's greens and reds belong to it
+    // instead of every channel sharing one stock palette.
     const hueDist = (a: number, b: number): number => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-    const accentHue = toHsl(accent)[0];
-    const positive = hueDist(accentHue, 152) < 35 ? accent : both(fromHsl(152, 0.62, dark ? 0.55 : 0.34), TARGETS.positive);
-    const warning = both(dark ? fromHsl(38, 0.95, 0.58) : fromHsl(32, 0.9, 0.36), TARGETS.warning);
-    const danger = both(dark ? fromHsl(352, 0.85, 0.62) : fromHsl(0, 0.75, 0.45), TARGETS.danger);
+    const [accentHue, accentSat, accentLight] = toHsl(accent);
+    const toneSat = clamp(accentSat, 0.35, 0.9);
+    const toneLight = (floor: number, ceiling: number): number => clamp(accentLight, floor, ceiling);
+    const positive = hueDist(accentHue, 152) < 35
+        ? accent
+        : both(fromHsl(152, toneSat * 0.9, dark ? toneLight(0.5, 0.66) : toneLight(0.28, 0.4)), TARGETS.positive);
+    const warning = both(
+        dark ? fromHsl(38, toneSat, toneLight(0.52, 0.64)) : fromHsl(32, toneSat, toneLight(0.3, 0.4)),
+        TARGETS.warning
+    );
+    const danger = both(
+        dark ? fromHsl(352, toneSat, toneLight(0.52, 0.66)) : fromHsl(0, toneSat, toneLight(0.32, 0.44)),
+        TARGETS.danger
+    );
     const tokens: ThemeTokens = {
         name: opts.name || `derived-${resolvedMode}${baseOk ? ' ' + baseColor.trim().toUpperCase() : ''}`,
         background,

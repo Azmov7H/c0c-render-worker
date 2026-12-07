@@ -63,7 +63,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .bars{width:100%;display:flex;flex-direction:column;gap:30px;padding-top:30px}
 .blab{font-size:26px;font-weight:700;margin-bottom:10px}
 .btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:inherit}
-.bfill{height:100%;border-radius:12px}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
+.bfill{height:100%;border-radius:12px;background:var(--accent)}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
 .bval{margin-top:10px;font-size:30px;font-weight:800;direction:ltr;text-align:right;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
 /* stat, error, flow, compare, list */
 .statcard{text-align:center;opacity:0;padding:44px 10px;border:2px solid var(--line);border-radius:20px;background:var(--surface)}
@@ -230,7 +230,7 @@ C.code = (props, ctx) => {
 C.bars = (props, ctx) => {
   const box = el('div', 'bars', null); const g = ctx.T(props.growAt);
   const rows = props.rows.map((r, i) => { const row = el('div', 'brow', box); const lab = el('div', 'blab', row); lab.textContent = r.label;
-    const track = el('div', 'btrack', row); const fill = el('div', 'bfill ' + r.tone, track); const val = el('div', 'bval mono ' + r.tone, row); return { r, row, fill, val }; });
+    const track = el('div', 'btrack', row); const fill = el('div', 'bfill' + (r.tone ? ' ' + r.tone : ''), track); const val = el('div', 'bval mono' + (r.tone ? ' ' + r.tone : ''), row); return { r, row, fill, val }; });
   const max = Math.max(...props.rows.map((r) => r.value));
   return { el: box, update(u) { rows.forEach((o, i) => { const pe = ramp(u, g - 0.4 + i * 0.25, 0.45); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
