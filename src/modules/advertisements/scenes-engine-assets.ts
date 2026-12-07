@@ -25,11 +25,16 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .wdot{width:11px;height:11px;border-radius:50%}
 .wdot.r{background:#ff5f57}.wdot.y{background:#febc2e}.wdot.g{background:#28c840}
 .wtitle{flex:1;text-align:center;font-size:13px;letter-spacing:.02em;color:var(--text-muted);font-family:var(--font-mono);direction:ltr}
-.wshot{position:relative;display:block;width:100%;aspect-ratio:16/9;background:#0b0b0b;overflow:hidden}
+/* The screenshot sits inside the window's own gutter on every side, so a crop lands on a straight
+   edge the eye reads as the frame's edge, never a fade between two light greys. */
+.wshot{position:relative;display:block;width:100%;aspect-ratio:16/9;background:var(--surface-raised);overflow:hidden;padding:0 12px 12px}
 /* A window shows a viewport, not a whole document: the screenshot is cropped from the top, so
    the frame reads as a page scrolled to its start rather than a picture with a cut edge. */
 .wshot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
-.wshot::after{content:'';position:absolute;inset:0 auto 0 0;width:26px;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--surface-raised) 96%,transparent),transparent)}
+.wlens{position:absolute;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;
+ box-shadow:0 12px 30px rgba(0,0,0,.55),inset 0 0 24px rgba(0,0,0,.25)}
+.wlens img{position:absolute;display:block;max-width:none}
+.wring{position:absolute;pointer-events:none;opacity:0;transform:rotate(-90deg)}
 .whl{position:absolute;border-radius:3px;opacity:0;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
 .wcur{position:absolute;width:20px;height:20px;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
@@ -361,6 +366,19 @@ C.screen = (props, ctx) => {
   if (src) { const img = document.createElement('img'); img.src = src; img.alt = ''; shot.appendChild(img); }
   else { (window.__SCENES_MISSING__ = window.__SCENES_MISSING__ || []).push(props.query); shot.style.height = '300px'; }
   const hl = el('div', 'whl', shot); const cur = el('div', 'wcur', shot);
+  // The lens magnifies the same picture it sits on: a second copy of the image inside a round window,
+  // translated so the point under the lens centre is the point the lens shows.
+  const lens = props.lens ? el('div', 'wlens', shot) : null;
+  const lensImg = lens ? document.createElement('img') : null;
+  if (lens && src) { lensImg.src = src; lensImg.alt = ''; lens.appendChild(lensImg); }
+  const ring = props.lens ? el('div', 'wring', shot) : null;
+  if (ring) { const ns2 = 'http://www.w3.org/2000/svg'; const svg2 = document.createElementNS(ns2, 'svg');
+    svg2.setAttribute('viewBox', '0 0 100 100'); svg2.style.width = '100%'; svg2.style.height = '100%';
+    const c2 = document.createElementNS(ns2, 'circle'); c2.setAttribute('cx', '50'); c2.setAttribute('cy', '50'); c2.setAttribute('r', '47');
+    c2.setAttribute('fill', 'none'); c2.setAttribute('stroke', 'currentColor'); c2.setAttribute('stroke-width', '3.2');
+    c2.setAttribute('stroke-linecap', 'round'); c2.setAttribute('pathLength', '100');
+    svg2.appendChild(c2); ring.appendChild(svg2); ring.style.color = 'color-mix(in srgb, var(--accent) 85%, white)';
+    ring._c = c2; }
   cur.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 2 L4 19 L9 14 L12.5 21 L15.5 19.5 L12 12.5 L18 12 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   const t0 = ctx.T(props.at);
   const hov = props.hover || { x: 32, y: 44, w: 42, h: 9, at: props.at };
@@ -401,6 +419,21 @@ C.screen = (props, ctx) => {
     hl.style.left = hov.x + '%'; hl.style.top = hov.y + '%'; hl.style.width = hov.w + '%'; hl.style.height = hov.h + '%';
     // The line lights up only once the pointer is on it, never before it arrives.
     hl.style.opacity = ramp(u, hAt + 0.62, 0.35) * 0.9;
+    if (lens && props.lens && shot.clientWidth) {
+      const L = props.lens; const sw = shot.clientWidth, sh = shot.clientHeight;
+      const lw = (L.r * 2 / 100) * sw; const cx2 = (L.x / 100) * sw, cy2 = (L.y / 100) * sh;
+      const appear = ramp(u, hAt + 0.9, 0.5);
+      lens.style.width = lw + 'px'; lens.style.height = lw + 'px';
+      lens.style.left = (cx2 - lw / 2) + 'px'; lens.style.top = (cy2 - lw / 2) + 'px';
+      lens.style.opacity = appear; lens.style.transform = 'scale(' + (0.72 + 0.28 * eBack(appear)).toFixed(3) + ')';
+      const z = L.zoom * (1 + 0.06 * ramp(u, hAt + 1.6, 2.2));
+      lensImg.style.width = (sw * z) + 'px'; lensImg.style.height = 'auto';
+      lensImg.style.left = (lw / 2 - (L.x / 100) * sw * z) + 'px';
+      lensImg.style.top = (lw / 2 - (L.y / 100) * sh * z) + 'px';
+      if (ring) { const draw = ramp(u, hAt + 1.05, 0.7); ring.style.left = (cx2 - lw / 2 - 9) + 'px'; ring.style.top = (cy2 - lw / 2 - 9) + 'px';
+        ring.style.width = (lw + 18) + 'px'; ring.style.height = (lw + 18) + 'px'; ring.style.opacity = draw > 0 ? 0.95 : 0;
+        if (ring._c) ring._c.setAttribute('stroke-dasharray', (100 * eOut(draw)).toFixed(1) + ' 200'); }
+    }
   } };
 };
 /* ---------- scenes ---------- */

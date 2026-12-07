@@ -114,6 +114,8 @@ const screenProps = z.object({
     at,
     /** The line the cursor crosses, in percent of the screenshot box. Absent sweeps the middle third. */
     hover: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), w: z.number().min(4).max(100), h: z.number().min(2).max(100), at }).optional(),
+    /** A magnifier over a region of the same screenshot: centre and radius in percent of the shot. */
+    lens: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100), r: z.number().min(4).max(40), zoom: z.number().min(1.2).max(4).default(2.2), at }).optional(),
 });
 const paperProps = z.object({
     /** The quote itself: one or two printed lines. */
