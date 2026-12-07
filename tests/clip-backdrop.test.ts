@@ -45,6 +45,7 @@ const plan = (backdrop: Record<string, unknown>) => ({
 describe('clip backdrop', () => {
     it('accepts only an https clip on the stock host', () => {
         expect(isClipUrl('https://cdn.pixabay.com/video/2024/01/01/1-2_large.mp4')).toBe(true);
+        expect(isClipUrl('https://res.cloudinary.com/demo/video/upload/stock-1.mp4')).toBe(true);
         expect(isClipUrl('http://cdn.pixabay.com/video/1.mp4')).toBe(false);
         expect(isClipUrl('https://evil.example/1.mp4')).toBe(false);
         expect(isClipUrl('https://cdn.pixabay.com.evil.example/1.mp4')).toBe(false);
@@ -52,7 +53,7 @@ describe('clip backdrop', () => {
     });
 
     it('is part of a scene backdrop, and refuses a clip from anywhere else', () => {
-        const ok = validateScenesProject(plan({ query: 'q', dim: 0.7, clipUrl: 'https://cdn.pixabay.com/video/1.mp4' }));
+        const ok = validateScenesProject(plan({ query: 'q', dim: 0.7, clipUrl: 'https://res.cloudinary.com/demo/video/upload/stock-1.mp4' }));
         expect(ok.ok).toBe(true);
         const bad = validateScenesProject(plan({ query: 'q', dim: 0.7, clipUrl: 'https://evil.example/1.mp4' }));
         expect(bad.ok).toBe(false);
@@ -60,7 +61,7 @@ describe('clip backdrop', () => {
 
     it('draws the clip over the photo and reports when a seek has settled', async () => {
         const parsed = validateScenesProject(
-            plan({ query: 'q', dim: 0.7, clipUrl: 'https://cdn.pixabay.com/video/1.mp4' })
+            plan({ query: 'q', dim: 0.7, clipUrl: 'https://res.cloudinary.com/demo/video/upload/stock-1.mp4' })
         );
         if (!parsed.ok) throw new Error(parsed.errors.join('; '));
         const html = renderScenesHtml(parsed.project, {
@@ -99,7 +100,7 @@ describe('clip backdrop', () => {
                 settled: true,
                 exists: true,
                 muted: true,
-                source: 'https://cdn.pixabay.com/video/1.mp4',
+                source: 'https://res.cloudinary.com/demo/video/upload/stock-1.mp4',
                 photoBehind: true,
             });
         } finally {

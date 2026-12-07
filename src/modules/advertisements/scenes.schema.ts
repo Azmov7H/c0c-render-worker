@@ -1,5 +1,6 @@
 import { z } from 'zod/v3';
 
+import { isAllowedAssetUrl } from './advertisements.constants';
 import { themeTokensSchema } from './scene-theme';
 
 /**
@@ -29,9 +30,14 @@ export const SCENE_COMPONENT_KINDS = [
 ] as const;
 
 /** The section labels the planner may use. They are the script's own section names. */
-/** The only host a scene may play a clip from: the one the platform stores stock clips on. */
+/**
+ * Where a scene may play a clip from: the platform's own asset hosts, because a stock clip is stored
+ * before a render uses it and the terms forbid hotlinking, plus the clip host itself so a stored
+ * copy is not the only shape a plan can carry.
+ */
 const CLIP_HOSTS = ['cdn.pixabay.com'];
 export const isClipUrl = (value: string): boolean => {
+    if (isAllowedAssetUrl(value)) return true;
     try {
         const url = new URL(value);
         return url.protocol === 'https:' && CLIP_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith('.' + host));
