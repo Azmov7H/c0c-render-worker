@@ -28,37 +28,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .ntitle{font-weight:700;font-size:19px;color:var(--text)}
 .nbody{font-size:15px;line-height:1.45;color:var(--text-muted)}
 .stampbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
-.stamp{display:inline-block;padding:14px 30px;border:5px solid currentColor;border-radius:10px;font-family:var(--font-print);
- font-size:64px;font-weight:700;letter-spacing:.06em;transform-origin:50% 50%;opacity:0;
- color:color-mix(in srgb,var(--danger) 88%,#7a0d0d);text-shadow:0 0 1px currentColor}
-.stamp.good{color:color-mix(in srgb,var(--positive, #2ea043) 88%,#0d5a24)}
-.stamp.warn{color:color-mix(in srgb,var(--warning) 88%,#6b4b00)}
-.stamp::after{content:'';position:absolute;inset:-2px;border-radius:12px;pointer-events:none;
- background:repeating-linear-gradient(38deg,color-mix(in srgb,var(--surface) 22%,transparent) 0 2px,transparent 2px 7px);opacity:.55}
-.screen{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
-.win{position:relative;width:780px;max-width:92%;border-radius:11px;overflow:hidden;background:var(--surface-raised);
- box-shadow:0 26px 54px rgba(0,0,0,.6),0 0 0 1px color-mix(in srgb,var(--text) 13%,transparent)}
-.wbar{display:flex;align-items:center;gap:9px;height:36px;padding:0 14px;background:color-mix(in srgb,var(--surface) 78%,#000 22%)}
-.wdot{width:11px;height:11px;border-radius:50%}
-.wdot.r{background:#ff5f57}.wdot.y{background:#febc2e}.wdot.g{background:#28c840}
-.wtitle{flex:1;text-align:center;font-size:13px;letter-spacing:.02em;color:var(--text-muted);font-family:var(--font-mono);direction:ltr}
-/* The screenshot sits inside the window's own gutter on every side, so a crop lands on a straight
-   edge the eye reads as the frame's edge, never a fade between two light greys. */
-.wshot{position:relative;display:block;width:100%;aspect-ratio:16/9;background:var(--surface-raised);overflow:hidden;padding:0 12px 12px}
-/* A window shows a viewport, not a whole document: the screenshot is cropped from the top, so
-   the frame reads as a page scrolled to its start rather than a picture with a cut edge. */
-.wshot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
-/* A lens shows only what it magnifies: the disc is opaque, its interior is a circular clip, and the
-   copy inside it is placed so the point under the centre of the disc is the point the disc shows. */
-.wlens{position:absolute;z-index:3;border-radius:50%;overflow:hidden;opacity:0;pointer-events:none;isolation:isolate;
- background:var(--surface-raised);box-shadow:0 9px 22px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.30)}
-/* The copy is cropped exactly the way the window crops its own picture, so a point at the same
-   fraction of both is the same point of the page. Fill would stretch the crop and drift the centre. */
-.wlens img{position:absolute;display:block;max-width:none;object-fit:cover;object-position:top center}
-.wring{position:absolute;z-index:4;pointer-events:none;opacity:0;transform:rotate(-90deg)}
-.wshot > img{position:relative;z-index:0}
-.whl{position:absolute;border-radius:3px;opacity:0;z-index:1;background:color-mix(in srgb,var(--accent) 24%,transparent);border:1px solid color-mix(in srgb,var(--accent) 62%,transparent)}
-.wcur{position:absolute;width:20px;height:20px;opacity:0;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+/* A stamp is ink, not a line: a filled translucent wash with the word knocked out of it, coverage
+   that varies across the face, and edges that break where the rubber did not press. */
+.stampwrap{display:block;transform-origin:50% 50%;opacity:0}
+.stampwrap.bad{color:color-mix(in srgb,var(--danger) 74%,#4a0808)}
+.stampwrap.good{color:color-mix(in srgb,var(--positive,#2ea043) 76%,#0b3b1c)}
+.stampwrap.warn{color:color-mix(in srgb,var(--warning) 78%,#4a3300)}
+.stampsvg{display:block;overflow:visible}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
  position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
@@ -489,13 +465,62 @@ C.notification = (props, ctx) => {
   } };
 };
 C.stamp = (props, ctx) => {
-  const box = el('div', 'stampbox', null); const st = el('div', 'stamp ' + props.tone, box); st.textContent = props.text;
+  const ns = 'http://www.w3.org/2000/svg';
+  // One shared ink filter: turbulence pushes the edge about, and a second finer noise eats the
+  // coverage unevenly, so the face is heavy in places and thin in others the way ink is.
+  if (!document.getElementById('ink-rough')) {
+    const holder = document.createElementNS(ns, 'svg'); holder.setAttribute('width', '0'); holder.setAttribute('height', '0'); holder.style.position = 'absolute';
+    const defs = document.createElementNS(ns, 'defs');
+    const f = document.createElementNS(ns, 'filter'); f.setAttribute('id', 'ink-rough');
+    f.setAttribute('x', '-10%'); f.setAttribute('y', '-14%'); f.setAttribute('width', '120%'); f.setAttribute('height', '128%');
+    const t1 = document.createElementNS(ns, 'feTurbulence'); t1.setAttribute('type', 'fractalNoise');
+    t1.setAttribute('baseFrequency', '0.04'); t1.setAttribute('numOctaves', '3'); t1.setAttribute('seed', '9'); t1.setAttribute('result', 'n');
+    const d1 = document.createElementNS(ns, 'feDisplacementMap'); d1.setAttribute('in', 'SourceGraphic'); d1.setAttribute('in2', 'n');
+    d1.setAttribute('scale', '8'); d1.setAttribute('xChannelSelector', 'R'); d1.setAttribute('yChannelSelector', 'G'); d1.setAttribute('result', 'rough');
+    const t2 = document.createElementNS(ns, 'feTurbulence'); t2.setAttribute('type', 'fractalNoise');
+    t2.setAttribute('baseFrequency', '0.8'); t2.setAttribute('numOctaves', '2'); t2.setAttribute('seed', '4'); t2.setAttribute('result', 'g');
+    const cm = document.createElementNS(ns, 'feColorMatrix'); cm.setAttribute('in', 'g'); cm.setAttribute('type', 'matrix');
+    // Mostly opaque with occasional thin patches: heavy sandpaper grain reads as noise, not ink.
+    cm.setAttribute('values', '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.5 1.32');
+    const cp = document.createElementNS(ns, 'feComposite'); cp.setAttribute('in', 'rough'); cp.setAttribute('in2', 'cm'); cp.setAttribute('operator', 'in');
+    [t1, d1, t2, cm, cp].forEach((node) => f.appendChild(node));
+    defs.appendChild(f); holder.appendChild(defs); document.body.appendChild(holder);
+  }
+  const box = el('div', 'stampbox', null); const wrap = el('div', 'stampwrap ' + props.tone, box);
+  const uid = 'inkcut' + ((window.__INKCUT__ = (window.__INKCUT__ || 0) + 1));
+  const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 340 160');
+  svg.setAttribute('class', 'stampsvg'); svg.style.width = '340px'; svg.style.height = '160px';
+  const defs = document.createElementNS(ns, 'defs');
+  const mask = document.createElementNS(ns, 'mask'); mask.setAttribute('id', uid);
+  mask.setAttribute('maskUnits', 'userSpaceOnUse'); mask.setAttribute('x', '0'); mask.setAttribute('y', '0');
+  mask.setAttribute('width', '340'); mask.setAttribute('height', '160');
+  const mrect = document.createElementNS(ns, 'rect'); mrect.setAttribute('x', '0'); mrect.setAttribute('y', '0');
+  mrect.setAttribute('width', '340'); mrect.setAttribute('height', '160'); mrect.setAttribute('fill', '#fff');
+  const mtext = document.createElementNS(ns, 'text'); mtext.setAttribute('x', '170'); mtext.setAttribute('y', '106');
+  mtext.setAttribute('text-anchor', 'middle'); mtext.setAttribute('fill', '#000');
+  mtext.setAttribute('font-family', 'var(--font-print)'); mtext.setAttribute('font-size', '66'); mtext.setAttribute('font-weight', '700');
+  mtext.textContent = props.text;
+  mask.appendChild(mrect); mask.appendChild(mtext); defs.appendChild(mask); svg.appendChild(defs);
+  const g = document.createElementNS(ns, 'g'); g.setAttribute('filter', 'url(#ink-rough)');
+  // The paper impression: a faint pale mark under the ink where the stamp pressed the sheet.
+  const press = document.createElementNS(ns, 'rect');
+  press.setAttribute('x', '15'); press.setAttribute('y', '20'); press.setAttribute('width', '312'); press.setAttribute('height', '124');
+  press.setAttribute('rx', '10'); press.setAttribute('fill', '#fff'); press.setAttribute('opacity', '0.05');
+  const wash = document.createElementNS(ns, 'rect');
+  wash.setAttribute('x', '14'); wash.setAttribute('y', '18'); wash.setAttribute('width', '312'); wash.setAttribute('height', '124');
+  wash.setAttribute('rx', '10'); wash.setAttribute('fill', 'currentColor'); wash.setAttribute('opacity', '0.9');
+  wash.setAttribute('mask', 'url(#' + uid + ')');
+  const inner = document.createElementNS(ns, 'rect');
+  inner.setAttribute('x', '26'); inner.setAttribute('y', '30'); inner.setAttribute('width', '288'); inner.setAttribute('height', '100');
+  inner.setAttribute('rx', '6'); inner.setAttribute('fill', 'none'); inner.setAttribute('stroke', 'currentColor');
+  inner.setAttribute('stroke-width', '3'); inner.setAttribute('opacity', '0.9'); inner.setAttribute('mask', 'url(#' + uid + ')');
+  g.appendChild(press); g.appendChild(wash); g.appendChild(inner); svg.appendChild(g); wrap.appendChild(svg);
   const t = ctx.T(props.at);
   return { el: box, fit: [], update(u) {
-    const p = ramp(u, t - 0.12, 0.3);
-    st.style.opacity = Math.min(1, p * 1.7);
-    const sc = p < 1 ? 1.5 - 0.5 * eOut(p) : 1;
-    st.style.transform = 'rotate(-9deg) scale(' + sc.toFixed(3) + ')';
+    const p = ramp(u, t - 0.12, 0.32);
+    wrap.style.opacity = Math.min(1, p * 1.5);
+    const sc = p < 1 ? 1.42 - 0.42 * eOut(p) : 1;
+    wrap.style.transform = 'rotate(-4deg) scale(' + sc.toFixed(3) + ')';
     // The impact shakes the frame for a quarter of a second, decaying, then the stage is left alone.
     const sh = ramp(u, t + 0.12, 0.28);
     if (sh > 0 && sh < 1) { const amp = 7 * (1 - sh) * Math.sin(sh * Math.PI * 6); root.style.transform = 'translate(' + amp.toFixed(2) + 'px,' + (amp * 0.35).toFixed(2) + 'px)'; }
