@@ -117,7 +117,14 @@ export const sceneSchema = z
         words: z.array(sceneWordSchema).min(1).max(MAX_SCENE_WORDS),
         components: z.array(sceneComponentSchema).min(1).max(MAX_COMPONENTS_PER_SCENE),
         /** Hybrid style only, on story or summary scenes. Never on a diagram scene. */
-        backdrop: z.object({ query: txt(60), dim: z.number().min(0.55).max(0.9).default(0.72) }).optional(),
+        backdrop: z
+            .object({
+                query: txt(60),
+                dim: z.number().min(0.55).max(0.9).default(0.72),
+                /** The source line drawn at the bottom of the frame. Set by the platform from the photo's own record, never by the planner. */
+                credit: txt(120).optional(),
+            })
+            .optional(),
     })
     .refine((scene) => scene.end - scene.start >= SCENE_MIN_SECONDS && scene.end - scene.start <= SCENE_MAX_SECONDS, {
         message: `scene duration must be ${SCENE_MIN_SECONDS}-${SCENE_MAX_SECONDS}s`,
