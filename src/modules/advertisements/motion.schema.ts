@@ -6,6 +6,7 @@ import {
     AD_TYPOGRAPHY_PROFILES,
     AD_VISUAL_STYLES,
     MAX_KEYFRAMES_PER_LAYER,
+    MAX_LAYER_Z,
     MAX_LAYERS_PER_SCENE,
     MAX_MOTION_SCENES,
     MAX_SCENE_DURATION_SECONDS,
@@ -219,7 +220,7 @@ export const motionLayerSchema = z
     .object({
         id: z.string().min(1).max(64),
         type: motionLayerTypeSchema,
-        z: z.number().int().min(0).max(30),
+        z: z.number().int().min(0).max(MAX_LAYER_Z),
         text: z.string().max(MAX_TEXT_LENGTH).optional(),
         role: motionRoleSchema.optional(),
         assetRef: objectId.optional(),
@@ -283,6 +284,13 @@ export const motionSceneSchema = z
         }).default({}),
         /** A4-M — per-scene explanation of the chosen visual and sound cues. */
         directionNotes: sceneDirectionSchema.optional(),
+        /**
+         * The attribution line the photo in this scene has to carry, assembled by
+         * the planner. Drawn small in the bottom corner so a stock photo is
+         * credited on the frame itself. Absent when the scene has no stock photo,
+         * or the photo the project owns needs no credit.
+         */
+        imageCredit: z.string().max(120).optional(),
     })
     .superRefine((scene, ctx) => {
         const ids = new Set<string>();
@@ -307,7 +315,7 @@ export const motionProjectSchema = z
         direction: z.enum(AD_DIRECTIONS),
         audioAnalysisRef: z
             .object({
-                totalDurationSec: z.number().min(0.1).max(600),
+                totalDurationSec: z.number().min(0.1),
                 durationSource: z.enum(['probe', 'fallback']),
             })
             .optional(),
@@ -432,7 +440,7 @@ export const audioAnalysisSegmentSchema = z.object({
 });
 
 export const audioAnalysisSchema = z.object({
-    totalDurationSec: z.number().min(0.1).max(600),
+    totalDurationSec: z.number().min(0.1),
     durationSource: z.enum(['probe', 'fallback']),
     segments: z.array(audioAnalysisSegmentSchema).min(1).max(MAX_MOTION_SCENES),
     wordTimings: z

@@ -59,6 +59,8 @@ export const MAX_AD_IMAGES = 4;
  */
 export const MAX_MOTION_SCENES = 120;
 export const MAX_LAYERS_PER_SCENE = 24;
+/** Highest allowed stacking index for a layer; `motionLayerSchema` enforces it. */
+export const MAX_LAYER_Z = 30;
 export const MAX_KEYFRAMES_PER_LAYER = 20;
 export const MAX_TEXT_LENGTH = 500;
 export const MIN_SCENE_DURATION_SECONDS = 0.5;

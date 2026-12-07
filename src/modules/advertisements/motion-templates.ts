@@ -14,7 +14,7 @@ export interface TemplateStyle {
     id: string;
     palette: { background: string; accent: string; text: string; muted: string };
     cardShape: 'pill' | 'rounded' | 'square';
-    feel: 'calm' | 'snappy' | 'bouncy';
+    feel: 'calm' | 'snappy' | 'bouncy' | 'crisp';
     fontWeight: 600 | 700 | 800;
 }
 
@@ -67,6 +67,9 @@ const FEEL = {
     calm: { ring: 'fade', icon: 'fade', label: 'fade', head: 'rise', chip: 'rise', stagger: 0.55, pulse: 'none' },
     snappy: { ring: 'scale', icon: 'scale', label: 'slide-start', head: 'slide-start', chip: 'slide-start', stagger: 0.3, pulse: 'none' },
     bouncy: { ring: 'pop', icon: 'pop', label: 'pop', head: 'pop', chip: 'pop', stagger: 0.38, pulse: 'pulse' },
+    // Explainer motion: everything arrives promptly and settles, with no overshoot. It exists so an
+    // educational video does not move exactly like the no-purpose fallback.
+    crisp: { ring: 'slide-up', icon: 'blur', label: 'fade', head: 'rise', chip: 'rise', stagger: 0.36, pulse: 'none' },
 } as const;
 const RADIUS = { pill: 50, rounded: 20, square: 2 } as const;
 
