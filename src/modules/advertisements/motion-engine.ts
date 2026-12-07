@@ -232,7 +232,9 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         // composer's width estimate comes up short, wrapping would break the word
         // and strand an orphan letter (e.g. a lone "ي") on the next line.
         const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
-        return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${fontSize} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
+        const fit = text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1;
+        const sized = Math.round(fontSize * fit);
+        return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
         const background = style.background ?? '#5D61EF';
@@ -252,19 +254,40 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     return '';
 };
 
+/**
+ * A decorative shape is an accent, never a slab. A plan that asks for half the frame gets a chip instead: without
+ * this a single shape layer paints an opaque rectangle over the photograph and the video reads as broken.
+ */
+const SHAPE_MAX_EXTENT_PCT = 24;
+const SHAPE_MAX_OPACITY = 0.3;
+/**
+ * The band the captions occupy, measured from the top of the frame. Text layers are kept out of it, because a long
+ * hook grows out of its own box and lands on the caption line otherwise.
+ */
+const CAPTION_BAND_TOP_PCT = 70;
+let captionBandActive = false;
+
 const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
     const style = layer.style ?? {};
-    const opacity = clamp(style.opacity ?? 1, 0, 1);
-    const overflow = layer.type === 'text' ? 'visible' : 'hidden';
-    const radius = layer.type === 'image' ? '18px' : '0';
+    const isShape = layer.type === 'shape';
+    const opacity = isShape
+        ? Math.min(clamp(style.opacity ?? 1, 0, 1), SHAPE_MAX_OPACITY)
+        : clamp(style.opacity ?? 1, 0, 1);
+    const width = isShape ? Math.min(layer.position.width, SHAPE_MAX_EXTENT_PCT) : layer.position.width;
+    const wantedHeight = isShape ? Math.min(layer.position.height, SHAPE_MAX_EXTENT_PCT) : layer.position.height;
+    const height = layer.type === 'text' && captionBandActive
+        ? Math.min(wantedHeight, Math.max(6, CAPTION_BAND_TOP_PCT - layer.position.y))
+        : wantedHeight;
+    const overflow = 'hidden';
+    const radius = layer.type === 'image' ? '18px' : isShape ? '14px' : '0';
     // A box that starts at x with width w must end inside the frame. A model-written layer at x 50 / width 80 would
-    // run past the edge and clip its text, so the box is moved back inside; size is never changed.
-    const left = clamp(layer.position.x, 0, Math.max(0, 100 - layer.position.width));
-    const top = clamp(layer.position.y, 0, Math.max(0, 100 - layer.position.height));
+    // run past the edge and clip its text, so the box is moved back inside.
+    const left = clamp(layer.position.x, 0, Math.max(0, 100 - width));
+    const top = clamp(layer.position.y, 0, Math.max(0, 100 - height));
     return [
         `<div class="ad-layer" data-layer="${escapeHtml(layer.id)}"`,
         ` style="inset-inline-start:${left}%;top:${top}%;`,
-        `width:${layer.position.width}%;height:${layer.position.height}%;`,
+        `width:${width}%;height:${height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
         layerContent(layer, language),
         '</div>',
@@ -509,33 +532,30 @@ const PLAYER_SCRIPT = String.raw`
   }
 
   var captionNode = document.getElementById('ad-captions');
+  var captionLine = document.getElementById('ad-caption-line');
+  var captionProgress = document.getElementById('ad-caption-progress');
   var captionList = window.__AD_CAPTIONS__ || [];
   var captionShown = -2;
-  var captionWord = -2;
   function applyCaption(time) {
-    if (!captionNode) return;
+    if (!captionNode || !captionLine) return;
     var idx = -1;
     for (var c = 0; c < captionList.length; c += 1) {
       if (time >= captionList[c].startSec && time < captionList[c].endSec) { idx = c; break; }
     }
     if (idx < 0) {
-      if (captionShown !== -1) { captionNode.innerHTML = ''; captionNode.style.opacity = '0'; captionShown = -1; captionWord = -2; }
+      if (captionShown !== -1) { captionLine.textContent = ''; captionNode.style.opacity = '0'; captionShown = -1; }
       return;
     }
     var cap = captionList[idx];
-    var parts = cap.text.split(' ');
-    var p = (time - cap.startSec) / Math.max(cap.endSec - cap.startSec, 0.001);
-    var wi = Math.min(parts.length - 1, Math.floor(p * parts.length));
-    if (captionShown !== idx || captionWord !== wi) {
-      captionNode.innerHTML = parts.map(function (w, k) {
-        var s = document.createElement('span');
-        s.textContent = w;
-        return '<span class="' + (k === wi ? 'hl' : '') + '">' + s.innerHTML + '</span>';
-      }).join(' ');
+    var p = Math.min(1, Math.max(0, (time - cap.startSec) / Math.max(cap.endSec - cap.startSec, 0.001)));
+    // The line is one shaped run of text: wrapping a single word in a span breaks the cursive joining on both
+    // edges, which is what made a word look cut in half. Sync is shown by the underline instead.
+    if (captionShown !== idx) {
+      captionLine.textContent = cap.text;
       captionNode.style.opacity = '1';
       captionShown = idx;
-      captionWord = wi;
     }
+    if (captionProgress) captionProgress.style.transform = 'scaleX(' + p.toFixed(4) + ')';
   }
 
   var introSec = window.__AD_INTRO__ || 0;
@@ -711,11 +731,14 @@ const identityCss = (identity: Identity): string => {
   .ad-intro-bar { position: absolute; left: 50%; top: 59%; width: 192px; height: 8px; margin-left: -96px; border-radius: 4px; background: ${p.accent}; transform: scaleX(0); }
   .ad-progress-track { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 997; background: ${p.line}; }
   .ad-progress { width: 100%; height: 100%; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
-  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  .ad-captions .hl { color: #ffffff; }`;
+  .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); background: rgba(0,0,0,0.68); border-radius: 0.3em; padding: 0.28em 0.5em; }
+  #ad-caption-line { display: block; }
+  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: ${p.accent}; transform-origin: center center; transform: scaleX(0); }`;
 };
 
 export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOptions): string => {
+    // Captions own the bottom band: when they are on, scene text is kept out of it.
+    captionBandActive = Boolean(options.captions && options.captions.length > 0);
     // A4-M — preview and worker share this seam. The persisted direction is
     // applied to the stored composition at render time without changing its
     // hash, so a queued render cannot silently ignore reviewer direction.
@@ -750,7 +773,9 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const captions = shiftedCaptions.length
         ? JSON.stringify(shiftedCaptions).replace(/</g, '\\u003c')
         : null;
-    const captionLayer = captions ? `<div id="ad-captions" class="ad-captions" aria-live="off"></div>` : '';
+    const captionLayer = captions
+        ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div><div id="ad-caption-progress"></div></div>`
+        : '';
 
     return `<!doctype html>
 <html lang="${escapeHtml(lang)}" dir="${directedScenes.direction}">
@@ -768,14 +793,15 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
-  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.95), 0 0 22px rgba(0,0,0,0.8), 0 0 48px rgba(0,0,0,0.6); background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.28) 55%, rgba(0,0,0,0) 80%); }
+  .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0.62) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.12) 82%, rgba(0,0,0,0) 95%); }
   .ad-shape, .ad-line { width: 100%; height: 100%; }
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
   .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
   .ad-captions { position: absolute; left: 10%; right: 10%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.72); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: rgba(0,0,0,0.55); border-radius: 0.3em; padding: 0.28em 0.5em; }
-  .ad-captions .hl { color: #ffffff; }
+  #ad-caption-line { display: block; }
+  #ad-caption-progress { position: absolute; left: 0.5em; right: 0.5em; bottom: 0.1em; height: 0.07em; border-radius: 1em; background: #ffffff; transform-origin: center center; transform: scaleX(0); }
 ${identity ? identityCss(identity) : ''}
   @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
 </style>
