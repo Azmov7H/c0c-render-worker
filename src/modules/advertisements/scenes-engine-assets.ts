@@ -29,7 +29,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
-.credit{position:absolute;left:32px;right:32px;bottom:18px;text-align:center;font-size:18px;font-weight:600;color:#fff;opacity:.88;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:2}
+.credit{position:absolute;left:32px;right:32px;bottom:18px;text-align:center;font-size:18px;font-weight:600;color:#fff;opacity:.88;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
@@ -254,7 +254,7 @@ C.list = (props, ctx) => {
 };
 /* ---------- scenes ---------- */
 const scenes = PLAN.scenes.map((sc, idx) => {
-  const bd = el('div', 'bd', root); if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; const shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.credit) { const cr = el('div', 'credit', bd); cr.textContent = sc.backdrop.credit; } } else bd.style.display = 'none';
+  const bd = el('div', 'bd', root); if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; const shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
@@ -267,7 +267,9 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', sceneEl), update() {} }; }
     const inst = draw(c.props, ctx); sceneEl.appendChild(inst.el); return inst;
   });
-  return { sc, sceneEl, bd, hasBd: bd.style.display !== 'none', comps, idx };
+  // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
+  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
+  return { sc, sceneEl, bd, cr, hasBd: bd.style.display !== 'none', comps, idx };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4;
@@ -277,10 +279,10 @@ function seek(t) {
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
     const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
-    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = \`scale(\${1.04 + 0.06 * (u / dur)})\`; } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
+    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); s.bd.firstElementChild.style.transform = ''; s.bd.style.transform = \`scale(\${1.04 + 0.06 * (u / dur)})\`; } s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) scale(\${1 - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   counter.textContent = AR(String(active.idx + 1).padStart(2, '0')) + '/' + AR(String(scenes.length).padStart(2, '0'));
