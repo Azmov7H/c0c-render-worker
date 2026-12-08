@@ -11,10 +11,15 @@ const timings = [
 ];
 
 describe('caption line windows', () => {
-    it('come from the spoken words, not from an even share of the segment', () => {
-        const [line] = buildCaptionChunks(segments, timings);
-        expect(line.startSec).toBe(10.1);
-        expect(line.endSec).toBe(13.7);
+    it('come from the spoken words, and end on the pause between them', () => {
+        const chunks = buildCaptionChunks(segments, timings);
+        // The speaker pauses for 1.4 s between اثنان and ثلاثة, which is where the line ends, so the
+        // two words either side of the pause are never drawn as one line.
+        expect(chunks.map((chunk) => chunk.text)).toEqual(['واحد اثنان', 'ثلاثة أربعة']);
+        expect(chunks[0].startSec).toBe(10.1);
+        expect(chunks[0].endSec).toBe(11.2);
+        expect(chunks[1].startSec).toBe(12.6);
+        expect(chunks[1].endSec).toBe(13.7);
     });
 
     it('fall back to the even share when no timing was supplied', () => {
