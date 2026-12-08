@@ -252,7 +252,7 @@ const shapeRadius = (layer: MotionLayer): string => {
     }
 };
 
-const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+const layerContent = (layer: MotionLayer, direction: MotionScene['direction']): string => {
     const style = layer.style ?? {};
     if (layer.type === 'image') {
         const url = escapeHtml(layer.assetUrl ?? '');
@@ -263,19 +263,37 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         const color = style.color ?? '#ffffff';
         const fontSize = roleFontSize(layer);
         const weight = Math.max(style.fontWeight ?? (layer.role === 'headline' ? 800 : 500), layer.role === 'body' || layer.role === 'caption' ? 700 : 0);
-        const align = language === 'ar' ? 'right' : 'left';
+        // Alignment follows the scene's direction, not its language: any right-to-left locale
+        // (Arabic today, Hebrew or Persian tomorrow) lays a text run out from the right edge inwards
+        // through this one rule, and no position has to be mirrored by hand.
+        const align = direction === 'rtl' ? 'right' : 'left';
         const text = String(layer.text ?? '');
+        const run = layer.words && layer.words.length > 0 ? layer.words : null;
         // A single-word layer (a kinetic headline token) must never wrap: when the
         // composer's width estimate comes up short, wrapping would break the word
         // and strand an orphan letter (e.g. a lone "ي") on the next line.
-        const wrap = /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
+        const wrap = run ? '' : /\s/u.test(text.trim()) ? '' : 'white-space:nowrap;';
         // The plan's font sizes are written for a headline that fits two lines. A longer hook shrinks
         // instead of growing out of its box, and a title never exceeds the frame.
-        const titleFit = layer.role === 'headline'
+        const titleFit = run
+            ? 1
+            : layer.role === 'headline'
             ? (text.length > 44 ? Math.max(0.58, 44 / text.length) : 1)
             : (text.length > 150 ? 0.7 : text.length > 100 ? 0.85 : 1);
         const sized = Math.round(Math.min(fontSize * titleFit, layer.role === 'headline' ? 78 : fontSize));
-        return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${escapeHtml(text)}</div>`;
+        // A word run stays one inline flow: the browser places the words, so no two of them can
+        // overlap however wrong an advance-width estimate is, and an RTL run reads right to left
+        // from the right edge because the box is right-aligned. Each word is a span the seek loop
+        // fades in at its own time.
+        const inner = run
+            ? run
+                  .map(
+                      (word) =>
+                          `<span class="ad-word" data-at="${word.at}"${word.color ? ` style="color:${escapeHtml(word.color)}"` : ''}>${escapeHtml(word.text)}</span>`
+                  )
+                  .join(' ')
+            : escapeHtml(text);
+        return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${inner}</div>`;
     }
     if (layer.type === 'shape' || layer.type === 'background') {
         const background = style.background ?? '#5D61EF';
@@ -308,7 +326,7 @@ const SHAPE_MAX_OPACITY = 0.3;
 const CAPTION_BAND_TOP_PCT = 70;
 let captionBandActive = false;
 
-const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+const layerHtml = (layer: MotionLayer, direction: MotionScene['direction']): string => {
     const style = layer.style ?? {};
     const isShape = layer.type === 'shape';
     const opacity = isShape
@@ -341,19 +359,19 @@ const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         ` style="left:${left}%;top:${top}%;`,
         `width:${width}%;height:${height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
-        layerContent(layer, language),
+        layerContent(layer, direction),
         '</div>',
     ].join('');
 };
 
-const sceneHtml = (scene: MotionScene, language: 'ar' | 'en'): string =>
+const sceneHtml = (scene: MotionScene): string =>
     [
         `<section class="ad-scene" data-scene="${escapeHtml(scene.sceneId)}" dir="${scene.direction}"`,
         ` style="display:none;" aria-label="${escapeHtml(scene.intent)}">`,
         ...scene.layers
             .slice()
             .sort((a, b) => a.z - b.z)
-            .map((layer) => layerHtml(layer, language)),
+            .map((layer) => layerHtml(layer, scene.direction)),
         // The stock photo's credit, drawn on the frame. It sits in the corner the
         // brand watermark does not use, and only when the planner put a line on
         // the scene, so a project's own photos stay clean.
@@ -367,6 +385,8 @@ interface SerializedLayer {
     id: string;
     /** Text the viewer reads: it takes the narration's beat. */
     beat: boolean;
+    /** Words of a text run, each revealed at its own time in the scene; null for plain text. */
+    words: { text: string; at: number; color?: string }[] | null;
     z: number;
     delay: number;
     entrance: MotionLayer['entrance'];
@@ -412,6 +432,7 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
             layers: scene.layers.map((layer) => ({
                 id: layer.id,
                 beat: layer.type === 'text' && (layer.role === 'headline' || layer.role === 'body' || layer.role === 'label'),
+                words: layer.words && layer.words.length > 0 ? layer.words : null,
                 z: safeNumber(layer.z),
                 delay: clamp(safeNumber(layer.delaySec ?? 0), 0, 30),
                 entrance: layer.entrance,
@@ -453,6 +474,8 @@ const CAMERA_DRIFT = 1.1;
 const LAYER_DRIFT = 1.4;
 const WORD_BEAT_SCALE = 0.014;
 const WORD_BEAT_SECONDS = 0.6;
+/** How long one word of a text run takes to fade in once its time comes. */
+const WORD_REVEAL_SECONDS = 0.28;
 
 const PLAYER_SCRIPT = String.raw`
 (function () {
@@ -641,6 +664,18 @@ const PLAYER_SCRIPT = String.raw`
     node.style.opacity = String(clamp(opacity, 0, 1));
     node.style.transform = 'translate3d(' + tx + '%, ' + ty + '%, 0) scale(' + scale + ') rotate(' + rotation + 'deg)';
     node.style.filter = blur > 0.01 ? 'blur(' + blur.toFixed(2) + 'px)' : 'none';
+
+    // A word run: every word appears on the beat of the word being spoken. The words are placed by
+    // the browser in one flow, so this can only change when a word shows, never where it sits.
+    if (layer.words && layer.words.length) {
+      var wordNodes = node.querySelectorAll('.ad-word');
+      for (var w = 0; w < wordNodes.length; w += 1) {
+        var wordAt = Number(wordNodes[w].getAttribute('data-at')) || 0;
+        var shown = clamp((local - wordAt) / ${WORD_REVEAL_SECONDS}, 0, 1);
+        wordNodes[w].style.opacity = String(shown);
+        wordNodes[w].style.transform = 'translate3d(0, ' + ((1 - shown) * 0.3).toFixed(3) + 'em, 0)';
+      }
+    }
   }
 
   var captionNode = document.getElementById('ad-captions');
@@ -902,6 +937,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .ad-word { display: inline-block; white-space: nowrap; }
   .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: none; }
   /* The scrim behind a title is a blurred glow, not a box: a gradient painted inside the text box has a hard
      edge wherever the box stops, which reads as another broken layer on a flat photograph. A blurred
@@ -922,7 +958,7 @@ ${identity ? identityCss(identity) : ''}
 <body>
 <div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
-${directedScenes.scenes.map((scene) => sceneHtml(scene, directedScenes.contentLanguage)).join('\n')}
+${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand) : ''}
 ${captionLayer}
 ${watermark}

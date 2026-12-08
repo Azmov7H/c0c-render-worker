@@ -1,6 +1,6 @@
 import type { MotionLayer } from './motion.schema';
 import type { MotionIconName } from './motion-icons';
-import { MAX_LAYERS_PER_SCENE } from './advertisements.constants';
+import { MAX_WORDS_PER_LAYER, MAX_LAYERS_PER_SCENE } from './advertisements.constants';
 import type { TemplateStyle } from './motion-templates';
 
 /**
@@ -586,6 +586,15 @@ export const headlineTokens = (text: string): string[] => {
     return cut;
 };
 
+/**
+ * The headline as revealed word runs: one layer per line, each word a span revealed at its own time.
+ *
+ * Wrapping still uses the width estimate, but the estimate now only decides which words share a
+ * line. The words inside a line are placed by the browser in one inline flow, so a wrong advance
+ * width costs an unbalanced line and can never draw a word over another word. One box per line is
+ * also what makes RTL correct: the engine right-aligns the box for a right-to-left locale, so the
+ * words flow from the right edge inwards in reading order and no position needs mirroring.
+ */
 const kineticHeadline = (b: Builder, text: string, area: Box, size: number, words: ComposeWord[], concepts: Concept[]): number => {
     const { aspect, style, language } = b.input;
     const tokens = headlineTokens(text);
@@ -593,33 +602,41 @@ const kineticHeadline = (b: Builder, text: string, area: Box, size: number, word
     const charH = (size / 1080) * 100; // average glyph advance in stage-height %
     const charW = charH / aspect;
     const lineH = ((size * 1.3) / 1080) * 100;
-    let x = 0;
-    let line = 0;
     const gap = charW * 0.28;
-    const motionWords = FEEL[style.feel].word;
+    type Token = { tok: string; at: number; accent: boolean };
+    const lines: Token[][] = [];
+    let current: Token[] = [];
+    let used = 0;
     tokens.forEach((tok, i) => {
         const w = Math.max(charW * 0.6, wordEm(tok, language === 'ar') * charW * 1.04 + charW * 0.1);
-        if (x > 0 && x + w > area.width) {
-            x = 0;
-            line += 1;
+        if (current.length > 0 && (used + w > area.width || current.length >= MAX_WORDS_PER_LAYER)) {
+            lines.push(current);
+            current = [];
+            used = 0;
         }
         const spoken = words.find((s) => clean(s.token).toLowerCase() === clean(tok).toLowerCase());
-        const at = spoken ? spoken.startSec : 0.25 + i * 0.22;
-        const emphasis = concepts.some((c) => clean(c.word).toLowerCase() === clean(tok).toLowerCase());
+        current.push({
+            tok,
+            at: spoken ? spoken.startSec : 0.25 + i * 0.22,
+            accent: concepts.some((c) => clean(c.word).toLowerCase() === clean(tok).toLowerCase()),
+        });
+        used += w + gap;
+    });
+    if (current.length > 0) lines.push(current);
+    lines.forEach((line, i) => {
         b.add({
             id: `h${i}`,
             type: 'text',
             role: 'headline',
-            text: tok,
-            position: { x: r2(area.x + x), y: r2(area.y + line * lineH), width: r2(w + gap), height: r2(lineH) },
-            style: { color: emphasis ? b.palette.accent : b.palette.text, fontSize: size, fontWeight: style.fontWeight },
-            entrance: motionWords[i % motionWords.length] as MotionLayer['entrance'],
-            emphasis: emphasis && style.feel !== 'calm' ? 'pulse' : 'none',
-            delaySec: b.at(at),
+            text: line.map((w) => w.tok).join(' '),
+            words: line.map((w) => ({ text: w.tok, at: r2(w.at), ...(w.accent ? { color: b.palette.accent } : {}) })),
+            position: { x: r2(area.x), y: r2(area.y + i * lineH), width: r2(area.width), height: r2(lineH) },
+            style: { color: b.palette.text, fontSize: size, fontWeight: style.fontWeight },
+            entrance: 'none',
+            emphasis: 'none',
         });
-        x += w + gap;
     });
-    return area.y + (line + 1) * lineH;
+    return area.y + lines.length * lineH;
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

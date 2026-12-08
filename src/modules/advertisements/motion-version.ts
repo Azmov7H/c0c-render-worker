@@ -1,17 +1,16 @@
 /**
- * The motion render half lives in two repositories: the API plans a motion document and this worker
- * draws it. The scenes half has been pinned to a digest on both sides since the December regressions;
- * the motion half was pinned only in the API, so nothing here would have noticed a motion file
- * changing upstream. This is the missing half of that gate.
+ * The motion render half is committed in two repositories: the API plans a
+ * motion document and this worker draws it. The copies had already drifted
+ * (the API carried the crisp transition, the 30s layer-delay clamp and
+ * planParts), so they are pinned to one digest now, exactly like the scenes
+ * half. tests/motion-version.test.ts recomputes the digest from the files on
+ * disk and fails when it does not match, so an edit to either copy without a
+ * matching bump cannot pass that repository's own CI.
  *
- * `tests/motion-version.test.ts` recomputes the digest from the files on disk and fails when it does
- * not match this constant, so an edit to either copy without a matching bump cannot pass that
- * repository's own test run.
- *
- * When you change any file in MOTION_ENGINE_FILES, run the test, take the digest it prints for the
- * other repository, and bump the constant in both.
+ * When you change any file in MOTION_ENGINE_FILES, run the test, take the
+ * digest it prints for the other repository, and bump the constant in both.
  */
-export const MOTION_ENGINE_VERSION = '8f5874ca00db2524';
+export const MOTION_ENGINE_VERSION = '1d83ab075c2dd1ac';
 
 /** The files the digest covers, in the order it covers them. */
 export const MOTION_ENGINE_FILES = [
