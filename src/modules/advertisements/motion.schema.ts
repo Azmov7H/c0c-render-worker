@@ -11,6 +11,7 @@ import {
     MAX_MOTION_SCENES,
     MAX_SCENE_DURATION_SECONDS,
     MAX_TEXT_LENGTH,
+    MAX_WORDS_PER_LAYER,
     MIN_SCENE_DURATION_SECONDS,
     isAllowedAssetUrl,
 } from './advertisements.constants';
@@ -237,6 +238,23 @@ export const motionLayerSchema = z
         keyframes: z.array(keyframeSchema).max(MAX_KEYFRAMES_PER_LAYER).default([]),
         /** Seconds into the scene before the layer appears; omitted keeps the old behaviour. */
         delaySec: z.number().min(0).max(30).optional(),
+        /**
+         * A text run revealed word by word, each word at its own time in the scene.
+         *
+         * The words are laid out by the browser inside this one box, so no two words can land on top
+         * of each other however wrong an advance-width estimate is, and an RTL run reads right to
+         * left by itself. Per-word x positions are what drew Arabic headline words over each other.
+         */
+        words: z
+            .array(
+                z.object({
+                    text: z.string().min(1).max(MAX_TEXT_LENGTH),
+                    at: z.number().min(0).max(MAX_SCENE_DURATION_SECONDS),
+                    color: hexColor.optional(),
+                })
+            )
+            .max(MAX_WORDS_PER_LAYER)
+            .optional(),
     })
     .superRefine((layer, ctx) => {
         if (layer.type === 'text' && !layer.text?.trim()) {

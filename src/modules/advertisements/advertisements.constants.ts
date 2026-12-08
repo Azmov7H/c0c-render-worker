@@ -63,6 +63,8 @@ export const MAX_LAYERS_PER_SCENE = 24;
 export const MAX_LAYER_Z = 30;
 export const MAX_KEYFRAMES_PER_LAYER = 20;
 export const MAX_TEXT_LENGTH = 500;
+/** Words in one revealed text run (a headline line). */
+export const MAX_WORDS_PER_LAYER = 12;
 export const MIN_SCENE_DURATION_SECONDS = 0.5;
 export const MAX_SCENE_DURATION_SECONDS = 900;
 export const AUDIO_DRIFT_TOLERANCE_SECONDS = 0.5;
