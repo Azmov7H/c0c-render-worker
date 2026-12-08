@@ -365,6 +365,9 @@ const sceneHtml = (scene: MotionScene, language: 'ar' | 'en'): string =>
 
 interface SerializedLayer {
     id: string;
+    /** Text the viewer reads: it takes the narration's beat. */
+    beat: boolean;
+    z: number;
     delay: number;
     entrance: MotionLayer['entrance'];
     exit: MotionLayer['exit'];
@@ -379,6 +382,8 @@ interface SerializedLayer {
 
 interface SerializedScene {
     id: string;
+    /** Position in the composition: the camera alternates direction with it. */
+    index: number;
     start: number;
     duration: number;
     transitionIn: MotionScene['transitionIn'];
@@ -399,12 +404,15 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
                 : 0;
         const serialized: SerializedScene = {
             id: scene.sceneId,
+            index,
             start: Number((nominalStart - fadeInSec).toFixed(4)),
             duration: Number((scene.durationSec + fadeInSec).toFixed(4)),
             transitionIn: scene.transitionIn,
             transitionOut: scene.transitionOut,
             layers: scene.layers.map((layer) => ({
                 id: layer.id,
+                beat: layer.type === 'text' && (layer.role === 'headline' || layer.role === 'body' || layer.role === 'label'),
+                z: safeNumber(layer.z),
                 delay: clamp(safeNumber(layer.delaySec ?? 0), 0, 30),
                 entrance: layer.entrance,
                 exit: layer.exit,
@@ -434,6 +442,18 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
  * It is deliberately plain ES5-compatible JavaScript: no bundler, no imports,
  * no runtime dependency inside the worker page.
  */
+/**
+ * Motion that runs for the length of a scene. Percentages are of the layer's own
+ * box (the transform unit the seek loop already uses); the push is a scale factor.
+ * Deliberately small: the point is that the frame never freezes, not that it drifts
+ * so far the layout moves.
+ */
+const CAMERA_PUSH = 0.05;
+const CAMERA_DRIFT = 1.1;
+const LAYER_DRIFT = 1.4;
+const WORD_BEAT_SCALE = 0.014;
+const WORD_BEAT_SECONDS = 0.6;
+
 const PLAYER_SCRIPT = String.raw`
 (function () {
   var scenes = window.__AD_SCENES__ || [];
@@ -509,16 +529,45 @@ const PLAYER_SCRIPT = String.raw`
       if (scene.transitionOut.type === 'wipe') clip = 'inset(0 0 0 ' + ((1 - outProgress) * 100) + '%)';
     }
 
+    // The camera keeps moving for as long as the scene lasts. The entrance and the
+    // emphasis are the only motion the frame used to get, so everything stood still
+    // from the moment the entrance finished until the cut. A slow push with a drift
+    // that alternates per scene means the picture is still moving at every frame of
+    // the scene, and the cut lands on a frame that is not identical to the last one.
+    var sceneProgress = clamp(local / Math.max(0.001, scene.duration), 0, 1);
+    var cameraDir = (scene.index || 0) % 2 === 0 ? 1 : -1;
+    scale *= 1 + ${CAMERA_PUSH} * sceneProgress;
+    translate += cameraDir * ${CAMERA_DRIFT} * sceneProgress;
+
     node.style.clipPath = clip;
     node.style.opacity = String(clamp(opacity, 0, 1));
     node.style.transform = 'translate3d(' + translate + '%, 0, 0) scale(' + scale + ')';
 
     for (var i = 0; i < scene.layers.length; i += 1) {
-      applyLayer(scene.id, scene.layers[i], local, scene.duration);
+      applyLayer(scene.id, scene.layers[i], local, scene.duration, t);
     }
   }
 
-  function applyLayer(sceneId, layer, local, sceneDuration) {
+  /**
+   * How strongly the narration is "hitting" right now: 1 on the first frame of a
+   * spoken caption chunk, decaying to 0 over ${WORD_BEAT_SECONDS}. Caption chunks are
+   * the voice's own boundaries, so this follows the script and the recording rather
+   * than a fixed entrance time.
+   */
+  function wordBeat(time) {
+    var list = window.__AD_CAPTIONS__ || [];
+    var last = -1;
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].startSec <= time) last = list[i].startSec;
+      else break;
+    }
+    if (last < 0) return 0;
+    var since = time - last;
+    if (since > ${WORD_BEAT_SECONDS}) return 0;
+    return Math.exp(-since * 7);
+  }
+
+  function applyLayer(sceneId, layer, local, sceneDuration, time) {
     var node = document.querySelector('[data-scene="' + sceneId + '"] [data-layer="' + layer.id + '"]');
     if (!node) return;
     var p = clamp(local / sceneDuration, 0, 1);
@@ -558,6 +607,17 @@ const PLAYER_SCRIPT = String.raw`
       if (layer.exit === 'scale') { scale *= 0.9 + 0.1 * exit; opacity *= exit; }
       if (layer.exit === 'blur') { blur = (1 - exit) * 10; opacity *= exit; }
     }
+
+    // Motion that belongs to the scene, not to the entrance: every layer drifts a
+    // little for the whole scene, deeper layers moving more, so the frame has
+    // parallax instead of one flat push.
+    var depth = clamp((layer.z || 0) / 8, -1, 1);
+    tx += depth * ${LAYER_DRIFT} * p;
+    ty += Math.sin(p * Math.PI * 2) * 0.6 * (1 - Math.abs(depth));
+
+    // The line the voice is speaking lifts on each of its words: text moves with the
+    // narration for as long as the narration runs, not only when it arrives.
+    if (layer.beat) scale *= 1 + ${WORD_BEAT_SCALE} * wordBeat(time);
 
     if (layer.emphasis === 'pulse') scale *= 1 + 0.025 * Math.sin(p * Math.PI * 4);
     if (layer.emphasis === 'float') ty += 1.4 * Math.sin(p * Math.PI * 2);
