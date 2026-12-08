@@ -8,6 +8,8 @@
  * sees a colour of its own.
  */
 
+import { captionGroupSource } from './caption-lines';
+
 export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
@@ -218,6 +220,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
 const eInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+${captionGroupSource()}
 
 // Camera moves for a photo backdrop, chosen by scene index so neighbours never repeat: slow push in, pull out, pan left, pan right. Pans start at 1.12x so the edge never shows. Pure functions of progress, like everything else in seek.
 const CAMERA = [
@@ -819,10 +822,10 @@ function seek(t) {
   const shownTotal = PLAN.sceneTotal || scenes.length;
   counter.textContent = AR(String(shownNumber).padStart(2, '0')) + '/' + AR(String(shownTotal).padStart(2, '0'));
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
-  // captions: 4-word window around active word, active word highlighted
-  // Word times are absolute in the plan, like the component cues; the caption compares them with u, the
-  // scene's own clock. Left absolute, only the first scene (which starts at 0) ever matched a word and
-  // every later scene drew an empty caption band.
+  // captions: one clause per line, from the same rule the motion engine uses, with the spoken word
+  // highlighted. Word times are absolute in the plan, like the component cues; the caption compares
+  // them with u, the scene's own clock. Left absolute, only the first scene (which starts at 0) ever
+  // matched a word and every later scene drew an empty caption band.
   // Captions off hides the band and the progress rule together, so the underline cannot outlive the
   // text it belongs to.
   if (window.__CAPTIONS__ === false) { caps.style.display = 'none'; prog.style.display = 'none'; }
@@ -831,9 +834,18 @@ function seek(t) {
   let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
   if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
   if (wi < 0) { caps.style.opacity = 0; capKey = ''; } else {
-    const start = Math.floor(wi / 4) * 4; const grp = relWords.slice(start, start + 4);
+    // Which line holds the spoken word, and where that line starts. A line used to be a fixed four
+    // words, which cut every fourth word wherever it fell, mid-clause as often as not; the boundary
+    // is a phrase end now, from captionWordGroups, the same rule the motion engine ends a line on.
+    const groups = captionWordGroups(relWords.map((w) => w[0]).join(' '));
+    let start = 0, count = relWords.length, seen = 0;
+    for (let g = 0; g < groups.length; g += 1) {
+      if (wi < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
+      seen += groups[g].length;
+    }
+    const grp = relWords.slice(start, start + count);
     caps.style.opacity = 1;
-    const key = active.idx + ':' + start;
+    const key = active.idx + ':' + start + ':' + count;
     if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
     [...capPill.children].forEach((s, k) => { s.className = start + k === wi ? 'on' : ''; }); }
   }

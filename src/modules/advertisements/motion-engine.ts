@@ -4,6 +4,7 @@ import { cleanSceneLayers, keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 import { renderFontFaceCss } from './render-font-assets';
+import { captionWordGroups, wordKey } from './caption-lines';
 
 /**
  * A4-M — the pure motion engine.
@@ -49,8 +50,6 @@ export interface CaptionChunk {
     text: string;
 }
 
-const CAPTION_MAX_CHARS = 38;
-
 /**
  * Text longer than this is a sentence, not a design element.
  *
@@ -61,58 +60,17 @@ const CAPTION_MAX_CHARS = 38;
 export const SENTENCE_TEXT_CHARS = 60;
 
 export const isSentenceText = (value: unknown): boolean => {
-    const text = String(value ?? '').trim();
+    if (typeof value !== 'string') return false;
+    const text = value.trim();
     return text.length > SENTENCE_TEXT_CHARS && /\s/u.test(text);
 };
 
-/** A word that closes a phrase, so a caption line may end after it: Arabic and Latin stops. */
-const PHRASE_END = /[،,.:;!?؟…]$/u;
-
-/** One clause per phrase, the punctuation staying on the word that ends it. */
-const clausesOf = (words: string[]): string[][] => {
-    const clauses: string[][] = [];
-    let clause: string[] = [];
-    for (const word of words) {
-        clause.push(word);
-        if (PHRASE_END.test(word)) {
-            clauses.push(clause);
-            clause = [];
-        }
-    }
-    if (clause.length) clauses.push(clause);
-    return clauses;
-};
-
-/** The character budget, which is all a clause with no phrase end of its own can be cut by. */
-const splitByBudget = (words: string[]): string[][] => {
-    const lines: string[][] = [[]];
-    for (const word of words) {
-        const line = lines[lines.length - 1];
-        if (line.length && line.join(' ').length + 1 + word.length > CAPTION_MAX_CHARS) lines.push([word]);
-        else line.push(word);
-    }
-    return lines.filter((line) => line.length > 0);
-};
-
 /**
- * Groups words into caption-sized lines by phrase, then by budget.
- *
- * A line ends where the sentence pauses: the budget alone put a boundary in the middle of a clause,
- * so a caption stopped mid-sentence in the render while the rest of it appeared on the next line.
- * A clause with no phrase end inside it still has to be cut by the budget, which is the honest
- * fallback; nothing else splits a line.
+ * The caption line rule lives in one place, `caption-lines.ts`, because the scenes engine draws the
+ * same captions and must not carry a second copy of it. Re-exported here for the callers and tests
+ * that reach it through the motion engine.
  */
-export const captionWordGroups = (text: string): string[][] => {
-    const words = String(text ?? '').split(/\s+/).filter(Boolean);
-    return clausesOf(words).flatMap(splitByBudget);
-};
-
-/** A word stripped to what two spellings of it share, so a token and a caption word can be matched. */
-const matchKey = (value: string): string =>
-    value
-        .replace(/[\u064B-\u0652\u0670\u0640]/gu, '')
-        .replace(/[^\p{L}\p{N}]/gu, '')
-        .toLowerCase();
+export { captionWordGroups };
 
 export interface CaptionWordTiming {
     token: string;
@@ -132,7 +90,7 @@ export const buildCaptionChunks = (
     segments: ReadonlyArray<{ startSec: number; endSec: number; text: string }> | undefined,
     wordTimings?: ReadonlyArray<CaptionWordTiming>
 ): CaptionChunk[] => {
-    const tokens = (wordTimings ?? []).map((word) => ({ key: matchKey(word.token), startSec: word.startSec, endSec: word.endSec }));
+    const tokens = (wordTimings ?? []).map((word) => ({ key: wordKey(word.token), startSec: word.startSec, endSec: word.endSec }));
     let cursor = 0;
     const out: CaptionChunk[] = [];
     for (const seg of segments ?? []) {
@@ -142,7 +100,7 @@ export const buildCaptionChunks = (
         // Each caption word takes the next token that spells it, in order. Tokens that spell nothing
         // here are skipped, and the search stops once the tokens are past the end of the segment.
         const times = words.map((word) => {
-            const key = matchKey(word);
+            const key = wordKey(word);
             for (let i = cursor; i < tokens.length; i += 1) {
                 if (tokens[i].startSec > seg.endSec + 1) break;
                 if (tokens[i].key === key) {

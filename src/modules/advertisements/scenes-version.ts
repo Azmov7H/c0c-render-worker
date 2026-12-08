@@ -14,10 +14,11 @@
  * When you change any file in SCENES_ENGINE_FILES, run the test, take the digest it prints for the
  * other repository, and bump the constant in both.
  */
-export const SCENES_ENGINE_VERSION = 'bfde1fe315d094ab';
+export const SCENES_ENGINE_VERSION = 'e548e60a50851740';
 
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [
+    'caption-lines.ts',
     'render-builder.ts',
     'render-font-assets.ts',
     'scene-backdrops.ts',
