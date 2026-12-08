@@ -242,6 +242,19 @@ class Builder {
         return r2(clampN(seconds, 0, Math.min(this.cap, MAX_LAYER_DELAY_SECONDS)));
     }
 
+    /**
+     * Adds a layer whose `position` is written the way this file writes every box: as its top-left
+     * corner and its size.
+     *
+     * The engine reads `position.x`/`y` as the CENTRE of the box for every layer except images and
+     * backgrounds, which it places by the corner (`motion-engine.ts`, layerHtml: "x and y are the
+     * centre of the box, not its corner"). The conversion therefore lives here, in one place, so a
+     * box described by its corner always reaches the engine as the centre it expects.
+     *
+     * Getting this wrong shifts every box by half its own width: that is what drew the Arabic
+     * headline's words on top of each other, since a run of word boxes advanced by corner was pulled
+     * back over its neighbour by half a word.
+     */
     add(layer: Partial<MotionLayer> & Pick<MotionLayer, 'id' | 'type' | 'position'>, z?: number): MotionLayer {
         const full = {
             ...blank,
@@ -255,11 +268,15 @@ class Builder {
         full.transform = { ...(layer.transform ?? blank.transform) };
         // The schema keeps boxes on the canvas: x/y in 0..100, size in 1..100.
         const pos = full.position;
+        const width = r2(clampN(pos.width, 1, 100));
+        const height = r2(clampN(pos.height, 1, 100));
+        // Images and backgrounds are placed by their corner; everything else by its centre.
+        const byCorner = full.type === 'image' || full.type === 'background';
         full.position = {
-            x: r2(clampN(pos.x, 0, 100)),
-            y: r2(clampN(pos.y, 0, 100)),
-            width: r2(clampN(pos.width, 1, 100)),
-            height: r2(clampN(pos.height, 1, 100)),
+            x: r2(clampN(byCorner ? pos.x : pos.x + width / 2, 0, 100)),
+            y: r2(clampN(byCorner ? pos.y : pos.y + height / 2, 0, 100)),
+            width,
+            height,
         };
         if (this.layers.length < MAX_LAYERS_PER_SCENE) this.layers.push(full);
         return full;
@@ -271,8 +288,10 @@ class Builder {
  * The move is merged into the layer's own x/y keyframes (orbits, line draws) so connected parts stay connected.
  */
 const applyCamera = (layer: MotionLayer, kind: 'push' | 'pan-start' | 'pan-end', amount: number, depth: number): void => {
-    const cx = layer.position.x + layer.position.width / 2;
-    const cy = layer.position.y + layer.position.height / 2;
+    // Same convention as the engine: a centre for everything but images and backgrounds, a corner for those.
+    const byCorner = layer.type === 'image' || layer.type === 'background';
+    const cx = byCorner ? layer.position.x + layer.position.width / 2 : layer.position.x;
+    const cy = byCorner ? layer.position.y + layer.position.height / 2 : layer.position.y;
     const total = (axis: 'x' | 'y'): number => {
         if (kind === 'push') return ((axis === 'x' ? cx : cy) - 50) * amount * 1.4 * depth;
         return axis === 'x' ? (kind === 'pan-start' ? -1 : 1) * amount * 100 * depth : 0;
