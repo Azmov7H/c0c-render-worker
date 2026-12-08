@@ -63,6 +63,12 @@ export const MAX_SCENE_WORDS = 80;
 export const MAX_COMPONENTS_PER_SCENE = 2;
 
 const txt = (n: number) => z.string().trim().min(1).max(n);
+/**
+ * A cue is a WORD INDEX into the scene's own word list, never a second and never a percentage:
+ * `at: 2` means the third word of this scene, and the engine turns it into a time through the
+ * scene's own word timings. A value at or past `words.length` is a mistake in the plan, not
+ * something to clamp, so `validateScene` rejects it and the planner is asked again.
+ */
 const at = z.number().int().min(0).max(200);
 const tone = z.enum(['good', 'bad', 'warn']);
 
@@ -308,6 +314,26 @@ export type Scene = z.infer<typeof sceneSchema>;
 export type SceneComponent = z.infer<typeof sceneComponentSchema>;
 
 /**
+ * Props whose value is a word index into the scene's own words. One list, used by the planner (to
+ * label the field for the model and to derive a missing one), by the repair step and by the
+ * validation below: two lists that must agree is how `zoomTo` came to be clamped by one and never
+ * checked by the other, which is the dark lens this list exists to prevent.
+ */
+export const ANCHOR_PROPS = new Set([
+    'at',
+    'typeFrom',
+    'typeTo',
+    'zoomTo',
+    'enterAt',
+    'scanFrom',
+    'scanTo',
+    'highlightAt',
+    'drawAt',
+    'searchAt',
+    'growAt',
+]);
+
+/**
  * The checks zod cannot express: every anchor must point at a real word of its own scene, and the
  * orderings a component's animation depends on must hold. Returned as strings so a planner retry
  * can feed them back to the model verbatim.
@@ -319,10 +345,11 @@ export const validateScene = (scene: Scene): string[] => {
         if (!value || typeof value !== 'object') return;
         for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
             const childPath = `${path}.${key}`;
-            const isAnchor =
-                key === 'at' || key.endsWith('At') || key === 'typeFrom' || key === 'typeTo' || key === 'scanFrom' || key === 'scanTo';
+            const isAnchor = ANCHOR_PROPS.has(key) || key.endsWith('At');
             if (isAnchor && typeof child === 'number' && child >= words) {
-                errors.push(`${childPath}=${child} is outside the ${words} words of the scene`);
+                errors.push(
+                    `${childPath}=${child} is outside the ${words} words of the scene (a cue is a word index into this scene's words, 0 to ${words - 1})`
+                );
             }
             walk(child, childPath);
         }
