@@ -9,6 +9,9 @@
  * One rule, printed twice at build time, never a second copy to keep in step.
  */
 
+/** The gap that counts as a pause in the voice. One number, shared by the line rule and the cuts. */
+export const CAPTION_PAUSE_SECONDS = 0.18;
+
 export interface CaptionTimedWord {
     text: string;
     start: number;
@@ -37,7 +40,9 @@ export interface CaptionTimedWord {
 export const captionLines = (
     words: ReadonlyArray<CaptionTimedWord>,
     budget = 38,
-    minPause = 0.18,
+    // Must stay equal to CAPTION_PAUSE_SECONDS: this function ships its own source to the scenes
+    // engine and cannot close over the constant, so the number appears here and in that export.
+    minPause = CAPTION_PAUSE_SECONDS,
     hardBudget = 52
 ): CaptionTimedWord[][] => {
     const connectors = [
