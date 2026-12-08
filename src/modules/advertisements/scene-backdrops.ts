@@ -47,6 +47,23 @@ export const backdropQueries = (project: ScenesProject): string[] => {
         const query = scene.backdrop?.query?.trim();
         if (query) seen.add(query);
     }
+    // A screen component draws a screenshot inside a window and looks it up in the same image map as
+    // the backdrops, so its query has to be resolved with them. Left out, the window draws empty and
+    // the engine records the miss in __SCENES_MISSING__.
+    for (const query of screenQueries(project)) seen.add(query);
+    return [...seen];
+};
+
+/** The distinct screenshots a plan draws inside a device frame, in the order they first appear. */
+export const screenQueries = (project: ScenesProject): string[] => {
+    const seen = new Set<string>();
+    for (const scene of project.scenes) {
+        for (const component of scene.components) {
+            if (component.kind !== 'screen') continue;
+            const query = component.props.query.trim();
+            if (query) seen.add(query);
+        }
+    }
     return [...seen];
 };
 
