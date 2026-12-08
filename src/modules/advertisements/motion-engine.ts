@@ -252,7 +252,7 @@ const shapeRadius = (layer: MotionLayer): string => {
     }
 };
 
-const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+const layerContent = (layer: MotionLayer, direction: MotionScene['direction']): string => {
     const style = layer.style ?? {};
     if (layer.type === 'image') {
         const url = escapeHtml(layer.assetUrl ?? '');
@@ -263,7 +263,10 @@ const layerContent = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         const color = style.color ?? '#ffffff';
         const fontSize = roleFontSize(layer);
         const weight = Math.max(style.fontWeight ?? (layer.role === 'headline' ? 800 : 500), layer.role === 'body' || layer.role === 'caption' ? 700 : 0);
-        const align = language === 'ar' ? 'right' : 'left';
+        // Alignment follows the scene's direction, not its language: any right-to-left locale
+        // (Arabic today, Hebrew or Persian tomorrow) lays a text run out from the right edge inwards
+        // through this one rule, and no position has to be mirrored by hand.
+        const align = direction === 'rtl' ? 'right' : 'left';
         const text = String(layer.text ?? '');
         const run = layer.words && layer.words.length > 0 ? layer.words : null;
         // A single-word layer (a kinetic headline token) must never wrap: when the
@@ -323,7 +326,7 @@ const SHAPE_MAX_OPACITY = 0.3;
 const CAPTION_BAND_TOP_PCT = 70;
 let captionBandActive = false;
 
-const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
+const layerHtml = (layer: MotionLayer, direction: MotionScene['direction']): string => {
     const style = layer.style ?? {};
     const isShape = layer.type === 'shape';
     const opacity = isShape
@@ -356,19 +359,19 @@ const layerHtml = (layer: MotionLayer, language: 'ar' | 'en'): string => {
         ` style="left:${left}%;top:${top}%;`,
         `width:${width}%;height:${height}%;`,
         `z-index:${layer.z};opacity:${opacity};overflow:${overflow};border-radius:${radius};">`,
-        layerContent(layer, language),
+        layerContent(layer, direction),
         '</div>',
     ].join('');
 };
 
-const sceneHtml = (scene: MotionScene, language: 'ar' | 'en'): string =>
+const sceneHtml = (scene: MotionScene): string =>
     [
         `<section class="ad-scene" data-scene="${escapeHtml(scene.sceneId)}" dir="${scene.direction}"`,
         ` style="display:none;" aria-label="${escapeHtml(scene.intent)}">`,
         ...scene.layers
             .slice()
             .sort((a, b) => a.z - b.z)
-            .map((layer) => layerHtml(layer, language)),
+            .map((layer) => layerHtml(layer, scene.direction)),
         // The stock photo's credit, drawn on the frame. It sits in the corner the
         // brand watermark does not use, and only when the planner put a line on
         // the scene, so a project's own photos stay clean.
@@ -955,7 +958,7 @@ ${identity ? identityCss(identity) : ''}
 <body>
 <div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
-${directedScenes.scenes.map((scene) => sceneHtml(scene, directedScenes.contentLanguage)).join('\n')}
+${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand) : ''}
 ${captionLayer}
 ${watermark}
