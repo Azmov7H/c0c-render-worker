@@ -112,17 +112,27 @@ export const parseFrameInk = (text: string): FrameInk[] => {
     return frames;
 };
 
-/** The first stretch of flat frames long enough to be a scene drawing nothing, if there is one. */
+/**
+ * The first stretch of flat frames long enough to be a scene drawing nothing, if there is one.
+ *
+ * A flat stretch only counts once the video has drawn something before it. A render opens on the
+ * brand's own ground, a fade starts flat, and a fixture can be flat throughout; those are not empty
+ * scenes, they are a video with nothing behind it yet. The defect this looks for is content, then a
+ * stretch with nothing on it, which is what a scene whose component never arrived looks like.
+ */
 export const findEmptyFrameRun = (
     frames: FrameInk[]
 ): { startSec: number; seconds: number } | null => {
     let start: number | null = null;
     let last = 0;
+    let drewSomething = false;
     for (const frame of frames) {
         if (frame.range >= EMPTY_FRAME_RANGE_FLOOR) {
+            drewSomething = true;
             start = null;
             continue;
         }
+        if (!drewSomething) continue;
         if (start === null) start = frame.timeSec;
         last = frame.timeSec;
         if (last - start >= EMPTY_FRAME_MIN_RUN_SECONDS) {
