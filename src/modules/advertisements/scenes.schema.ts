@@ -139,7 +139,7 @@ const newspaperProps = z.object({
     headline: txt(60),
     /** The line under the headline, printed smaller. */
     deck: txt(90).optional(),
-    /** Column text. Left out, the columns are filled so the page reads as a page. */
+    /** Column text. Left out, the page carries no body copy and the headline and rules carry it. */
     columns: z.array(txt(160)).max(3).default([]),
     /** Word index the sheet lands on. */
     at,

@@ -541,7 +541,10 @@ C.notification = (props, ctx) => {
   const ic = el('div', 'nicon', card); ic.textContent = props.app.slice(0, 2);
   const tx = el('div', 'ntext', card); const tt = el('div', 'ntitle', tx); tt.textContent = props.title;
   const bd = el('div', 'nbody', tx); bd.textContent = props.body;
-  const t = ctx.T(props.at);
+  // A banner is the scene's content, not an accent. Cued at the sixth word of a six second scene it
+  // left the frame empty until then, which reads as a mistake; the cue can bring the card in earlier
+  // but never later than the first third of a second.
+  const t = Math.min(ctx.T(props.at), 0.35);
   return { el: box, fit: [bd], update(u) {
     // A banner arrives from above the frame, decelerating into place, and lands with a small settle
     // rather than sliding at one speed.
@@ -625,8 +628,10 @@ C.newspaper = (props, ctx) => {
   const deck = props.deck ? el('div', 'npdeck', page) : null; if (deck) deck.textContent = props.deck;
   el('div', 'nprule thin', page);
   const bodyWrap = el('div', 'npbody', page);
-  const FILLER = 'يوضع هنا نص الخبر الذي يشرح الفكرة في سطرين أو ثلاثة، بجمل متصلة تكفي ليمتلئ العمود ويقرأ الصفحة كصفحة جريدة حقيقية لا كعنوان وحده.';
-  const cols = props.columns.length ? props.columns : [FILLER, FILLER];
+  // A page carries its own words or none. Filler copy that describes itself as filler is the most
+  // visible thing on the sheet, so an empty column list means no body at all and the masthead,
+  // headline and rules carry the page.
+  const cols = props.columns.map((t) => t.trim()).filter((t) => t.length > 0);
   cols.forEach((t) => { const p = el('p', '', bodyWrap); p.textContent = t; });
   const foot = el('div', 'npfoot', page);
   let stampInst = null;
