@@ -40,9 +40,11 @@ export interface CaptionTimedWord {
 export const captionLines = (
     words: ReadonlyArray<CaptionTimedWord>,
     budget = 38,
-    // Must stay equal to CAPTION_PAUSE_SECONDS: this function ships its own source to the scenes
-    // engine and cannot close over the constant, so the number appears here and in that export.
-    minPause = CAPTION_PAUSE_SECONDS,
+    // The number, never the constant. This function is stringified and shipped into the scenes
+    // engine, and the build rewrites a module-level name here to `exports.CAPTION_PAUSE_SECONDS`,
+    // which is undefined in the browser: the whole caption band then throws and disappears. That is
+    // exactly what happened on the deployed preview, and the shipped-source test now catches it.
+    minPause = 0.18,
     hardBudget = 52
 ): CaptionTimedWord[][] => {
     const connectors = [
