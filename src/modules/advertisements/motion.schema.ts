@@ -382,6 +382,29 @@ const DIRECTOR_IMAGE_PLACEHOLDER_URL = 'https://images.unsplash.com/placeholder'
  * to decide everything else. normalizeScenes still rewrites assetUrl from the
  * referenced project image and drops layers whose reference does not match.
  */
+const DIRECTION_NOTE_FIELDS = ['visualFocus', 'narrationRelationship', 'sfxCue'] as const;
+
+/** The longest note the schema accepts. Over that the note is trimmed, not refused. */
+const DIRECTION_NOTE_MAX = 300;
+
+/**
+ * What a blank direction note is filled with. These are notes about a scene, not on-screen copy, so
+ * a neutral sentence is a smaller loss than discarding a composition the model otherwise got right.
+ * The language follows the scene's own so an Arabic ad keeps its notes in Arabic.
+ */
+const DIRECTION_NOTE_DEFAULTS: Record<'ar' | 'en', Record<(typeof DIRECTION_NOTE_FIELDS)[number], string>> = {
+    en: {
+        visualFocus: 'The scene keeps its focal element in the upper third so the caption band stays clear.',
+        narrationRelationship: 'The visual states the meaning of the line without repeating it word for word.',
+        sfxCue: 'A quiet sound cue marks the change on screen.',
+    },
+    ar: {
+        visualFocus: 'المشهد يحتفظ بعنصره الأساسي في الثلث العلوي حتى تبقى مساحة الترجمة واضحة.',
+        narrationRelationship: 'الصورة تعبّر عن معنى الجملة دون تكرارها حرفياً.',
+        sfxCue: 'مؤثر صوتي هادئ يواكب التغيير على الشاشة.',
+    },
+};
+
 const sanitizeDirectorResponse = (input: unknown): unknown => {
     if (!isPlainRecord(input) || !Array.isArray(input.scenes)) return input;
     const scenes = input.scenes
@@ -390,6 +413,23 @@ const sanitizeDirectorResponse = (input: unknown): unknown => {
             const next: Record<string, unknown> = { ...scene };
             if (!isPlainRecord(next.transitionIn)) delete next.transitionIn;
             if (!isPlainRecord(next.transitionOut)) delete next.transitionOut;
+            // A blank direction note used to reject the whole composition: the schema needs at least
+            // one character in each of the three notes, and the model leaves one empty now and then.
+            // Fill what is blank and trim what is over-long, so a near miss costs a sentence rather
+            // than twelve scenes.
+            if (isPlainRecord(next.directionNotes)) {
+                const notes: Record<string, unknown> = { ...next.directionNotes };
+                const language = next.language === 'en' ? 'en' : 'ar';
+                for (const field of DIRECTION_NOTE_FIELDS) {
+                    const value = notes[field];
+                    if (typeof value !== 'string' || !value.trim()) {
+                        notes[field] = DIRECTION_NOTE_DEFAULTS[language][field];
+                    } else if (value.length > DIRECTION_NOTE_MAX) {
+                        notes[field] = value.slice(0, DIRECTION_NOTE_MAX).trimEnd();
+                    }
+                }
+                next.directionNotes = notes;
+            }
             const layers = Array.isArray(scene.layers) ? scene.layers : [];
             next.layers = layers
                 .filter(isPlainRecord)
