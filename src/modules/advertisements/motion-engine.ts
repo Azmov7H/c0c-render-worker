@@ -285,13 +285,15 @@ const layerContent = (layer: MotionLayer, direction: MotionScene['direction']): 
         // overlap however wrong an advance-width estimate is, and an RTL run reads right to left
         // from the right edge because the box is right-aligned. Each word is a span the seek loop
         // fades in at its own time.
+        // The words sit inside one wrapper, because .ad-text is a flex container: as direct flex
+        // items the spaces between them would be dropped and every word would touch the next.
         const inner = run
-            ? run
+            ? `<span class="ad-run">${run
                   .map(
                       (word) =>
                           `<span class="ad-word" data-at="${word.at}"${word.color ? ` style="color:${escapeHtml(word.color)}"` : ''}>${escapeHtml(word.text)}</span>`
                   )
-                  .join(' ')
+                  .join(' ')}</span>`
             : escapeHtml(text);
         return `<div class="ad-text" data-layer="${escapeHtml(String(layer.id))}" style="color:${color};font-size:calc(var(--stage-h) * ${sized} / 1080);font-weight:${weight};text-align:${align};${wrap}">${inner}</div>`;
     }
@@ -937,6 +939,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .ad-run { display: inline-block; }
   .ad-word { display: inline-block; white-space: nowrap; }
   .ad-text { width: 100%; height: 100%; display: flex; align-items: center; line-height: 1.18; overflow-wrap: anywhere; white-space: pre-wrap; text-shadow: 0 2px 4px rgba(0,0,0,0.98), 0 0 18px rgba(0,0,0,0.9), 0 0 44px rgba(0,0,0,0.75); background: none; }
   /* The scrim behind a title is a blurred glow, not a box: a gradient painted inside the text box has a hard
