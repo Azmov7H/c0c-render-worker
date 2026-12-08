@@ -40,7 +40,7 @@ export interface ComposeInput {
     words?: ComposeWord[];
 }
 
-export type MotifKind = 'flow' | 'cycle' | 'stat' | 'chips';
+export type MotifKind = 'flow' | 'cycle' | 'stat' | 'chips' | 'none';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Concepts
@@ -78,8 +78,6 @@ const KEYWORDS: ReadonlyArray<[RegExp, MotionIconName]> = [
     [/(تابع|راقب|monitor|track|watch|dashboard)/iu, 'chart'],
     [/(تم|جاهز|نجاح|done|ready|success|complete|enjoy)/iu, 'check'],
 ];
-const FILLER_ICONS: MotionIconName[] = ['sparkle', 'star', 'target', 'layers', 'trending-up'];
-
 const DIACRITICS = /[\u064B-\u065F\u0670]/g;
 const clean = (token: string): string =>
     token.replace(DIACRITICS, '').replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '').trim();
@@ -131,26 +129,19 @@ export const extractConcepts = (words: ComposeWord[], durationSec: number, max =
         }
         if (found.length >= max) break;
     }
-    // Scenes that name fewer than `max` things still get a full motif: filler concepts take the longest words, spaced out.
-    if (found.length < Math.min(max, 2)) {
-        const spare = words
-            .filter((w) => Array.from(clean(w.token)).length >= 4 && !found.some((f) => f.word === clean(w.token)))
-            .sort((a, b) => Array.from(clean(b.token)).length - Array.from(clean(a.token)).length);
-        let f = 0;
-        for (const w of spare) {
-            if (found.length >= Math.min(max, 2)) break;
-            const icon = FILLER_ICONS.find((i) => !seen.has(i)) ?? FILLER_ICONS[f++ % FILLER_ICONS.length];
-            seen.add(icon);
-            found.push({ icon, word: clean(w.token), at: w.startSec });
-        }
-    }
     found.sort((a, b) => a.at - b.at);
     return found.map((c) => ({ ...c, at: Math.min(c.at, Math.max(0.4, durationSec * 0.8)) }));
 };
 
 const ROTATION: MotifKind[] = ['flow', 'cycle', 'chips', 'flow'];
 
+/**
+ * A motif marks something the narration names. When it names nothing this scene knows, the scene gets
+ * no motif at all: a decoration standing in for a concept is noise on the frame, and it used to cost
+ * render time on a box too small for its own animation to be seen.
+ */
 export const chooseMotif = (narration: string, concepts: Concept[], index: number): MotifKind => {
+    if (concepts.length === 0) return 'none';
     if (STAT_PATTERN.test(narration) && /\d|%|half|double|twice|نص|نصف|ضعف/u.test(narration)) return 'stat';
     if (CYCLE_PATTERN.test(narration)) return 'cycle';
     if (FLOW_PATTERN.test(narration) && concepts.length >= 2) return 'flow';
@@ -423,7 +414,8 @@ const motifCycle = (b: Builder, region: Region, concepts: Concept[], durationSec
     const { aspect, style } = b.input;
     const h = Math.min(region.hh, region.hw / aspect) * 2;
     const orbitH = h * 0.72;
-    node(b, 'core', region.cx, region.cy, h * 0.34, concepts[0]?.icon ?? 'sparkle', 0.15, true);
+    const lead = concepts[0];
+    if (lead) node(b, 'core', region.cx, region.cy, h * 0.34, lead.icon, 0.15, true);
     b.add({
         id: 'orbit',
         type: 'shape',
@@ -717,17 +709,20 @@ export const composeScene = (input: ComposeInput): ComposedScene => {
     });
 
     switch (motif) {
+        case 'none':
+            // The narration named nothing this scene can draw a motif for, so nothing is drawn.
+            break;
         case 'flow':
-            motifFlow(b, region, concepts.length >= 2 ? concepts : [...concepts, { icon: 'check', word: '', at: durationSec * 0.5 }], portrait);
+            motifFlow(b, region, concepts, portrait);
             break;
         case 'cycle':
-            motifCycle(b, region, concepts.length ? concepts : [{ icon: 'sparkle', word: '', at: 0.4 }], durationSec);
+            motifCycle(b, region, concepts, durationSec);
             break;
         case 'stat':
             motifStat(b, region, narration, concepts, durationSec);
             break;
         default:
-            motifChips(b, region, concepts.length ? concepts : [{ icon: 'sparkle', word: input.label || '...', at: 0.4 }], portrait);
+            motifChips(b, region, concepts, portrait);
     }
 
     // Camera. Alternates per scene; hero layers move more than the backdrop for parallax.
