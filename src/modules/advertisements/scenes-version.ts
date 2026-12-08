@@ -26,3 +26,17 @@ export const SCENES_ENGINE_FILES = [
     'scenes-engine.ts',
     'scenes.schema.ts',
 ] as const;
+
+/**
+ * A render job carries the scenes engine version the API queued it with. A worker whose copy of the
+ * engine is a different version would draw a different video for the same plan, which is how the
+ * newspaper filler and the empty notification survived a fix that had already merged. So the worker
+ * refuses the job and says both versions: the person reading it at eleven at night is one of us.
+ *
+ * Absent means the job was queued before the field existed; it is drawn as before rather than
+ * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
+ */
+export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
+    if (!jobScenesVersion || jobScenesVersion === SCENES_ENGINE_VERSION) return null;
+    return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
+};
