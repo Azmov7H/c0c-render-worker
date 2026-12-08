@@ -9,47 +9,169 @@
  * One rule, printed twice at build time, never a second copy to keep in step.
  */
 
+export interface CaptionTimedWord {
+    text: string;
+    start: number;
+    end: number;
+}
+
 /**
- * Groups words into caption-sized lines by phrase, then by budget.
+ * Groups words into caption-sized lines at the pauses in the voice.
  *
- * A line ends where the sentence pauses: the budget alone put a boundary in the middle of a clause,
- * so a caption stopped mid-sentence in the render while the rest of it appeared on the next line.
- * A clause with no phrase end inside it still has to be cut by the budget, which is the honest
- * fallback; nothing else splits a line.
+ * Punctuation cannot decide this. The narration we draw comes from speech recognition, and its word
+ * timings carry no stops at all: on the December 92 s ad, 0 of 159 tokens had a comma, a full stop
+ * or a question mark. A rule that looked for a stop therefore never fired once, and every line came
+ * from the character budget, which is how a line ended up closing on `على` and reading as broken
+ * Arabic. So a line now ends where the speaker paused: the longest gap between two words inside the
+ * window wins, and the character budget only sets how far the window reaches.
+ *
+ * Two things the budget may never do: end a line on a connector or a preposition (`على`, `في`,
+ * `من`, `و`, `اللي` and the like), and win over a real pause. When there is no pause in the window
+ * the budget decides, stepping back off a connector first; a line with no pause in reach is the
+ * honest fallback, not a phrase end.
  *
  * Self-contained on purpose: `captionGroupSource` ships this function's source text to the scenes
- * engine, so it may not close over anything here. The budget is a default argument for the same
- * reason, and 38 characters appears once, in that default.
+ * engine, so it may not close over anything here. Every constant it needs is inside the body, and
+ * the budgets are default arguments, so 38 and 52 appear once, in that signature.
+ */
+export const captionLines = (
+    words: ReadonlyArray<CaptionTimedWord>,
+    budget = 38,
+    minPause = 0.18,
+    hardBudget = 52
+): CaptionTimedWord[][] => {
+    const connectors = [
+        'على',
+        'علي',
+        'في',
+        'من',
+        'إلى',
+        'الى',
+        'إلي',
+        'الي',
+        'و',
+        'اللي',
+        'التي',
+        'الذي',
+        'عن',
+        'مع',
+        'بعد',
+        'قبل',
+        'أو',
+        'او',
+        'إن',
+        'ان',
+        'أن',
+        'لكن',
+        'ثم',
+        'حتى',
+        'بين',
+        'خلال',
+        'عند',
+        'منذ',
+        'حول',
+        'ضد',
+        'كي',
+        'إلا',
+        'الا',
+    ];
+    const clean = (value: string): string =>
+        String(value ?? '')
+            .replace(/[\u064B-\u0652\u0670\u0640]/gu, '')
+            .replace(/[^\p{L}\p{N}]/gu, '')
+            .toLowerCase();
+    const endsOpen = (value: string): boolean => {
+        const key = clean(value);
+        return !!key && connectors.indexOf(key) >= 0;
+    };
+    const list = words.filter((word) => word && String(word.text ?? '').trim());
+    const count = list.length;
+    if (!count) return [];
+    const width = (from: number, to: number): number => {
+        let total = 0;
+        for (let i = from; i <= to; i += 1) total += String(list[i].text).length + (i > from ? 1 : 0);
+        return total;
+    };
+    const pauseAfter = (index: number): number => {
+        if (index + 1 >= count) return 0;
+        return Math.max(0, Number(list[index + 1].start) - Number(list[index].end));
+    };
+    const lines: CaptionTimedWord[][] = [];
+    let i = 0;
+    while (i < count) {
+        if (i === count - 1) {
+            lines.push([list[i]]);
+            break;
+        }
+        // How far the character budget reaches from here.
+        let soft = i;
+        while (soft + 1 < count && width(i, soft + 1) <= budget) soft += 1;
+        // A line needs at least two words before a pause can end it, unless the first word alone
+        // already fills the budget.
+        const first = soft > i ? i + 1 : i;
+        let cut = -1;
+        let best = -1;
+        for (let k = first; k <= soft && k < count - 1; k += 1) {
+            if (endsOpen(list[k].text)) continue;
+            const pause = pauseAfter(k);
+            if (pause >= minPause && pause > best) {
+                best = pause;
+                cut = k;
+            }
+        }
+        // A tail too short to stand on its own is not a line, it is the end of this one: when
+        // everything left fits the hard budget and nothing in it is a pause, take it rather than
+        // leave a word or two stranded. A pause is never crossed to do it.
+        let rest = i;
+        while (rest + 1 < count && width(i, rest + 1) <= hardBudget) rest += 1;
+        let paused = false;
+        for (let k = i; k < rest; k += 1) if (pauseAfter(k) >= minPause) paused = true;
+        if (rest === count - 1 && !paused && !endsOpen(list[rest].text)) {
+            lines.push(list.slice(i, rest + 1));
+            break;
+        }
+        if (cut < 0) {
+            // No pause inside the budget: look past it, still for a pause, before giving up on one.
+            let hard = soft;
+            while (hard + 1 < count && width(i, hard + 1) <= hardBudget) hard += 1;
+            for (let k = soft; k <= hard && k < count - 1; k += 1) {
+                if (endsOpen(list[k].text)) continue;
+                const pause = pauseAfter(k);
+                if (pause >= minPause && pause > best) {
+                    best = pause;
+                    cut = k;
+                }
+            }
+        }
+        if (cut < 0) {
+            // Nothing to hear: the budget decides, stepping back off a connector when it can.
+            cut = soft;
+            let guard = 0;
+            while (cut > first && endsOpen(list[cut].text) && guard < 6) {
+                cut -= 1;
+                guard += 1;
+            }
+            if (endsOpen(list[cut].text)) cut = soft;
+        }
+        lines.push(list.slice(i, cut + 1));
+        i = cut + 1;
+    }
+    return lines;
+};
+
+/**
+ * The same rule for text with no timings to read, kept for the one caller that has none.
+ *
+ * The words are given equal spacing, so no gap ever looks like a pause and the character budget
+ * decides, still stepping off a connector. Callers holding real word times must pass them to
+ * `captionLines` instead: a budget line is a guess where a pause is the voice.
  */
 export const captionWordGroups = (text: string, budget = 38): string[][] => {
-    const phraseEnd = /[،,.:;!?؟…]$/u;
     const words = String(text ?? '')
         .split(/\s+/)
         .filter(Boolean);
-    const clauses: string[][] = [];
-    let clause: string[] = [];
-    for (const word of words) {
-        clause.push(word);
-        if (phraseEnd.test(word)) {
-            clauses.push(clause);
-            clause = [];
-        }
-    }
-    if (clause.length) clauses.push(clause);
-    const lines: string[][] = [];
-    for (const phrase of clauses) {
-        let line: string[] = [];
-        for (const word of phrase) {
-            if (line.length && line.join(' ').length + 1 + word.length > budget) {
-                lines.push(line);
-                line = [word];
-            } else {
-                line.push(word);
-            }
-        }
-        if (line.length) lines.push(line);
-    }
-    return lines;
+    const timed = words.map((word) => ({ text: word, start: 0, end: 0 }));
+    return captionLines(timed, budget).map((line) => line.map((word) => word.text));
 };
 
 /** A word stripped to what two spellings of it share, so a token and a caption word can be matched. */
@@ -65,5 +187,4 @@ export const wordKey = (value: string): string =>
  * Built from the function above rather than written out again, so a change to the rule reaches both
  * engines and there is nothing to keep in step.
  */
-export const captionGroupSource = (): string =>
-    `var captionWordGroups = ${captionWordGroups.toString()};`;
+export const captionGroupSource = (): string => `var captionLines = ${captionLines.toString()};`;

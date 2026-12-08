@@ -4,7 +4,7 @@ import { cleanSceneLayers, keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 import { renderFontFaceCss } from './render-font-assets';
-import { captionWordGroups, wordKey } from './caption-lines';
+import { captionLines, captionWordGroups, wordKey } from './caption-lines';
 
 /**
  * A4-M — the pure motion engine.
@@ -70,7 +70,7 @@ export const isSentenceText = (value: unknown): boolean => {
  * same captions and must not carry a second copy of it. Re-exported here for the callers and tests
  * that reach it through the motion engine.
  */
-export { captionWordGroups };
+export { captionLines, captionWordGroups };
 
 export interface CaptionWordTiming {
     token: string;
@@ -99,30 +99,30 @@ export const buildCaptionChunks = (
         if (!words.length || !(span > 0)) continue;
         // Each caption word takes the next token that spells it, in order. Tokens that spell nothing
         // here are skipped, and the search stops once the tokens are past the end of the segment.
-        const times = words.map((word) => {
+        // A word no token spells keeps its even share of the segment, which reads as no pause, so it
+        // never attracts a line break of its own.
+        const total = words.length;
+        const timed = words.map((word, index) => {
             const key = wordKey(word);
             for (let i = cursor; i < tokens.length; i += 1) {
                 if (tokens[i].startSec > seg.endSec + 1) break;
                 if (tokens[i].key === key) {
                     cursor = i + 1;
-                    return { startSec: tokens[i].startSec, endSec: tokens[i].endSec };
+                    return { text: word, start: tokens[i].startSec, end: tokens[i].endSec };
                 }
             }
-            return null;
+            return {
+                text: word,
+                start: seg.startSec + (span * index) / total,
+                end: seg.startSec + (span * (index + 1)) / total,
+            };
         });
-        const groups = captionWordGroups(seg.text);
-        const total = words.length;
-        let used = 0;
-        for (const group of groups) {
-            const timed = times.slice(used, used + group.length);
-            const first = timed.find((time) => time);
-            const last = [...timed].reverse().find((time) => time);
-            const spreadStart = seg.startSec + (span * used) / total;
-            used += group.length;
-            const spreadEnd = seg.startSec + (span * used) / total;
-            const startSec = first ? first.startSec : spreadStart;
-            const endSec = last ? Math.max(last.endSec, startSec + 0.2) : spreadEnd;
-            out.push({ startSec, endSec, text: group.join(' ') });
+        // Lines end on the pauses the words actually have, not on a punctuation mark the transcript
+        // does not carry and not on a character count.
+        for (const group of captionLines(timed)) {
+            const startSec = group[0].start;
+            const endSec = Math.max(group[group.length - 1].end, startSec + 0.2);
+            out.push({ startSec, endSec, text: group.map((word) => word.text).join(' ') });
         }
     }
     return out;
