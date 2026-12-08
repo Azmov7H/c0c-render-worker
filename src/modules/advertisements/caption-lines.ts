@@ -113,7 +113,9 @@ export const captionLines = (
         while (soft + 1 < count && width(i, soft + 1) <= budget) soft += 1;
         // A line needs at least two words before a pause can end it, unless the first word alone
         // already fills the budget.
-        const first = soft > i ? i + 1 : i;
+        // A line normally needs two words before a pause may end it, but not when that would leave
+        // no cut at all: two words with a pause between them are two lines.
+        const first = soft > i + 1 ? i + 1 : i;
         let cut = -1;
         let best = -1;
         for (let k = first; k <= soft && k < count - 1; k += 1) {
@@ -192,4 +194,5 @@ export const wordKey = (value: string): string =>
  * Built from the function above rather than written out again, so a change to the rule reaches both
  * engines and there is nothing to keep in step.
  */
-export const captionGroupSource = (): string => `var captionLines = ${captionLines.toString()};`;
+export const captionGroupSource = (): string =>
+    `var CAPTION_PAUSE_SECONDS = ${CAPTION_PAUSE_SECONDS};\nvar captionLines = ${captionLines.toString()};`;
