@@ -65,16 +65,46 @@ export const isSentenceText = (value: unknown): boolean => {
     return text.length > SENTENCE_TEXT_CHARS && /\s/u.test(text);
 };
 
-/** Groups words into caption-sized lines. */
-const captionWordGroups = (text: string): string[][] => {
-    const words = String(text ?? '').split(/\s+/).filter(Boolean);
-    const groups: string[][] = [[]];
-    for (const w of words) {
-        const cur = groups[groups.length - 1];
-        if (cur.length && cur.join(' ').length + 1 + w.length > CAPTION_MAX_CHARS) groups.push([w]);
-        else cur.push(w);
+/** A word that closes a phrase, so a caption line may end after it: Arabic and Latin stops. */
+const PHRASE_END = /[،,.:;!?؟…]$/u;
+
+/** One clause per phrase, the punctuation staying on the word that ends it. */
+const clausesOf = (words: string[]): string[][] => {
+    const clauses: string[][] = [];
+    let clause: string[] = [];
+    for (const word of words) {
+        clause.push(word);
+        if (PHRASE_END.test(word)) {
+            clauses.push(clause);
+            clause = [];
+        }
     }
-    return groups.filter((group) => group.length > 0);
+    if (clause.length) clauses.push(clause);
+    return clauses;
+};
+
+/** The character budget, which is all a clause with no phrase end of its own can be cut by. */
+const splitByBudget = (words: string[]): string[][] => {
+    const lines: string[][] = [[]];
+    for (const word of words) {
+        const line = lines[lines.length - 1];
+        if (line.length && line.join(' ').length + 1 + word.length > CAPTION_MAX_CHARS) lines.push([word]);
+        else line.push(word);
+    }
+    return lines.filter((line) => line.length > 0);
+};
+
+/**
+ * Groups words into caption-sized lines by phrase, then by budget.
+ *
+ * A line ends where the sentence pauses: the budget alone put a boundary in the middle of a clause,
+ * so a caption stopped mid-sentence in the render while the rest of it appeared on the next line.
+ * A clause with no phrase end inside it still has to be cut by the budget, which is the honest
+ * fallback; nothing else splits a line.
+ */
+export const captionWordGroups = (text: string): string[][] => {
+    const words = String(text ?? '').split(/\s+/).filter(Boolean);
+    return clausesOf(words).flatMap(splitByBudget);
 };
 
 /** Splits each voiced segment into short caption chunks timed by text length. */
