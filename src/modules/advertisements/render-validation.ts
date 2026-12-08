@@ -65,6 +65,73 @@ const fail = (code: string, message: string, retryable = true): never => {
     throw Object.assign(new Error(message), { code, retryable });
 };
 
+/** A frame whose content band is one flat colour carries nothing; this is the luma spread that counts as flat. */
+const EMPTY_FRAME_RANGE_FLOOR = 8;
+/** A fade passes through flat frames, a scene that draws nothing stays flat, so only a run counts. */
+const EMPTY_FRAME_MIN_RUN_SECONDS = 1;
+
+export interface FrameInk {
+    timeSec: number;
+    /** Spread between the darkest and the lightest luma in the content band, 0-255. */
+    range: number;
+}
+
+/**
+ * Reads the per-frame luma spread out of ffmpeg's signalstats metadata.
+ *
+ * Black detect measures black pixels, and a scene that draws nothing sits on the brand's own dark
+ * background rather than pure black, so an empty scene passed it with a clean zero. The content band
+ * of an empty frame is one flat colour whatever that colour is, and its luma spread is near zero.
+ */
+export const parseFrameInk = (text: string): FrameInk[] => {
+    const frames: FrameInk[] = [];
+    let timeSec: number | null = null;
+    let min: number | null = null;
+    let max: number | null = null;
+    const flush = (): void => {
+        if (timeSec !== null && min !== null && max !== null) frames.push({ timeSec, range: max - min });
+        min = null;
+        max = null;
+    };
+    for (const line of text.split(/\r?\n/u)) {
+        const time = /pts_time:([\d.]+)/u.exec(line);
+        if (time) {
+            flush();
+            timeSec = Number(time[1]);
+            continue;
+        }
+        const low = /lavfi\.signalstats\.YMIN=(\d+)/u.exec(line);
+        if (low) {
+            min = Number(low[1]);
+            continue;
+        }
+        const high = /lavfi\.signalstats\.YMAX=(\d+)/u.exec(line);
+        if (high) max = Number(high[1]);
+    }
+    flush();
+    return frames;
+};
+
+/** The first stretch of flat frames long enough to be a scene drawing nothing, if there is one. */
+export const findEmptyFrameRun = (
+    frames: FrameInk[]
+): { startSec: number; seconds: number } | null => {
+    let start: number | null = null;
+    let last = 0;
+    for (const frame of frames) {
+        if (frame.range >= EMPTY_FRAME_RANGE_FLOOR) {
+            start = null;
+            continue;
+        }
+        if (start === null) start = frame.timeSec;
+        last = frame.timeSec;
+        if (last - start >= EMPTY_FRAME_MIN_RUN_SECONDS) {
+            return { startSec: start, seconds: last - start };
+        }
+    }
+    return null;
+};
+
 const runCaptured = (
     command: 'ffmpeg' | 'ffprobe',
     args: string[],
@@ -301,6 +368,35 @@ export const validateRenderedVideo = async (
             'EXCESSIVE_BLACK_FRAMES',
             `${blackDetectSeconds}s of black frames exceeds the ${blackLimit.toFixed(2)}s limit`
         );
+    }
+
+    // A second pass over the content band, because black detect cannot see an empty scene: it sits on
+    // the brand's own background, not on black. The band excludes the chrome at the top and the
+    // caption at the foot, so what it measures is what the scene itself drew.
+    const inkScan = await runCaptured(
+        'ffmpeg',
+        [
+            '-hide_banner',
+            '-nostats',
+            '-i',
+            path,
+            '-vf',
+            'fps=2,crop=trunc(iw*0.9/2)*2:trunc(ih*0.6/2)*2:trunc(iw*0.05/2)*2:trunc(ih*0.14/2)*2,signalstats,metadata=print:file=-',
+            '-an',
+            '-f',
+            'null',
+            '-',
+        ],
+        timeoutMs * 2
+    );
+    if (inkScan.code === 0) {
+        const empty = findEmptyFrameRun(parseFrameInk(inkScan.stdout.toString("utf8")));
+        if (empty) {
+            fail(
+                'EMPTY_FRAMES',
+                `The frame from ${empty.startSec.toFixed(2)}s holds no content for ${empty.seconds.toFixed(1)}s`
+            );
+        }
     }
 
     const frameSamples: VideoFrameSample[] = [];
