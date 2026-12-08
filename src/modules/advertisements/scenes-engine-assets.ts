@@ -836,8 +836,9 @@ function seek(t) {
   if (wi < 0) { caps.style.opacity = 0; capKey = ''; } else {
     // Which line holds the spoken word, and where that line starts. A line used to be a fixed four
     // words, which cut every fourth word wherever it fell, mid-clause as often as not; the boundary
-    // is a phrase end now, from captionWordGroups, the same rule the motion engine ends a line on.
-    const groups = captionWordGroups(relWords.map((w) => w[0]).join(' '));
+    // is a pause in the voice now, from captionLines, the same rule the motion engine ends a line
+    // on. The character budget only decides how far a line may reach, never where it ends.
+    const groups = captionLines(relWords.map((w) => ({ text: w[0], start: w[1], end: w[2] })));
     let start = 0, count = relWords.length, seen = 0;
     for (let g = 0; g < groups.length; g += 1) {
       if (wi < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
