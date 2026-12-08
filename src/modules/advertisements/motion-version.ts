@@ -10,7 +10,7 @@
  * When you change any file in MOTION_ENGINE_FILES, run the test, take the
  * digest it prints for the other repository, and bump the constant in both.
  */
-export const MOTION_ENGINE_VERSION = '3c6bd54ef347fb2a';
+export const MOTION_ENGINE_VERSION = 'ade88cd41d845e13';
 
 /** The files the digest covers, in the order it covers them. */
 export const MOTION_ENGINE_FILES = [

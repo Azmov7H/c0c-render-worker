@@ -799,7 +799,9 @@ export const executeRenderJob = async (
                         ? []
                         : buildCaptionChunks(
                               (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
-                                  .audioAnalysis?.segments
+                                  .audioAnalysis?.segments,
+                              (ad as unknown as { audioAnalysis?: { wordTimings?: { token: string; startSec: number; endSec: number }[] } })
+                                  .audioAnalysis?.wordTimings
                           ),
                 }),
             scenesHtml: (scenes) =>

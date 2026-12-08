@@ -107,23 +107,64 @@ export const captionWordGroups = (text: string): string[][] => {
     return clausesOf(words).flatMap(splitByBudget);
 };
 
-/** Splits each voiced segment into short caption chunks timed by text length. */
+/** A word stripped to what two spellings of it share, so a token and a caption word can be matched. */
+const matchKey = (value: string): string =>
+    value
+        .replace(/[\u064B-\u0652\u0670\u0640]/gu, '')
+        .replace(/[^\p{L}\p{N}]/gu, '')
+        .toLowerCase();
+
+export interface CaptionWordTiming {
+    token: string;
+    startSec: number;
+    endSec: number;
+}
+
+/**
+ * Splits each voiced segment into caption chunks.
+ *
+ * A line's window comes from the spoken timings of the words it carries, so it appears when it is
+ * said rather than at an even share of the segment. A line whose words match no token falls back to
+ * that even share, which is what every line used to do: an estimate is better than a missing
+ * caption, but it is the reason the text did not follow the voice.
+ */
 export const buildCaptionChunks = (
-    segments: ReadonlyArray<{ startSec: number; endSec: number; text: string }> | undefined
+    segments: ReadonlyArray<{ startSec: number; endSec: number; text: string }> | undefined,
+    wordTimings?: ReadonlyArray<CaptionWordTiming>
 ): CaptionChunk[] => {
+    const tokens = (wordTimings ?? []).map((word) => ({ key: matchKey(word.token), startSec: word.startSec, endSec: word.endSec }));
+    let cursor = 0;
     const out: CaptionChunk[] = [];
     for (const seg of segments ?? []) {
         const words = String(seg.text ?? '').split(/\s+/).filter(Boolean);
         const span = seg.endSec - seg.startSec;
         if (!words.length || !(span > 0)) continue;
+        // Each caption word takes the next token that spells it, in order. Tokens that spell nothing
+        // here are skipped, and the search stops once the tokens are past the end of the segment.
+        const times = words.map((word) => {
+            const key = matchKey(word);
+            for (let i = cursor; i < tokens.length; i += 1) {
+                if (tokens[i].startSec > seg.endSec + 1) break;
+                if (tokens[i].key === key) {
+                    cursor = i + 1;
+                    return { startSec: tokens[i].startSec, endSec: tokens[i].endSec };
+                }
+            }
+            return null;
+        });
         const groups = captionWordGroups(seg.text);
         const total = words.length;
         let used = 0;
-        for (const g of groups) {
-            const start = seg.startSec + (span * used) / total;
-            used += g.length;
-            const end = seg.startSec + (span * used) / total;
-            out.push({ startSec: start, endSec: end, text: g.join(' ') });
+        for (const group of groups) {
+            const timed = times.slice(used, used + group.length);
+            const first = timed.find((time) => time);
+            const last = [...timed].reverse().find((time) => time);
+            const spreadStart = seg.startSec + (span * used) / total;
+            used += group.length;
+            const spreadEnd = seg.startSec + (span * used) / total;
+            const startSec = first ? first.startSec : spreadStart;
+            const endSec = last ? Math.max(last.endSec, startSec + 0.2) : spreadEnd;
+            out.push({ startSec, endSec, text: group.join(' ') });
         }
     }
     return out;
