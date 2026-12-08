@@ -44,6 +44,7 @@ import { chooseRenderDocument, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
+import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
 import { deriveIdentity, parseIdentity } from './identity';
@@ -695,6 +696,13 @@ export const executeRenderJob = async (
                 code: 'ADVERTISEMENT_NOT_FOUND',
                 retryable: false,
             });
+        }
+        // One check, before the merge job dispatches and before any chunk draws: a job queued
+        // against a different copy of the scenes engine would render a different video than the one
+        // the API planned, so it fails here with both versions named rather than drawing anyway.
+        const scenesVersionProblem = scenesVersionMismatch(job.config.scenesVersion);
+        if (scenesVersionProblem) {
+            throw Object.assign(new Error(scenesVersionProblem), { code: 'SCENES_VERSION_MISMATCH', retryable: false });
         }
         // A chunk job renders its own slice of the composition; everything else about the job
         // (project, brand, config) still comes from the parent advertisement.

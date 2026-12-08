@@ -153,6 +153,8 @@ export interface IAdvertisementRenderJob extends Document {
         width: number;
         height: number;
         compositionHash: string;
+        /** The scenes engine version this job was queued with; a worker on a different one refuses it. */
+        scenesVersion?: string;
         /**
          * How the video is drawn, written by the app when it queues the job. Absent on jobs queued
          * before the field existed: those were all images, so every reader defaults to it.
@@ -243,6 +245,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             width: { type: Number, required: true, min: 1 },
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
+            scenesVersion: { type: String, trim: true },
             videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
             backdrops: { type: Schema.Types.Mixed },
             scenesOverride: { type: Schema.Types.Mixed },
