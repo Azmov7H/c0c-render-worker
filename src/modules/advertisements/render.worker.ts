@@ -559,7 +559,18 @@ const executeMergeJob = async (
     );
     const brandName = await brandNameFor(ad);
     const introSec = brandName ? 2.4 : 0;
-    const totalSec = motion.totalDurationSec + introSec;
+    // The merge is the whole video, so its length is the length of the document the chunks drew -
+    // chosen here the same way the single-render path chooses it. It used to be the motion
+    // composition's length whatever was drawn, so a scenes render whose narration runs 346.0s was
+    // measured against 348.4s and the merge died on 72 missing frames after both chunks had rendered.
+    const mergeDocument = chooseRenderDocument({
+        videoStyle: job.config.videoStyle,
+        scenesProject:
+            job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
+        motionTotalDurationSec: motion.totalDurationSec,
+        introSec,
+    });
+    const totalSec = mergeDocument.durationSec;
     const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
     const outputPath = join(directory, 'output.mp4');
     const mergeArgs = audioMix.filter
