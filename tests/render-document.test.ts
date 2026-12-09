@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseRenderDocument, renderDocumentHtml } from '../src/modules/advertisements/render-document';
+import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from '../src/modules/advertisements/render-document';
 import { SCENES_SCHEMA_VERSION, type Scene } from '../src/modules/advertisements/scenes.schema';
 
 /**
@@ -59,6 +59,34 @@ describe('choosing the document a render draws', () => {
         expect(choice.introSec).toBeCloseTo(2.4);
         expect(choice.fallbackReason).toBeUndefined();
         expect(choice.scenes).toBeUndefined();
+    });
+
+    it('measures a scenes render by the plan, not by the composition it is not drawing', () => {
+        // The last throwaway render: both chunks drew a 346.0s plan and the merge measured the
+        // joined video against the 348.4s composition, so 72 frames that never existed in this
+        // video were counted as missing and the merge died after both chunks had rendered.
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 348.4,
+            introSec: 2.4,
+        });
+
+        expect(choice.kind).toBe('scenes');
+        // The plan's own length, not the composition's and not the composition plus an intro.
+        expect(choice.durationSec).toBe(15);
+        expect(Math.ceil(choice.durationSec * 30)).toBe(450);
+        expect(Math.ceil(348.4 * 30)).toBe(10452);
+        expect(Math.abs(450 - 10452)).toBeGreaterThan(Math.round(30 * 0.1));
+
+        // The merge's own answer, and what the old inline formula gave for the same job.
+        expect(mergeDurationSec({
+            videoStyle: 'hybrid',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 348.4,
+            introSec: 2.4,
+        })).toBe(15);
+        expect(348.4 + 2.4).toBeCloseTo(350.8);
     });
 
     it('treats a missing style as images', () => {

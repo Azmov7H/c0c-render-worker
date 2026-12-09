@@ -53,6 +53,17 @@ export const chooseRenderDocument = (input: RenderDocumentChoiceInput): RenderDo
 };
 
 /**
+ * The length a merge job validates the joined video against.
+ *
+ * A merge has no scenes window of its own: it joins what the chunks drew, so the length it must
+ * match is the length of the document those chunks drew. It used to be `motion.totalDurationSec +
+ * introSec` whatever was drawn, which measured a 346.0s scenes video against 348.4s and failed the
+ * merge on 72 frames that were never part of it.
+ */
+export const mergeDurationSec = (input: RenderDocumentChoiceInput): number =>
+    chooseRenderDocument(input).durationSec;
+
+/**
  * The document itself, built from the choice.
  *
  * The builders are passed in rather than imported so this stays pure and so a test can prove the
