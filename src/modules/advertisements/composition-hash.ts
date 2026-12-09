@@ -31,3 +31,18 @@ export const compositionHashMatches = (
 ): boolean =>
     compositionHash(motion, videoStyle ?? DEFAULT_AD_VIDEO_STYLE) === expected ||
     legacyCompositionHash(motion) === expected;
+
+/**
+ * A scenes chunk is pinned by the same idea taken over the scenes project the app queued, not over
+ * the motion timeline: the chunk draws a window of the plan, so the motion digest says nothing about
+ * it. The prefix and the style come from the API's own hash, byte for byte.
+ */
+export const scenesCompositionHash = (project: unknown, videoStyle: string = DEFAULT_AD_VIDEO_STYLE): string =>
+    createHash('sha256').update(`scenes:${videoStyle}:${stableStringify(project)}`).digest('hex');
+
+/** Whether a queued scenes job still matches the plan this worker would draw. */
+export const scenesCompositionHashMatches = (
+    project: unknown,
+    expected: string,
+    videoStyle?: string
+): boolean => scenesCompositionHash(project, videoStyle ?? DEFAULT_AD_VIDEO_STYLE) === expected;

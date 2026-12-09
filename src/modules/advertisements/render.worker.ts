@@ -38,7 +38,7 @@ import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
-import { compositionHashMatches } from './composition-hash';
+import { compositionHashMatches, scenesCompositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
 import { chooseRenderDocument, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
@@ -720,7 +720,14 @@ export const executeRenderJob = async (
             });
         }
         const motion: MotionProject = parsed.data;
-        if (!compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle)) {
+        // A scenes job is pinned by the plan it draws, not by the motion timeline: the app queued a
+        // scenes digest over the chunk's own project, so comparing it with a motion digest fails
+        // every chunk of an animation or hybrid render before it draws a frame.
+        const scenesOverride = job.config.scenesOverride;
+        const matches = scenesOverride
+            ? scenesCompositionHashMatches(scenesOverride, job.config.compositionHash, job.config.videoStyle)
+            : compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle);
+        if (!matches) {
             throw Object.assign(
                 new Error('The composition changed after this render was queued; start a new render.'),
                 { code: 'COMPOSITION_CHANGED', retryable: false }
