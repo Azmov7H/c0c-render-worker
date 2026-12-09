@@ -46,7 +46,8 @@ import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
-import { buildCaptionChunks, renderMotionHtml } from './motion-engine';
+import { buildCaptionChunks, isSentenceText, renderMotionHtml } from './motion-engine';
+import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
 import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
@@ -784,10 +785,45 @@ export const executeRenderJob = async (
         const introSec = renderDocument.introSec;
         const totalSec = renderDocument.durationSec;
         const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
+        // Captions come from the whole video's narration track, never from a chunk's own scenes: a
+        // chunk takes the slice of that track which falls inside its window and shifts it to
+        // chunk-local time. Passing no captions for a chunk made the engine fall back to each
+        // scene's own sentence, so only the scenes the director happened to write a sentence into
+        // were captioned, and a sentence the director reused was read twice.
+        const narration = (
+            ad as unknown as {
+                audioAnalysis?: {
+                    segments?: { startSec: number; endSec: number; text: string }[];
+                    wordTimings?: { token: string; startSec: number; endSec: number }[];
+                };
+            }
+        ).audioAnalysis;
+        const narrationSegments = narration?.segments;
+        const wholeMotion = parseMotionProject(ad.motionProject);
+        const chunkFromSec = chunk
+            ? chunkStartSec(wholeMotion.success ? wholeMotion.data.scenes : [], motion.scenes)
+            : 0;
+        const captionChunks =
+            job.config.captions === false
+                ? []
+                : windowCaptions(
+                      buildCaptionChunks(narrationSegments, narration?.wordTimings),
+                      chunkFromSec,
+                      chunkFromSec + motion.totalDurationSec
+                  );
+        // With a caption band on the frame, the spoken sentence leaves the frame: it is written in
+        // the band, and leaving it on the photograph as well reads as the same line twice.
+        const captioned =
+            captionChunks.length > 0 ? stripSpokenSentences(motion, isSentenceText) : { motion, removed: 0 };
+        if (captioned.removed > 0) {
+            logger.info(
+                `render job ${jobId}: ${captioned.removed} spoken sentence layer(s) moved out of the frame into the caption band`
+            );
+        }
         const html = renderDocumentHtml({
             choice: renderDocument,
             motionHtml: () =>
-                renderMotionHtml(motion, {
+                renderMotionHtml(captioned.motion, {
                     width: job.config.width,
                     height: job.config.height,
                     fps: job.config.fps,
@@ -795,14 +831,7 @@ export const executeRenderJob = async (
                     watermark: job.config.watermark,
                     identity,
                     introSec,
-                    captions: chunk || job.config.captions === false
-                        ? []
-                        : buildCaptionChunks(
-                              (ad as unknown as { audioAnalysis?: { segments?: { startSec: number; endSec: number; text: string }[] } })
-                                  .audioAnalysis?.segments,
-                              (ad as unknown as { audioAnalysis?: { wordTimings?: { token: string; startSec: number; endSec: number }[] } })
-                                  .audioAnalysis?.wordTimings
-                          ),
+                    captions: captionChunks,
                 }),
             scenesHtml: (scenes) =>
                 renderScenesHtml(scenes, {

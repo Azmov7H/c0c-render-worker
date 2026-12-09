@@ -1,0 +1,109 @@
+/**
+ * Chunk captions: a chunk job captions the narration that plays during its own window.
+ *
+ * The bug this covers: a chunk job passed no captions, so the engine fell back to lifting each
+ * scene's own sentence. On a 25-scene video with 8 narration sections that meant captions on 8
+ * scenes only, none at all for whole minutes in between, and the opening line read twice where the
+ * director reused it. The whole-video caption track already exists, so the fix is arithmetic: take
+ * the slice of it inside the chunk's window and shift it to chunk-local time.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+    chunkStartSec,
+    stripSpokenSentences,
+    windowCaptions,
+} from '../src/modules/advertisements/chunk-captions';
+
+const whole = [
+    { sceneId: 's1', durationSec: 20 },
+    { sceneId: 's2', durationSec: 30 },
+    { sceneId: 's3', durationSec: 25 },
+    { sceneId: 's4', durationSec: 15 },
+];
+
+describe('chunk captions', () => {
+    it('starts a chunk at the scenes that precede its first one', () => {
+        expect(chunkStartSec(whole, [{ sceneId: 's1' }])).toBe(0);
+        expect(chunkStartSec(whole, [{ sceneId: 's3' }])).toBe(50);
+        expect(chunkStartSec(whole, [{ sceneId: 's4' }])).toBe(75);
+    });
+
+    it('starts at zero when the slice is not a slice of that composition', () => {
+        expect(chunkStartSec(whole, [{ sceneId: 'other' }])).toBe(0);
+        expect(chunkStartSec([], [{ sceneId: 's3' }])).toBe(0);
+    });
+
+    it('keeps the narration of its own window and shifts it to local time', () => {
+        const captions = [
+            { startSec: 0, endSec: 4, text: 'one' },
+            { startSec: 4, endSec: 9, text: 'two' },
+            { startSec: 9, endSec: 14, text: 'three' },
+        ];
+        expect(windowCaptions(captions, 4, 9)).toEqual([
+            { startSec: 0, endSec: 5, text: 'two' },
+        ]);
+    });
+
+    it('clips a line that straddles the window edge instead of dropping it', () => {
+        const captions = [
+            { startSec: 2, endSec: 6, text: 'across the start' },
+            { startSec: 8, endSec: 12, text: 'across the end' },
+        ];
+        expect(windowCaptions(captions, 4, 10)).toEqual([
+            { startSec: 0, endSec: 2, text: 'across the start' },
+            { startSec: 4, endSec: 6, text: 'across the end' },
+        ]);
+    });
+
+    it('covers a whole video without a gap when its chunks are laid end to end', () => {
+        const captions = [
+            { startSec: 0, endSec: 10, text: 'first' },
+            { startSec: 10, endSec: 20, text: 'second' },
+            { startSec: 20, endSec: 30, text: 'third' },
+        ];
+        const first = windowCaptions(captions, 0, 15);
+        const second = windowCaptions(captions, 15, 30).map((chunk) => ({
+            ...chunk,
+            startSec: chunk.startSec + 15,
+            endSec: chunk.endSec + 15,
+        }));
+        const laid = [...first, ...second];
+        // A line that straddles the join is read on both sides, so the same words can appear twice;
+        // what must never happen is a stretch with no caption at all.
+        expect(laid[0].startSec).toBe(0);
+        expect(laid[laid.length - 1].endSec).toBe(30);
+        for (let i = 1; i < laid.length; i += 1) {
+            expect(laid[i].startSec).toBe(laid[i - 1].endSec);
+        }
+        expect(laid.map((chunk) => chunk.text)).toEqual(['first', 'second', 'second', 'third']);
+    });
+
+    it('captions nothing when the whole track is empty', () => {
+        expect(windowCaptions([], 0, 100)).toEqual([]);
+    });
+});
+
+describe('spoken sentences leave the frame when the band carries them', () => {
+    const isSentence = (value: unknown) => {
+        const text = String(value ?? '').trim();
+        return text.length > 60 && /\s/u.test(text);
+    };
+    const layer = (text: string) => ({ type: 'text' as const, text });
+    const scene = (layers: ReturnType<typeof layer>[]) => ({ sceneId: 's1', durationSec: 10, layers });
+    const motion = (scenes: ReturnType<typeof scene>[]) =>
+        ({ scenes, totalDurationSec: 10, contentLanguage: 'ar', direction: 'rtl' }) as never;
+
+    it('drops a sentence that the caption band also draws, and keeps the short type', () => {
+        const long = 'ليلة 26 أبريل سنة 1986 كان فيه اختبار روتيني في مفاعل تشيرنوبل رقم أربعة ومكانش فيه حد متوقع اللي حصل';
+        const stripped = stripSpokenSentences(motion([scene([layer('تشيرنوبل'), layer(long)])]), isSentence);
+        expect(stripped.removed).toBe(1);
+        expect(stripped.motion.scenes[0].layers.map((entry) => entry.text)).toEqual(['تشيرنوبل']);
+    });
+
+    it('leaves a composition with no sentence untouched, and reports nothing removed', () => {
+        const original = motion([scene([layer('1986')])]);
+        const stripped = stripSpokenSentences(original, isSentence);
+        expect(stripped.removed).toBe(0);
+        expect(stripped.motion).toBe(original);
+    });
+});
