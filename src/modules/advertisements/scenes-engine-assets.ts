@@ -451,14 +451,17 @@ C.screen = (props, ctx) => {
   const title = el('div', 'wtitle', bar); title.textContent = props.title;
   const shot = el('div', 'wshot', win);
   const src = window.__IMAGES__ && window.__IMAGES__[props.query];
-  if (src) { const img = document.createElement('img'); img.src = src; img.alt = ''; shot.appendChild(img); }
+  // The lens reads the picture's pixels back with getImageData, and a picture loaded without CORS
+  // taints the canvas: the engine then throws inside seek and the frame is never drawn. Unsplash and
+  // our own assets answer with an open origin, so ask for one.
+  if (src) { const img = document.createElement('img'); img.crossOrigin = 'anonymous'; img.src = src; img.alt = ''; shot.appendChild(img); }
   else { (window.__SCENES_MISSING__ = window.__SCENES_MISSING__ || []).push(props.query); shot.style.height = '300px'; }
   const hl = el('div', 'whl', shot); const cur = el('div', 'wcur', shot);
   // The lens magnifies the same picture it sits on: a second copy of the image inside a round window,
   // translated so the point under the lens centre is the point the lens shows.
   const lens = props.lens ? el('div', 'wlens', shot) : null;
   const lensImg = lens ? document.createElement('img') : null;
-  if (lens && src) { lensImg.src = src; lensImg.alt = ''; lens.appendChild(lensImg); }
+  if (lens && src) { lensImg.crossOrigin = 'anonymous'; lensImg.src = src; lensImg.alt = ''; lens.appendChild(lensImg); }
   const ring = props.lens ? el('div', 'wring', shot) : null;
   if (ring) { const ns2 = 'http://www.w3.org/2000/svg'; const svg2 = document.createElementNS(ns2, 'svg');
     svg2.setAttribute('viewBox', '0 0 100 100'); svg2.style.width = '100%'; svg2.style.height = '100%';

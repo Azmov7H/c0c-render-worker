@@ -10,8 +10,15 @@ import { validateScenesProject, type Scene, type ScenesProject } from './scenes.
  * still a complete video, so nothing here may fail the render.
  */
 export interface BackdropPort {
-    /** One image URL for a query, or null when the provider has nothing usable. */
-    search(query: string): Promise<string | null>;
+    /**
+     * One image URL for a query, or null when the provider has nothing usable.
+     *
+     * `exclude` lists the photographs already used by earlier queries in the same pass. A provider
+     * answers near-identical queries with the same top hit ("Chernobyl disaster scene" and
+     * "Chernobyl disaster night"), and one photograph behind four consecutive scenes is the
+     * slideshow this video is not supposed to be, so the port is asked for something else first.
+     */
+    search(query: string, options?: { exclude?: readonly string[] }): Promise<string | null>;
 }
 
 /**
@@ -38,6 +45,16 @@ export const hybridMix = (project: ScenesProject): ScenesProject => {
     });
     return changed ? { ...project, scenes } : project;
 };
+
+/** The ad's own photographs, in scene order: what a hybrid video puts behind its scenes. */
+export const ownImageUrls = (motion: {
+    scenes: ReadonlyArray<{ layers: ReadonlyArray<{ type: string; assetUrl?: string }> }>;
+}): string[] =>
+    motion.scenes.flatMap((scene) =>
+        scene.layers
+            .filter((layer) => layer.type === 'image' && typeof layer.assetUrl === 'string')
+            .map((layer) => layer.assetUrl as string)
+    );
 
 /** The distinct backdrop queries a project asks for, in the order they first appear. */
 export const backdropQueries = (project: ScenesProject): string[] => {
@@ -70,27 +87,36 @@ export const screenQueries = (project: ScenesProject): string[] => {
 /** Resolution is bounded: a long video must not turn into a dozen provider calls inside one render. */
 export const MAX_BACKDROP_QUERIES = 6;
 
+/** Resolve a list of queries, one at a time, never handing back a photograph already in use. */
+export const resolveQueries = async (
+    queries: readonly string[],
+    port: BackdropPort,
+    exclude: readonly string[] = []
+): Promise<Record<string, string>> => {
+    // One query at a time, so a photograph already used behind another scene is not handed back for
+    // this one: the provider's first hit for two similar queries is often the same picture.
+    const used = new Set<string>(exclude);
+    const images: Record<string, string> = {};
+    for (const query of queries) {
+        try {
+            const url = await port.search(query, { exclude: [...used] });
+            if (!url) continue;
+            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) continue;
+            if (used.has(url)) continue;
+            used.add(url);
+            images[query] = url;
+        } catch {
+            // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
+        }
+    }
+    return images;
+};
+
 export const resolveBackdrops = async (
     project: ScenesProject,
     port: BackdropPort,
     limit: number = MAX_BACKDROP_QUERIES
-): Promise<Record<string, string>> => {
-    const queries = backdropQueries(project).slice(0, limit);
-    const resolved = await Promise.all(
-        queries.map(async (query) => {
-            try {
-                const url = await port.search(query);
-                if (!url) return null;
-                if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return null;
-                return [query, url] as const;
-            } catch {
-                // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
-                return null;
-            }
-        })
-    );
-    return Object.fromEntries(resolved.filter((entry): entry is readonly [string, string] => entry !== null));
-};
+): Promise<Record<string, string>> => resolveQueries(backdropQueries(project).slice(0, limit), port);
 
 export interface JobBackdropOptions {
     /**
@@ -128,7 +154,19 @@ export const backdropsForJob = async (
     // The ad's own pictures first: a hybrid video is those pictures with motion over them.
     const own = [...new Set(options.images ?? [])].filter((url) => url.startsWith('https://') && isAllowedAssetUrl(url));
     if (own.length > 0) {
-        return Object.fromEntries(queries.map((query, index) => [query, own[index % own.length]]));
+        // One picture per query, never the same one behind two scenes: an ad with five photographs and
+        // twelve scenes used to cycle the five, so a viewer saw the same photograph again two scenes
+        // later. The pictures the ad paid for come first and the rest are searched for.
+        const images: Record<string, string> = {};
+        const leftover: string[] = [];
+        queries.forEach((query, index) => {
+            if (index < own.length) images[query] = own[index];
+            else leftover.push(query);
+        });
+        if (leftover.length > 0) {
+            Object.assign(images, await resolveQueries(leftover, port, own));
+        }
+        return images;
     }
 
     const resolved = await resolveBackdrops(validated.project, port);
