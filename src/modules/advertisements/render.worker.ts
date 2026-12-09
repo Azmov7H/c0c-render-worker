@@ -48,6 +48,7 @@ import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, isSentenceText, renderMotionHtml } from './motion-engine';
 import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
+import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
 import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
@@ -830,6 +831,7 @@ export const executeRenderJob = async (
                     autoplay: false,
                     watermark: job.config.watermark,
                     identity,
+                    opening: openingFor(identity),
                     introSec,
                     captions: captionChunks,
                 }),
