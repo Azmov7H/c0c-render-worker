@@ -2,6 +2,7 @@ import { isAllowedAssetUrl } from './advertisements.constants';
 import { SCENES_ENGINE_JS, SCENES_STYLE_CSS } from './scenes-engine-assets';
 import { renderFontFaceCss } from './render-font-assets';
 import { deriveTheme, themeToCss } from './scene-theme';
+import type { SceneOpening } from './scene-opening';
 import type { ScenesProject } from './scenes.schema';
 
 /**
@@ -25,6 +26,11 @@ export interface ScenesRenderOptions {
      * hidden together: a caption turned off must not leave its underline behind on the frame.
      */
     captions?: boolean;
+    /**
+     * The branded opening drawn before scene one. Omitted, the document opens straight onto the
+     * first scene, which is what every existing caller gets.
+     */
+    opening?: SceneOpening;
 }
 
 const safeImages = (images: Record<string, string> | undefined): Record<string, string> => {
@@ -35,6 +41,9 @@ const safeImages = (images: Record<string, string> | undefined): Record<string, 
     return out;
 };
 
+const escapeOpening = (value: string): string =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOptions): string => {
     const lang = options.lang ?? project.language;
     const direction = project.direction;
@@ -43,6 +52,18 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
     const derived = deriveTheme(project.theme);
     const plan = JSON.stringify(project).replace(/</g, '\\u003c');
     const images = JSON.stringify(safeImages(options.images)).replace(/</g, '\\u003c');
+    const opening = options.opening
+        ? JSON.stringify(options.opening).replace(/</g, '\\u003c')
+        : 'null';
+    const openingCss = options.opening
+        ? `<style>
+#opening{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:60;text-align:center;padding:0 8%}
+#opening .o-rule{width:120px;height:4px;background:var(--accent);transform-origin:center}
+#opening .o-brand{font-family:var(--font-display);font-size:64px;font-weight:700;color:var(--text);line-height:1.05}
+#opening .o-title{font-family:var(--font-display);font-size:38px;color:var(--text);opacity:.72;line-height:1.2;max-width:90%}
+#opening.on{display:flex}
+</style>`
+        : '';
     return `<!doctype html>
 <html lang="${lang}" dir="${direction}">
 <head>
@@ -51,11 +72,12 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 <style>${renderFontFaceCss()}</style>
 <style>${themeToCss(derived)}</style>
 <style>${SCENES_STYLE_CSS}</style>
-<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
+${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
 </head>
 <body>
 <div id="stage"></div>
-<script>window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
+${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-brand">${escapeOpening(options.opening.brand)}</div>${options.opening.title && options.opening.title !== options.opening.brand ? `<div class="o-title">${escapeOpening(options.opening.title)}</div>` : ''}</div>` : ''}
+<script>window.__OPENING__=${opening};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
 <script>${SCENES_ENGINE_JS}</script>
 </body>
 </html>`;

@@ -239,6 +239,14 @@ const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.im
 const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
 
 const root = document.getElementById('stage');
+/* The branded opening: an overlay above the stage for the document's first seconds. It is drawn
+   here rather than in a separate clip so the file stays one continuous render, and the plan it
+   covers has already been shifted by the same amount, so nothing of scene one is lost. */
+const OPEN = window.__OPENING__ || null;
+const openNode = OPEN ? document.getElementById('opening') : null;
+const openRule = openNode ? openNode.querySelector('.o-rule') : null;
+const openBrand = openNode ? openNode.querySelector('.o-brand') : null;
+const openTitle = openNode ? openNode.querySelector('.o-title') : null;
 // A paper scene carries its own ground: the stage's 48px grid is the opposite of a printed page,
 // so a project that prints anything drops it for the whole video rather than only under the sheet.
 if (PLAN.scenes.some((sc) => sc.components.some((c) => c.kind === 'paper'))) root.classList.add('paperish');
@@ -803,6 +811,21 @@ const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4;
 
 function seek(t) {
+  if (OPEN && OPEN.sec > 0 && openNode) {
+    const on = t < OPEN.sec;
+    openNode.classList.toggle('on', on);
+    if (on) {
+      const u = clamp(t / Math.max(OPEN.sec, 0.001));
+      const out = clamp((t - (OPEN.sec - 0.3)) / 0.3);
+      const style = OPEN.style || 'card';
+      const inP = style === 'slam' ? ramp(u, 0, 0.18) : ramp(u, 0, 0.45);
+      const tP = ramp(u, style === 'slam' ? 0.12 : 0.35, 0.4);
+      openNode.style.opacity = String(1 - out);
+      if (openRule) openRule.style.transform = 'scaleX(' + eOut(ramp(u, 0, 0.4)) + ')';
+      if (openBrand) { openBrand.style.opacity = String(inP); const sc = style === 'slam' ? 1.25 - 0.25 * eOut(inP) : style === 'stamp' ? 1.06 - 0.06 * eOut(inP) : 1; openBrand.style.transform = 'translateY(' + ((1 - eOut(inP)) * 14) + 'px) scale(' + sc + ')'; }
+      if (openTitle) openTitle.style.opacity = String(tP);
+    }
+  }
   progFill.style.width = (clamp(t / TOTAL) * 100) + '%';
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
