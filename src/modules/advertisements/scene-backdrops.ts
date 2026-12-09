@@ -95,15 +95,19 @@ export const resolveQueries = async (
 ): Promise<Record<string, string>> => {
     // One query at a time, so a photograph already used behind another scene is not handed back for
     // this one: the provider's first hit for two similar queries is often the same picture.
-    const used = new Set<string>(exclude);
+    // The same photograph comes back with different sizing parameters for two queries, so the identity
+    // that matters is the path, not the whole URL: comparing whole URLs let one picture behind four
+    // scenes through as four different strings.
+    const photoKey = (url: string) => url.split('?')[0];
+    const used = new Set<string>(exclude.map(photoKey));
     const images: Record<string, string> = {};
     for (const query of queries) {
         try {
             const url = await port.search(query, { exclude: [...used] });
             if (!url) continue;
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) continue;
-            if (used.has(url)) continue;
-            used.add(url);
+            if (used.has(photoKey(url))) continue;
+            used.add(photoKey(url));
             images[query] = url;
         } catch {
             // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
