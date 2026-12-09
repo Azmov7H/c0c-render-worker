@@ -40,7 +40,7 @@ import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
 import { compositionHashMatches, scenesCompositionHashMatches } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
-import { chooseRenderDocument, renderDocumentHtml } from './render-document';
+import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
@@ -563,14 +563,13 @@ const executeMergeJob = async (
     // chosen here the same way the single-render path chooses it. It used to be the motion
     // composition's length whatever was drawn, so a scenes render whose narration runs 346.0s was
     // measured against 348.4s and the merge died on 72 missing frames after both chunks had rendered.
-    const mergeDocument = chooseRenderDocument({
+    const totalSec = mergeDurationSec({
         videoStyle: job.config.videoStyle,
         scenesProject:
             job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
         motionTotalDurationSec: motion.totalDurationSec,
         introSec,
     });
-    const totalSec = mergeDocument.durationSec;
     const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
     const outputPath = join(directory, 'output.mp4');
     const mergeArgs = audioMix.filter
