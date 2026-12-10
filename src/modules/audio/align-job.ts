@@ -80,11 +80,13 @@ export const runAlignmentJob = async (options: {
         const transformers = '@huggingface/transformers';
         const { env, pipeline } = (await import(transformers)) as unknown as {
             env: { cacheDir: string };
-            pipeline: (task: string, model: string) => Promise<unknown>;
+            pipeline: (task: string, model: string, options?: Record<string, unknown>) => Promise<unknown>;
         };
         env.cacheDir = options.cacheDir;
         const loadStart = Date.now();
-        const asr = (await pipeline('automatic-speech-recognition', request.model)) as (
+        // q8 is the dtype the accuracy and cost numbers were measured with: the same weights, a
+        // quarter of the memory, and the only reason medium fits a runner at all.
+        const asr = (await pipeline('automatic-speech-recognition', request.model, { dtype: 'q8' })) as (
             audio: Float32Array,
             options: Record<string, unknown>
         ) => Promise<DecodeOutput>;
