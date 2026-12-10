@@ -25,6 +25,7 @@ interface ChildMessage {
     result?: AlignmentJobResult;
     failure?: TranscriptionFailure;
     message?: string;
+    counters?: unknown;
 }
 
 export interface AlignmentChildOptions {
@@ -89,7 +90,9 @@ export const runAlignmentInOwnProcess = (
             }
             const failure = message.failure ?? classifyTranscriptionFailure(message.message ?? '');
             const detail = message.message ?? Buffer.concat(err).toString('utf8').slice(0, 300);
-            finish(() => reject(new TranscriptionUnavailable(failure, `alignment process exited ${code}: ${detail}`)));
+            const raised = new TranscriptionUnavailable(failure, `alignment process exited ${code}: ${detail}`);
+            if (message.counters) (raised as TranscriptionUnavailable & { counters?: unknown }).counters = message.counters;
+            finish(() => reject(raised));
         });
         child.stdin.end(JSON.stringify(request));
     });

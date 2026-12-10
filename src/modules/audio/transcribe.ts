@@ -140,8 +140,10 @@ export const transcribeForAlignment = async (options: {
     const attempts: TranscriptionAttempt[] = [];
     const run = async (modelId: AlignmentModelId): Promise<TranscriptionOutcome> => {
         const started = Date.now();
-        const record = (failure?: TranscriptionFailure): void => {
-            const counters = outcome?.counters;
+        const record = (failure?: TranscriptionFailure, fromError?: TranscriptionCounters): void => {
+            // An abandoned attempt throws with the counters it had reached, so its row says what it
+            // actually spent instead of four zeros.
+            const counters = fromError ?? outcome?.counters;
             attempts.push({
                 model: modelId,
                 loadMs: counters?.loadMs ?? 0,
@@ -165,7 +167,7 @@ export const transcribeForAlignment = async (options: {
                 `${modelId} transcription`
             );
         } catch (error) {
-            record(classifyTranscriptionFailure(error));
+            record(classifyTranscriptionFailure(error), (error as { counters?: TranscriptionCounters }).counters);
             throw error;
         }
         // Nothing heard is a failure, not a success with a zero on it: an empty decode would

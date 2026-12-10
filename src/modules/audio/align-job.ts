@@ -228,6 +228,60 @@ export const alignmentProvenance = (
     alignmentModelReason: result.fallbackReason ?? (result.requested ? `requested ${result.requested}` : 'default model'),
 });
 
+/**
+ * The window loop, with its clock handed in.
+ *
+ * The clock is a parameter rather than `Date.now()` inside, so a test can drive an attempt past its
+ * deadline without waiting ten minutes for a real decode: the reviewer removed the deadline check
+ * and the suite did not notice, which is exactly what an untestable clock buys.
+ *
+ * Counters travel on the error as well as in the result. The row that exists to show a medium attempt
+ * that decoded most of a file and then lost its budget is worthless if it reports zeros.
+ */
+export const decodeWindows = async (options: {
+    durationSec: number;
+    ratePerSec: number;
+    deadlineAt: number;
+    counters: TranscriptionCounters;
+    now?: () => number;
+    decodeWindow: (fromSec: number, durSec: number) => Promise<TranscriptWord[]>;
+}): Promise<{ words: TranscriptWord[]; counters: TranscriptionCounters }> => {
+    const now = options.now ?? Date.now;
+    const counters = options.counters;
+    const kept: TranscriptWord[] = [];
+    const step = WINDOW_SEC - OVERLAP_SEC;
+    for (let start = 0; start < options.durationSec; start += step) {
+        // The budget is checked here, between windows, because this is the only point where the
+        // decode can stop cleanly: an abandoned attempt stops within one window instead of decoding
+        // on beside the model that replaced it and doubling the memory it was meant to save.
+        if (now() > options.deadlineAt) {
+            const error = new TranscriptionUnavailable('budget', 'transcription stopped at its budget');
+            (error as TranscriptionUnavailable & { counters?: TranscriptionCounters }).counters = { ...counters };
+            throw error;
+        }
+        const dur = Math.min(WINDOW_SEC, options.durationSec - start);
+        counters.windows += 1;
+        const at = now();
+        const heard = await options.decodeWindow(start, dur);
+        counters.decodeMs += now() - at;
+        // A window whose word count is nowhere near the script's own rate is a decode failure, not a
+        // fast speaker: it is counted and dropped rather than aligned against.
+        const expected = options.ratePerSec * dur;
+        if (heard.length < expected * 0.35 || heard.length > expected * 2.2) {
+            counters.failedWindows += 1;
+            continue;
+        }
+        kept.push(...heard);
+    }
+    kept.sort((a, b) => a.startSec - b.startSec);
+    // The overlap duplicates the words that straddle a window edge.
+    const words = kept.filter((word, index) => {
+        const previous = kept[index - 1];
+        return !(previous && previous.text.trim() === word.text.trim() && Math.abs(word.startSec - previous.startSec) < 0.4);
+    });
+    return { words, counters };
+};
+
 interface DecodeOutput {
     chunks?: Array<{ text: string; timestamp: [number, number | null] }>;
 }
@@ -279,7 +333,6 @@ export const runAlignmentJob = async (options: {
         const decodeWindow = async (fromSec: number, durSec: number) => {
             const a = Math.max(0, Math.floor(fromSec * rate));
             const b = Math.min(samples.length, Math.floor((fromSec + durSec) * rate));
-            const at = Date.now();
             const out = await asr(samples.subarray(a, b), {
                 return_timestamps: 'word',
                 chunk_length_s: 30,
@@ -287,7 +340,6 @@ export const runAlignmentJob = async (options: {
                 language: 'ar',
                 task: 'transcribe',
             });
-            counters.decodeMs += Date.now() - at;
             return (out.chunks ?? []).map((chunk) => ({
                 text: String(chunk.text),
                 startSec: fromSec + chunk.timestamp[0],
@@ -295,35 +347,7 @@ export const runAlignmentJob = async (options: {
             }));
         };
 
-        const kept: TranscriptWord[] = [];
-        const step = WINDOW_SEC - OVERLAP_SEC;
-        for (let start = 0; start < durationSec; start += step) {
-            // The budget is checked here, between windows, because this is the only point where the
-            // decode can stop cleanly: an abandoned attempt stops within one window instead of
-            // decoding on beside the model that replaced it and doubling the memory it was meant
-            // to save.
-            if (Date.now() > request.deadlineAt) {
-                throw new TranscriptionUnavailable('budget', `${request.modelId} transcription stopped at its budget`);
-            }
-            const dur = Math.min(WINDOW_SEC, durationSec - start);
-            counters.windows += 1;
-            const heard = await decodeWindow(start, dur);
-            // A window whose word count is nowhere near the script's own rate is a decode failure,
-            // not a fast speaker: it is counted and dropped rather than aligned against.
-            const expected = ratePerSec * dur;
-            if (heard.length < expected * 0.35 || heard.length > expected * 2.2) {
-                counters.failedWindows += 1;
-                continue;
-            }
-            kept.push(...heard);
-        }
-        kept.sort((a, b) => a.startSec - b.startSec);
-        // The overlap duplicates the words that straddle a window edge.
-        const words = kept.filter((word, index) => {
-            const previous = kept[index - 1];
-            return !(previous && previous.text.trim() === word.text.trim() && Math.abs(word.startSec - previous.startSec) < 0.4);
-        });
-        return { words, counters };
+        return decodeWindows({ durationSec, ratePerSec, deadlineAt: request.deadlineAt, counters, decodeWindow });
     };
 
     const transcription = await transcribeForAlignment({

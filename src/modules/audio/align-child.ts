@@ -34,6 +34,9 @@ const main = async (): Promise<void> => {
                 ok: false,
                 failure: classifyTranscriptionFailure(error),
                 message: error instanceof Error ? error.message : String(error),
+                // The counters an abandoned attempt had reached travel with the failure: the parent
+                // records them, and without them the row reads as an attempt that did nothing.
+                counters: (error as { counters?: unknown }).counters,
             })
         );
         process.exitCode = 1;

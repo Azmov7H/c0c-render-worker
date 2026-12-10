@@ -142,3 +142,30 @@ describe('what a run records about its own attempts', () => {
         expect(seen).toBeLessThanOrEqual(Date.now() + 5000);
     });
 });
+
+describe('an attempt that lost its budget', () => {
+    it('records the windows and milliseconds it actually spent', async () => {
+        const transcribe = async (request: { modelId: string }) => {
+            if (request.modelId === 'medium') {
+                const error = new TranscriptionUnavailable('budget', 'medium stopped at its budget');
+                (error as TranscriptionUnavailable & { counters?: unknown }).counters = {
+                    loadMs: 7,
+                    decodeMs: 1234,
+                    windows: 5,
+                    failedWindows: 0,
+                };
+                throw error;
+            }
+            return { words: words('heard by small'), counters: { loadMs: 1, decodeMs: 2, windows: 1, failedWindows: 0 } };
+        };
+        const result = await transcribeForAlignment({ audioPath: 'a.wav', transcribe, budgetMs: 1000 });
+        expect(result.attempts[0]).toEqual({
+            model: 'medium',
+            loadMs: 7,
+            decodeMs: 1234,
+            windows: 5,
+            failedWindows: 0,
+            failure: 'budget',
+        });
+    });
+});

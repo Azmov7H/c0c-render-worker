@@ -11,6 +11,7 @@ import {
     readWav,
     readWavSamples,
     resampleTo16k,
+    decodeWindows,
     alignmentProvenance,
 } from '../src/modules/audio/align-job';
 import { ALIGNMENT_MODELS } from '../src/modules/audio/transcribe';
@@ -203,5 +204,82 @@ describe('the anti-alias filter in front of the decimation', () => {
             console.log(`stopband ${hz} Hz at 44.1 kHz: ${kept.toFixed(4)}`);
             expect(kept).toBeLessThan(0.05);
         }
+    });
+});
+
+describe('the window loop and its deadline', () => {
+    /** A clock the test drives, so a deadline can be crossed without waiting for a real decode. */
+    const clock = (start: number, perWindow: number) => {
+        let now = start;
+        return {
+            now: () => now,
+            tick: () => {
+                now += perWindow;
+            },
+        };
+    };
+
+    const counters = () => ({ loadMs: 0, decodeMs: 0, windows: 0, failedWindows: 0 });
+
+    it('stops at its deadline instead of decoding the whole file', async () => {
+        const time = clock(0, 60);
+        let decoded = 0;
+        const attempt = decodeWindows({
+            durationSec: 300,
+            ratePerSec: 2,
+            deadlineAt: 100,
+            counters: counters(),
+            now: time.now,
+            decodeWindow: async (from) => {
+                decoded += 1;
+                time.tick();
+                return [{ text: `w${decoded}`, startSec: from, endSec: from + 1 }];
+            },
+        });
+        await expect(attempt).rejects.toMatchObject({ failure: 'budget' });
+        // Two windows fit inside 100; the third is refused before it decodes. Without the check this
+        // runs all 11 windows of a 300s file and the abandoned model keeps the box.
+        expect(decoded).toBe(2);
+    });
+
+    it('carries what the abandoned attempt spent on the error, not zeros', async () => {
+        const time = clock(0, 60);
+        const spent = counters();
+        const attempt = decodeWindows({
+            durationSec: 300,
+            ratePerSec: 2,
+            deadlineAt: 100,
+            counters: spent,
+            now: time.now,
+            decodeWindow: async (from) => {
+                time.tick();
+                return [{ text: 'w', startSec: from, endSec: from + 1 }];
+            },
+        });
+        await attempt.catch((error: { counters?: unknown }) => {
+            // Two windows decoded and both were dropped by the plausibility gate on the way: what
+            // matters is that the row says two windows and 120 ms, not four zeros.
+            expect(error.counters).toEqual({ loadMs: 0, decodeMs: 120, windows: 2, failedWindows: 2 });
+        });
+        await expect(attempt).rejects.toMatchObject({ failure: 'budget' });
+    });
+
+    it('counts a window whose word count is nowhere near the script as failed and keeps going', async () => {
+        const spent = counters();
+        const got = await decodeWindows({
+            durationSec: 56,
+            ratePerSec: 2,
+            deadlineAt: 1_000_000,
+            now: () => 0,
+            counters: spent,
+            // The first window hears the words the script's own rate expects; the second hears none.
+            decodeWindow: async (from) =>
+                from === 0
+                    ? Array.from({ length: 60 }, (_, i) => ({ text: `w${i}`, startSec: from + i * 0.5, endSec: from + i * 0.5 + 0.4 }))
+                    : [],
+        });
+        expect(spent.windows).toBe(2);
+        expect(spent.failedWindows).toBe(1);
+        expect(got.words).toHaveLength(60);
     });
 });
