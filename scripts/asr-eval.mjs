@@ -125,8 +125,23 @@ const runPass = async (label, usePrompt) => {
     return { label, coverage: result.coverage, failed, decodeMs, wallMs, words: deduped.length };
 };
 
+// The numbers go into the repository, not into /tmp. A run whose result is only in its own log
+// cannot be checked by the next person without paying for the run again, which is how this
+// question stayed open while a harness for it already existed.
+const OUT = 'fixtures/asr/eval-result.json';
+const write = () => {
+    writeFileSync(OUT, JSON.stringify({ model: MODEL, fixture: WAV, durationSec: TOTAL, words: SCRIPT.words.length, passes }, null, 1));
+    console.log(`WROTE ${OUT}`);
+};
+
 const passes = [];
-passes.push(await runPass('small-noprompt', false));
-passes.push(await runPass('small-prompt', true));
-writeFileSync('/tmp/asr-eval.json', JSON.stringify(passes, null, 1));
+try {
+    passes.push(await runPass('small-noprompt', false));
+    write();
+    passes.push(await runPass('small-prompt', true));
+} finally {
+    // Written after every pass and again on the way out, so a run that hits the timeout still
+    // leaves whatever it did measure instead of nothing at all.
+    write();
+}
 console.log('DONE', JSON.stringify(passes.map((p) => ({ label: p.label, coverage: (p.coverage * 100).toFixed(1) }))));

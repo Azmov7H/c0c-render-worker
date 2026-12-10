@@ -8,7 +8,8 @@ on:
     branches: [asr-eval]
 
 permissions:
-  contents: read
+  # Only to commit the result file back to this branch. No other write is used.
+  contents: write
 
 jobs:
   eval:
@@ -34,3 +35,28 @@ jobs:
         env:
           ASR_MODEL: Xenova/whisper-small
         run: node scripts/asr-eval.mjs
+      - name: Keep the numbers
+        # The result file is committed back to this branch, so the numbers live where they can be
+        # read without a token and without paying for the run again. `[skip ci]` stops the commit
+        # from triggering this workflow on top of itself.
+        run: |
+          git config user.name 'asr-eval'
+          git config user.email 'asr-eval@users.noreply.github.com'
+          git add fixtures/asr/eval-result.json
+          if git diff --quiet --cached; then
+            echo 'No change to record.'
+          else
+            git commit -m "eval(asr): record the numbers from run ${GITHUB_RUN_ID} [skip ci]"
+            git push
+          fi
+      - name: Summarise
+        if: always()
+        run: |
+          if [ -f fixtures/asr/eval-result.json ]; then
+            node -e "
+              const r = require('./fixtures/asr/eval-result.json');
+              const lines = ['| pass | coverage | words | failed windows | decode ms | wall ms | rtf |', '| --- | --- | --- | --- | --- | --- | --- |'];
+              for (const p of r.passes) lines.push('| ' + [p.label, (p.coverage * 100).toFixed(1) + '%', p.words, p.failed.length, p.decodeMs, p.wallMs, (p.decodeMs / (r.durationSec * 1000)).toFixed(3)].join(' | ') + ' |');
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+            "
+          fi
