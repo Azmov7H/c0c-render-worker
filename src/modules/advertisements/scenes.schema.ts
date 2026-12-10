@@ -75,6 +75,10 @@ const tone = z.enum(['good', 'bad', 'warn']);
 const kineticProps = z.object({
     words: z.array(z.object({ text: txt(24), at, accent: z.boolean().optional() })).min(1).max(5),
     size: z.number().min(36).max(170).default(84),
+    /** A short label above the punch line. Muted and small; it names the subject, not the sentence. */
+    kicker: txt(28).optional(),
+    /** Paint the marker stroke under the accent word. Absent means yes; false is how a plan opts out. */
+    marker: z.boolean().optional(),
 });
 const tableProps = z.object({
     title: txt(20),
