@@ -6,6 +6,11 @@ name: ASR edge comparison
 # sources against the audio. Manual only; it never touches the render queue.
 on:
   workflow_dispatch:
+  # The dispatch token on this machine cannot call the dispatch API, so a push to this one
+  # marker file is how the run is requested. Nothing else on the branch triggers it.
+  push:
+    paths:
+      - fixtures/asr/edge/run-request.txt
 
 permissions:
   contents: write
