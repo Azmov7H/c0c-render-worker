@@ -1,0 +1,9 @@
+{
+  "model": "Xenova/whisper-small",
+  "paired": 115,
+  "durationDiffMedianMs": 8,
+  "startDiffMedianMs": 212,
+  "startDiffFirstHalfMs": 212,
+  "startDiffSecondHalfMs": 215,
+  "note": "startDiff is aligned minus provider. Durations matching within a few ms while starts differ means a constant shift, not a dilation."
+}
