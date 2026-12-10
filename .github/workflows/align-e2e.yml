@@ -7,6 +7,8 @@ name: Alignment end-to-end (branch bench)
 #
 # It runs the real worker steps, not a copy: scripts/align-e2e.mjs imports the same
 # executeRenderJob the drain calls, and takes a job id so it cannot pick up somebody else's render.
+# It runs only when the push subject starts with "e2e:", and the job id goes in ALIGN_E2E_JOB_ID
+# below.
 #
 # Remove this workflow, or keep it as the documented manual bench, once the numbers are in: two
 # paths to production in one repository is how the next person measures the wrong one.
@@ -18,8 +20,10 @@ permissions: {}
 
 jobs:
   e2e:
-    # Only on a push that asks for it, so an ordinary commit does not spend a render.
-    if: contains(github.event.head_commit.message, '[e2e]')
+    # Only on a push whose subject asks for it, so an ordinary commit does not spend a render.
+    # The subject prefix rather than a string anywhere in the message: a commit that merely mentions
+    # the trigger must not run a render, and one already did before this was a prefix.
+    if: startsWith(github.event.head_commit.message, 'e2e:')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
