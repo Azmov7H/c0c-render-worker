@@ -80,6 +80,28 @@ const audio = ad.audioAssetId
     ? await AudioSuggestion.findById(ad.audioAssetId).lean()
     : await AudioSuggestion.findOne({ projectId: ad.projectId, isDeleted: false }).sort({ createdAt: -1 }).lean();
 
+// A one-field correction, for the advertisements ad creation stamped "existing" because the
+// project's generated voice-over already existed. It prints both sides and touches nothing else.
+const SET_VOICE_SOURCE = process.env.ALIGN_SET_VOICESOURCE ?? '';
+if (SET_VOICE_SOURCE) {
+    const audioRow = ad.audioAssetId ? await AudioSuggestion.findById(ad.audioAssetId).select('source assetType').lean() : null;
+    console.log(
+        `ALIGN-FIX before ad=${ad._id} voiceSource=${ad.voiceSource} audioRow=${audioRow ? `${audioRow.assetType ?? 'none'}/${audioRow.source ?? 'none'}` : 'none'}`
+    );
+    if (!audioRow || audioRow.source !== SET_VOICE_SOURCE) {
+        console.error(
+            `ALIGN-FIX refused: the narration row's source is ${audioRow?.source ?? 'missing'}, not ${SET_VOICE_SOURCE}. Nothing written.`
+        );
+        await disconnectDatabase();
+        process.exit(1);
+    }
+    await AdvertisementProject.updateOne({ _id: ad._id }, { $set: { voiceSource: SET_VOICE_SOURCE } });
+    const after = await AdvertisementProject.findById(ad._id).select('voiceSource').lean();
+    console.log(`ALIGN-FIX after ad=${ad._id} voiceSource=${after?.voiceSource ?? 'missing'}`);
+    await disconnectDatabase();
+    process.exit(0);
+}
+
 const analysis = ad.audioAnalysis ?? {};
 const DIAGNOSE_ONLY = process.env.ALIGN_DIAGNOSE_ONLY === '1';
 if (DIAGNOSE_ONLY) {
