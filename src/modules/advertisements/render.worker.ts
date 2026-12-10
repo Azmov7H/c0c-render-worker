@@ -47,6 +47,7 @@ import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
+import { assertDistinctChunkIndexes, scenesMergePlan } from './merge-window';
 import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
@@ -527,6 +528,7 @@ const executeMergeJob = async (
         );
     }
 
+    assertDistinctChunkIndexes(done.map((chunkJob) => chunkJob.config.chunk!.index));
     await renderService.progress(jobId, { percent: 5, stage: 'merging', frame: 0, totalFrames: chunkMeta.count });
 
     const chunkPaths: string[] = [];
@@ -557,19 +559,29 @@ const executeMergeJob = async (
         directory,
         (ad as unknown as { scenesProject?: unknown }).scenesProject
     );
-    const brandName = await brandNameFor(ad);
-    const introSec = brandName ? 2.4 : 0;
     // The merge is the whole video, so its length is the length of the document the chunks drew -
     // chosen here the same way the single-render path chooses it. It used to be the motion
     // composition's length whatever was drawn, so a scenes render whose narration runs 346.0s was
     // measured against 348.4s and the merge died on 72 missing frames after both chunks had rendered.
-    const totalSec = mergeDurationSec({
-        videoStyle: job.config.videoStyle,
-        scenesProject:
-            job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
-        motionTotalDurationSec: motion.totalDurationSec,
-        introSec,
-    });
+    // A merge job is queued with the last chunk's config, so its scenesOverride is that chunk's own
+    // window, not the whole video. When every chunk carries its own scenes window, the chunks are
+    // the source for the length, the intro and the scene boundaries: one document, one clock. The
+    // scenes engine draws its own brand, so such a merge has no intro, exactly like a single render
+    // of the same document.
+    const scenesPlan = scenesMergePlan(
+        done.map((chunkJob) => ({ index: chunkJob.config.chunk!.index, scenesOverride: chunkJob.config.scenesOverride }))
+    );
+    const brandName = await brandNameFor(ad);
+    const introSec = scenesPlan ? 0 : brandName ? 2.4 : 0;
+    const totalSec =
+        scenesPlan?.totalSec ??
+        mergeDurationSec({
+            videoStyle: job.config.videoStyle,
+            scenesProject:
+                job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
+            motionTotalDurationSec: motion.totalDurationSec,
+            introSec,
+        });
     const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
     const outputPath = join(directory, 'output.mp4');
     const mergeArgs = audioMix.filter
@@ -588,11 +600,13 @@ const executeMergeJob = async (
         child.stdin?.end();
     });
 
-    const sceneBoundarySec: number[] = [];
-    let elapsed = introSec;
-    for (const scene of motion.scenes.slice(0, -1)) {
-        elapsed += scene.durationSec;
-        if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+    const sceneBoundarySec: number[] = scenesPlan ? [...scenesPlan.boundariesSec] : [];
+    if (!scenesPlan) {
+        let elapsed = introSec;
+        for (const scene of motion.scenes.slice(0, -1)) {
+            elapsed += scene.durationSec;
+            if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+        }
     }
     const validationOptions = {
         expectedWidth: job.config.width,
