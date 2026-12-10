@@ -1,0 +1,34 @@
+name: ASR eval
+
+# Answers one question with numbers: can a transcriber place this script on the narration well
+# enough to time it? Manual only, no schedule, no secrets, and it never touches the render queue.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache the speech model
+        uses: actions/cache@v4
+        with:
+          path: node_modules/@huggingface/transformers/.cache
+          key: asr-model-${{ env.ASR_MODEL || 'Xenova/whisper-small' }}-q8
+      - name: Install
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund @huggingface/transformers
+      - name: Build
+        run: npm run build
+      - name: Run
+        env:
+          ASR_MODEL: Xenova/whisper-small
+        run: node scripts/asr-eval.mjs
