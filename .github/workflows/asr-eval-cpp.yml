@@ -63,10 +63,15 @@ jobs:
           ls "$WIN_DIR" | head -4
       - name: Prove the prompt reaches the decoder
         run: |
+          set -x
           ./whisper.cpp/build/bin/whisper-cli -m "$MODELS/ggml-small-q5_1.bin" -f "$WIN_DIR/win004.wav" \
-            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" 2>&1 | head -20
+            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" -ovtt -of /tmp/probe > /tmp/probe.log 2>&1 || true
+          head -30 /tmp/probe.log
+          echo '--- vtt ---'
+          cat /tmp/probe.vtt 2>/dev/null | head -20 || echo 'no vtt written'
       - name: Run the arms
         run: |
+          mkdir -p fixtures/asr/arms "$CPP_OUT"
           set -u
           run_arm () {
             local arm=$1 model=$2 prompt=$3
@@ -80,11 +85,11 @@ jobs:
               if [ "$prompt" = "1" ]; then
                 args+=(--prompt "$(cat "$WIN_DIR/$name.txt")")
               fi
-              ./whisper.cpp/build/bin/whisper-cli "${args[@]}" > /dev/null 2>&1 || echo "window $name failed"
+              ./whisper.cpp/build/bin/whisper-cli "${args[@]}" >> /tmp/cpp.log 2>&1 || echo "window $name failed"
             done
             t1=$(date +%s%3N)
             echo "ARM $arm decode ms: $((t1 - t0))"
-            CPP_DECODE_MS=$((t1 - t0)) ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs
+            CPP_DECODE_MS=$((t1 - t0)) ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs || { echo "collect failed for $arm"; tail -20 /tmp/cpp.log; }
             rm -f "$CPP_OUT"/*.vtt
           }
           run_arm f-cpp-small-noprompt ggml-small-q5_1.bin 0

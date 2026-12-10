@@ -29,25 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - arm: a-small-ov2
-            model: Xenova/whisper-small
-            overlap: 2
-            retries: '4,-4,8'
-          - arm: b-small-ov5
-            model: Xenova/whisper-small
-            overlap: 5
-            retries: '4,-4,8'
-          - arm: c-small-ov5-retries6
-            model: Xenova/whisper-small
-            overlap: 5
-            retries: '4,-4,8,-8,12,-12'
-          - arm: d-medium-ov2
+          - arm: f-medium-ov5
             model: Xenova/whisper-medium
-            overlap: 2
+            overlap: 5
             retries: '4,-4,8'
-          - arm: e-turbo-ov2
-            model: onnx-community/whisper-large-v3-turbo_timestamped
-            overlap: 2
+          - arm: g-medium-ov8
+            model: Xenova/whisper-medium
+            overlap: 8
             retries: '4,-4,8'
     steps:
       - uses: actions/checkout@v4

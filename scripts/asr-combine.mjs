@@ -4,13 +4,20 @@
  * Each arm is measured in its own job, so the numbers arrive as separate artifacts. They are merged
  * here into one committed file, which is the thing a reader can check without paying for the runs.
  */
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 
 const dir = 'fixtures/asr/arms';
-const arms = readdirSync(dir)
+const fresh = readdirSync(dir)
     .filter((name) => name.endsWith('.json') && !name.endsWith('-probe.json'))
-    .map((name) => JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')))
-    .sort((a, b) => String(a.arm).localeCompare(String(b.arm)));
+    .map((name) => JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')));
+// A later run measures a few arms, not all of them. Keep the arms already recorded so the file
+// stays the whole record rather than the last round.
+const previous = existsSync('fixtures/asr/eval-result.json')
+    ? (JSON.parse(readFileSync('fixtures/asr/eval-result.json', 'utf8')).arms ?? [])
+    : [];
+const byName = new Map(previous.map((arm) => [arm.arm, arm]));
+for (const arm of fresh) byName.set(arm.arm, arm);
+const arms = [...byName.values()].sort((a, b) => String(a.arm).localeCompare(String(b.arm)));
 
 const rows = arms.map((arm) => {
     const pass = arm.passes[0] ?? {};

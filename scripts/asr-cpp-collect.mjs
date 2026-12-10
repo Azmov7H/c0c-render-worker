@@ -4,7 +4,7 @@
  * Same dedupe rule and same aligner, so a whisper.cpp arm and a transformers arm are read the same
  * way: coverage, gap shape, and the variants that test matching rules against the stored transcript.
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { alignScriptToTranscript } from '../dist/modules/audio/script-align.js';
 import { sentencesOf, alignVariant } from './asr-align-variants.mjs';
 
@@ -77,6 +77,7 @@ const pass = {
     transcript: deduped.map((w) => ({ t: w.text.trim(), s: Number(w.startSec.toFixed(2)), e: Number(w.endSec.toFixed(2)) })),
 };
 
+mkdirSync('fixtures/asr/arms', { recursive: true });
 writeFileSync(`fixtures/asr/arms/${ARM}.json`, JSON.stringify({
     arm: ARM,
     model: MODEL,
