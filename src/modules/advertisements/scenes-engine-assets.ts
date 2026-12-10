@@ -193,8 +193,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  content box, so anchoring to the box floated it a hand's width above the type. */
 .kw>.kick,.kin>.kick{position:absolute;inset-inline-start:0;line-height:1;
  color:var(--muted);font-weight:600;letter-spacing:0;white-space:nowrap;opacity:0}
-.kw>.kick::before,.kin>.kick::before{content:'';display:inline-block;width:1.4em;height:2px;background:var(--accent);
- vertical-align:middle;margin-inline-end:.5em}
+/* The reference's kicker is a bare label: no rule, no bar. The dash that used to live here was a dead
+   selector until the kicker moved into the row; a dead rule coming back to life is not a reason to
+   keep it. */
 /* panels */
 .panel{width:100%;background:var(--surface);border:2px solid var(--line);border-radius:20px;overflow:hidden;position:relative;box-shadow:0 20px 60px color-mix(in srgb,var(--text) 14%,transparent)}
 .pbar{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:2px solid var(--line);direction:ltr}
@@ -331,18 +332,20 @@ C.kinetic = (props, ctx) => {
   // a final ه tail or the dots of a medial ي hang below the baseline, and the line box bottom is not
   // the ink bottom. So the band is placed from the word's own ink box, measured with the same face at
   // the same size, rather than from an em offset that happens to suit one word and cut another.
-  const mkInkBox = (text, size) => {
+  const mkInkBox = (node, text, size) => {
     const c = (C.__mkCtx = C.__mkCtx || document.createElement('canvas').getContext('2d'));
-    c.font = '800 ' + size + 'px Amiri, serif';
+    // The element's own computed font, not a hardcoded face: the day the display type changes, the
+    // band has to be measured with the face that actually drew the word.
+    const cs = getComputedStyle(node);
+    c.font = (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'serif');
     const m = c.measureText(text);
     const fbA = m.fontBoundingBoxAscent;
     const fbD = m.fontBoundingBoxDescent;
     if (!fbA || typeof m.actualBoundingBoxDescent !== 'number') return null;
     const baseline = (size * 1.1 - (fbA + fbD)) / 2 + fbA;
-    // The stroke crosses the lower third of the letter bodies and runs past the lowest ink, with the
-    // word drawn on top of it, so the descenders and medial dots sit in ink on the highlight instead of
-    // floating below it or being cut by it.
-    return { top: baseline - size * 0.20, height: Math.round(size * 0.20 + m.actualBoundingBoxDescent + size * 0.04) };
+    // A swipe, not a sticky note: about a third of the fitted size tall, crossing the lower third of
+    // the letter bodies with the word drawn on top, so the ink and its descenders sit on the stroke.
+    return { top: baseline - size * 0.10, height: Math.round(size * 0.30) };
   };
   const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
   let kickEl = null;
@@ -361,7 +364,7 @@ C.kinetic = (props, ctx) => {
     // percentage of the frame. Its tilt comes from a hash of the word index and never Math.random:
     // a preview seek has to land on the same frame the render does.
     const mk = marked ? el('i', 'mk', win) : null;
-    if (mk) mk.style.setProperty('--mk-r', (-1.5 + (((i * 37) % 5) - 2) * 0.3).toFixed(2) + 'deg');
+    if (mk) { mk.style.setProperty('--mk-r', (-1.5 + (((i * 37) % 5) - 2) * 0.3).toFixed(2) + 'deg'); mk.style.left = '0'; mk.style.right = '0'; }
     const tx = el('b', 'kwt', win); tx.textContent = w.text;
     return { s, win, mk, at: ctx.T(w.at), text: w.text };
   });
@@ -372,7 +375,7 @@ C.kinetic = (props, ctx) => {
     // Measured on the first update, when the embedded face is loaded: metrics taken before it loads
     // describe the fallback face and would put the band in the wrong place.
     if (mk && !mkPlaced[i]) {
-      const ink = mkInkBox(text, px);
+      const ink = mkInkBox(win.querySelector('.kwt') || win, text, px);
       if (ink) {
         mk.style.top = Math.round(ink.top) + 'px';
         mk.style.bottom = 'auto';
