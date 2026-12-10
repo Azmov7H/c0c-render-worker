@@ -1,0 +1,131 @@
+name: ASR eval (whisper.cpp)
+
+# The in-process arms cannot be prompted: transformers.js 4.3.2 reads no prompt option, which the
+# probe in the other workflow proves at runtime. whisper.cpp can, per window, and runs natively
+# instead of in WASM. This workflow prices both: a window-local prompt carrying the script, and the
+# real time factor on the runner's own cores.
+on:
+  workflow_dispatch:
+  push:
+    branches: [asr-eval]
+    paths:
+      - '.github/workflows/asr-eval-cpp.yml'
+      - 'scripts/asr-cpp-collect.mjs'
+      - 'scripts/asr-windows.mjs'
+      - 'fixtures/asr/narration16k.wav'
+      - 'fixtures/asr/script.json'
+
+permissions:
+  contents: write
+
+jobs:
+  cpp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      WIN_DIR: /tmp/wins
+      CPP_OUT: /tmp/cpp
+      MODELS: /home/runner/models
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: asr-eval
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache the speech models
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/models
+          key: cpp-models-small51-medium50-turbo50-v1
+      - name: Install and build
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund @huggingface/transformers@4.3.2
+          npm run build
+      - name: Build whisper.cpp
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp
+          cd whisper.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_COREML=OFF
+          cmake --build build --config Release -j 4 --target whisper-cli
+          ./build/bin/whisper-cli --help | head -5
+      - name: Fetch the models
+        run: |
+          mkdir -p "$MODELS"
+          for model in ggml-small-q5_1.bin ggml-medium-q5_0.bin ggml-large-v3-turbo-q5_0.bin; do
+            [ -f "$MODELS/$model" ] || curl -sL -o "$MODELS/$model" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$model"
+            ls -lh "$MODELS/$model"
+          done
+      - name: Cut the windows
+        run: |
+          node scripts/asr-windows.mjs
+          ls "$WIN_DIR" | head -4
+      - name: Prove the prompt reaches the decoder
+        run: |
+          ./whisper.cpp/build/bin/whisper-cli -m "$MODELS/ggml-small-q5_1.bin" -f "$WIN_DIR/win004.wav" \
+            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" 2>&1 | head -20
+      - name: Run the arms
+        run: |
+          set -u
+          run_arm () {
+            local arm=$1 model=$2 prompt=$3
+            mkdir -p "$CPP_OUT"
+            local t0 t1
+            t0=$(date +%s%3N)
+            for f in "$WIN_DIR"/win*.wav; do
+              local name
+              name=$(basename "$f" .wav)
+              local args=(-m "$MODELS/$model" -f "$f" -l ar -t 4 -ml 1 -sow -mc 0 -ovtt -of "$CPP_OUT/$name" -np)
+              if [ "$prompt" = "1" ]; then
+                args+=(--prompt "$(cat "$WIN_DIR/$name.txt")")
+              fi
+              ./whisper.cpp/build/bin/whisper-cli "${args[@]}" > /dev/null 2>&1 || echo "window $name failed"
+            done
+            t1=$(date +%s%3N)
+            echo "ARM $arm decode ms: $((t1 - t0))"
+            CPP_DECODE_MS=$((t1 - t0)) ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs
+            rm -f "$CPP_OUT"/*.vtt
+          }
+          run_arm f-cpp-small-noprompt ggml-small-q5_1.bin 0
+          run_arm g-cpp-small-prompt ggml-small-q5_1.bin 1
+          run_arm h-cpp-medium-prompt ggml-medium-q5_0.bin 1
+          run_arm i-cpp-turbo-prompt ggml-large-v3-turbo-q5_0.bin 1
+      - name: Keep the arms
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-cpp
+          path: fixtures/asr/arms/
+          if-no-files-found: warn
+
+  combine:
+    needs: cpp
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: asr-eval
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect the arms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: arm-*
+          path: fixtures/asr/arms
+          merge-multiple: true
+      - name: Fold
+        run: node scripts/asr-combine.mjs
+      - name: Keep the numbers
+        run: |
+          git config user.name 'asr-eval'
+          git config user.email 'asr-eval@users.noreply.github.com'
+          git add fixtures/asr/eval-result.json
+          if git diff --quiet --cached; then
+            echo 'No change to record.'
+          else
+            git commit -m "eval(asr): record the whisper.cpp numbers from run ${GITHUB_RUN_ID} [skip ci]"
+            git push
+          fi

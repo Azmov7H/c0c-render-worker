@@ -8,6 +8,14 @@ on:
   workflow_dispatch:
   push:
     branches: [asr-eval]
+    paths:
+      - 'scripts/asr-eval.mjs'
+      - 'scripts/asr-align-variants.mjs'
+      - 'scripts/asr-combine.mjs'
+      - 'fixtures/asr/narration16k.wav'
+      - 'fixtures/asr/script.json'
+      - 'src/modules/audio/script-align.ts'
+      - 'package.json'
 
 permissions:
   # Only to commit the result file back to this branch. No other write is used.
