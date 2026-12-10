@@ -46,7 +46,7 @@ import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
-import { buildCaptionChunks, isSentenceText, renderMotionHtml } from './motion-engine';
+import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
 import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
@@ -821,11 +821,23 @@ export const executeRenderJob = async (
         const chunkFromSec = chunk
             ? chunkStartSec(wholeMotion.success ? wholeMotion.data.scenes : [], motion.scenes)
             : 0;
+        // The pill is chunked from the document that is actually drawn, in its own clock. It used to
+        // be chunked from the advertisement's raw analysis beside a separately prepared scenes
+        // document, so the picture could follow measured word times while the caption still followed
+        // an even spread of the analysis and the two disagreed by seconds. When a scenes plan is on
+        // the job there is no fallback to the analysis: a scene's caption must not disagree with the
+        // scene's own start.
+        const drawnScenes = (job.config.scenesOverride ??
+            (ad as unknown as { scenesProject?: { scenes?: unknown[] } }).scenesProject) as
+            | { scenes?: unknown[] }
+            | undefined;
         const captionChunks =
             job.config.captions === false
                 ? []
                 : windowCaptions(
-                      buildCaptionChunks(narrationSegments, narration?.wordTimings),
+                      drawnScenes?.scenes?.length
+                          ? buildCaptionChunksFromPlan(drawnScenes.scenes as { words?: unknown }[])
+                          : buildCaptionChunks(narrationSegments, narration?.wordTimings),
                       chunkFromSec,
                       chunkFromSec + motion.totalDurationSec
                   );

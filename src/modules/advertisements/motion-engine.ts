@@ -4,7 +4,7 @@ import { cleanSceneLayers, keepImageAboveBackdrop } from './motion-layers';
 import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 import { renderFontFaceCss } from './render-font-assets';
-import { captionLines, captionWordGroups, wordKey } from './caption-lines';
+import { captionLines, captionWordGroups, wordKey, type CaptionTimedWord } from './caption-lines';
 
 /**
  * A4-M — the pure motion engine.
@@ -136,6 +136,40 @@ export const buildCaptionChunks = (
         }
     }
     return out;
+};
+
+/**
+ * Caption chunks from the plan that will actually be drawn, word for word, in its own clock.
+ *
+ * The pill used to be chunked from the advertisement's raw analysis, beside a scenes document that
+ * had been prepared separately - so the picture could follow measured word times while the caption
+ * still followed an even spread of the analysis, and the two disagreed by seconds. A scene's caption
+ * cannot disagree with the scene's start if both come from the same document.
+ *
+ * The plan's words are `[text, start, end]` in the drawn clock. A word with no width keeps a floor
+ * of a fifth of a second so a line can never collapse to nothing.
+ */
+export const buildCaptionChunksFromPlan = (
+    scenes: ReadonlyArray<{ words?: unknown }> | undefined
+): CaptionChunk[] => {
+    const timed: CaptionTimedWord[] = [];
+    for (const scene of scenes ?? []) {
+        for (const word of Array.isArray(scene.words) ? scene.words : []) {
+            if (!Array.isArray(word)) continue;
+            const text = String(word[0] ?? '').trim();
+            const start = Number(word[1]);
+            const end = Number(word[2]);
+            if (!text || !Number.isFinite(start) || !Number.isFinite(end)) continue;
+            timed.push({ text, start, end: Math.max(end, start + 0.2) });
+        }
+    }
+    if (!timed.length) return [];
+    timed.sort((a, b) => a.start - b.start);
+    return captionLines(timed).map((group) => ({
+        startSec: Number(group[0].start.toFixed(3)),
+        endSec: Number(Math.max(group[group.length - 1].end, group[0].start + 0.2).toFixed(3)),
+        text: group.map((word) => word.text).join(' '),
+    }));
 };
 
 /** Caption chunks for one block of narration spoken across a scene's own span. */
