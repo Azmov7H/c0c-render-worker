@@ -6,19 +6,139 @@
  "passes": [
   {
    "label": "small-noprompt",
-   "coverage": 0.8338607594936709,
+   "coverage": 0.8386075949367089,
    "failed": [],
-   "decodeMs": 190992,
-   "wallMs": 192291,
-   "words": 672
+   "decodeMs": 194820,
+   "wallMs": 195805,
+   "words": 672,
+   "interpolatedWords": 102,
+   "gaps": {
+    "count": 73,
+    "histogram": {
+     "1": 56,
+     "2": 12,
+     "3": 3,
+     "6": 1,
+     "7": 1
+    },
+    "largest": [
+     7,
+     6,
+     3,
+     3,
+     3
+    ],
+    "worst": [
+     {
+      "fromWord": 300,
+      "words": 1,
+      "fromSec": 155.26,
+      "toSec": 159.22,
+      "span": 3.96
+     },
+     {
+      "fromWord": 271,
+      "words": 7,
+      "fromSec": 141.88,
+      "toSec": 144.56,
+      "span": 2.68
+     },
+     {
+      "fromWord": 160,
+      "words": 6,
+      "fromSec": 80.64,
+      "toSec": 83.14,
+      "span": 2.5
+     },
+     {
+      "fromWord": 576,
+      "words": 2,
+      "fromSec": 313.54,
+      "toSec": 315.34,
+      "span": 1.8
+     },
+     {
+      "fromWord": 122,
+      "words": 3,
+      "fromSec": 60.14,
+      "toSec": 61.86,
+      "span": 1.72
+     }
+    ]
+   },
+   "sentences": {
+    "total": 67,
+    "withGap": 47,
+    "gapOverHalfSecond": 31
+   }
   },
   {
    "label": "small-prompt",
-   "coverage": 0.8338607594936709,
+   "coverage": 0.8386075949367089,
    "failed": [],
-   "decodeMs": 190021,
-   "wallMs": 191288,
-   "words": 672
+   "decodeMs": 194948,
+   "wallMs": 195957,
+   "words": 672,
+   "interpolatedWords": 102,
+   "gaps": {
+    "count": 73,
+    "histogram": {
+     "1": 56,
+     "2": 12,
+     "3": 3,
+     "6": 1,
+     "7": 1
+    },
+    "largest": [
+     7,
+     6,
+     3,
+     3,
+     3
+    ],
+    "worst": [
+     {
+      "fromWord": 300,
+      "words": 1,
+      "fromSec": 155.26,
+      "toSec": 159.22,
+      "span": 3.96
+     },
+     {
+      "fromWord": 271,
+      "words": 7,
+      "fromSec": 141.88,
+      "toSec": 144.56,
+      "span": 2.68
+     },
+     {
+      "fromWord": 160,
+      "words": 6,
+      "fromSec": 80.64,
+      "toSec": 83.14,
+      "span": 2.5
+     },
+     {
+      "fromWord": 576,
+      "words": 2,
+      "fromSec": 313.54,
+      "toSec": 315.34,
+      "span": 1.8
+     },
+     {
+      "fromWord": 122,
+      "words": 3,
+      "fromSec": 60.14,
+      "toSec": 61.86,
+      "span": 1.72
+     }
+    ]
+   },
+   "sentences": {
+    "total": 67,
+    "withGap": 47,
+    "gapOverHalfSecond": 31
+   }
   }
  ]
 }
