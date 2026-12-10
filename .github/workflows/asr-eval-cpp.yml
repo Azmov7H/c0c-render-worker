@@ -77,6 +77,9 @@ jobs:
       - name: Run the arms
         run: |
           mkdir -p fixtures/asr/arms "$CPP_OUT"
+          # Start the arm log with the probe's, so the diagnostics carried into the arm file include
+          # the binary listing, the linkage check and whatever the first window said.
+          cp /tmp/probe.log /tmp/cpp.log 2>/dev/null || : > /tmp/cpp.log
           set -u
           run_arm () {
             local arm=$1 model=$2 prompt=$3
@@ -124,6 +127,7 @@ jobs:
 
   combine:
     needs: cpp
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -145,7 +149,7 @@ jobs:
         run: |
           git config user.name 'asr-eval'
           git config user.email 'asr-eval@users.noreply.github.com'
-          git add fixtures/asr/eval-result.json fixtures/asr/cpp-diagnostics.txt
+          git add -A fixtures/asr
           if git diff --quiet --cached; then
             echo 'No change to record.'
           else
