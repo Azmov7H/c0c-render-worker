@@ -15,12 +15,13 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = '511ccf8ebd99d8e6';
+export const SCENES_ENGINE_VERSION = 'eaeb6cc273739c7a';
 
 
 
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [
+    'identity.ts',
     'caption-lines.ts',
     'render-builder.ts',
     'render-font-assets.ts',

@@ -281,7 +281,13 @@ const seedOf = (value: string): number => {
     return hash >>> 0;
 };
 
-const ENTRANCES: Identity['motion']['entrance'][] = ['rise', 'fade', 'slide', 'scale', 'blur'];
+/**
+ * How far a topic may turn the accent inside its platform's family, in degrees. The closest two
+ * platform hues are 38 apart (YouTube at 8 and TikTok at 330), so +-16 leaves every family at least
+ * 6 degrees from its neighbour: wide enough that two topics are visibly different, narrow enough
+ * that two channels can never land on the same accent, which is what +-50 used to do.
+ */
+const HUE_SPREAD = 16;
 
 export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => {
     const platform = String(input.platform ?? '').toLowerCase();
@@ -291,12 +297,13 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     const base = ZERO_DEV_IDENTITY;
 
     // topics on one platform are visibly different and neither wanders off the platform's colour.
-    // The topic turns the accent inside the platform's family: +-30 degrees of hue plus its own
-    // saturation and lightness, so two topics on one platform are plainly different rather than two
-    // shades of the same red, and neither leaves the platform's colour family.
-    const hue = (feel.hue + (topic ? (seed % 101) - 50 : 0) + 360) % 360;
-    const saturation = topic ? 0.6 + ((seed >>> 5) % 4) * 0.09 : 0.82;
-    const lightness = topic ? 0.42 + ((seed >>> 9) % 5) * 0.045 : 0.52;
+    // The topic turns the accent inside the platform's family, and the family window has to stay
+    // narrower than the gap between two platforms: at +-50 degrees a YouTube topic could land on
+    // Instagram's hue and the two channels came out byte-identical. +-16 keeps the families apart
+    // and the topic still moves hue, saturation and lightness.
+    const hue = (feel.hue + (topic ? (seed % (HUE_SPREAD * 2 + 1)) - HUE_SPREAD : 0) + 360) % 360;
+    const saturation = topic ? 0.58 + ((seed >>> 5) % 5) * 0.09 : 0.82;
+    const lightness = topic ? 0.4 + ((seed >>> 9) % 6) * 0.045 : 0.52;
     const accent = hslToHex(hue, saturation, lightness);
     const accent2 = hslToHex((hue + 150) % 360, 0.7, 0.58);
     const background = mixHex(base.palette.background, accent, topic ? 0.1 : 0.06);
@@ -310,10 +317,15 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
         4.5
     );
 
+    // The platform owns how a scene arrives and how it lands. The topic only changes the pace,
+    // because a topic that picked its own entrance gave two channels the same signature, which is
+    // the one thing the platform is supposed to hold across its videos.
     const motion: Identity['motion'] = { ...base.motion, ...feel.motion };
     if (topic) {
-        motion.entrance = ENTRANCES[seed % ENTRANCES.length]!;
-        motion.emphasis = seed % 2 === 0 ? 'none' : 'float';
+        const pace = 0.85 + ((seed >>> 3) % 5) * 0.075;
+        const stagger = 0.85 + ((seed >>> 7) % 5) * 0.075;
+        motion.entranceSec = Math.round(motion.entranceSec * pace * 100) / 100;
+        motion.staggerSec = Math.round(motion.staggerSec * stagger * 1000) / 1000;
     }
 
     const vertical = input.aspectRatio === '9:16' || (input.aspectRatio !== '16:9' && (input.durationSec ?? 0) <= 90);
@@ -341,8 +353,10 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     // The engine refuses a theme it cannot read, so a derived accent is walked toward legibility
     // here rather than failing a render later: same hue family, lighter and calmer until the
     // engine's own contrast gate accepts it.
-    for (const [light, sat] of LEGIBILITY_STEPS) {
-        const candidateAccent = hslToHex(hue, Math.max(0.35, saturation * sat), light);
+    for (const [lift, sat] of LEGIBILITY_STEPS) {
+        // The walk starts at the topic's own lightness, not at a fixed rung: starting from one
+        // lightness threw away the difference between two topics and landed them on the same accent.
+        const candidateAccent = hslToHex(hue, Math.max(0.35, saturation * sat), Math.min(0.9, lightness + lift));
         const candidate = identitySchema.parse({
             ...identity,
             palette: {
@@ -366,13 +380,21 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     });
 };
 
+/**
+ * Lightness and saturation multipliers walked until the engine's own contrast gate accepts the
+ * accent. The walk has to reach far enough for every family: a blue accent at 0.62 lightness still
+ * failed on the dark ground, so Facebook fell all the way back to the reference green and lost its
+ * identity. These rungs keep climbing until a family passes.
+ */
 const LEGIBILITY_STEPS: Array<[number, number]> = [
-    [0.42, 1],
-    [0.46, 1],
-    [0.5, 1],
-    [0.54, 0.95],
-    [0.58, 0.9],
-    [0.62, 0.85],
+    [0, 1],
+    [0.04, 1],
+    [0.08, 0.97],
+    [0.12, 0.93],
+    [0.16, 0.88],
+    [0.2, 0.83],
+    [0.24, 0.78],
+    [0.28, 0.73],
 ];
 
 const themePasses = (identity: Identity): boolean => {
@@ -392,7 +414,8 @@ const themePasses = (identity: Identity): boolean => {
  * palette reaches the pixels. The fonts stay the two faces the engine embeds: Noto Sans Arabic is the
  * only Arabic-capable one, so a derived identity varies colour, never a typeface it cannot draw.
  */
-export const themeFromIdentity = (identity: Identity, name?: string): ThemeTokens => ({
+export const themeFromIdentity = (identity: Identity, name?: string, preset?: 'paper'): ThemeTokens => ({
+    ...(preset ? { preset } : {}),
     name: (name ?? `derived-${identity.brand}`).slice(0, 40),
     background: identity.palette.background,
     surface: identity.palette.surface,

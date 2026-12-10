@@ -202,13 +202,17 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
     const markerText = bestOn(marker);
     const capBg = light ? t.surfaceRaised : '';
     const capText = light ? ensureContrast(t.text, capBg) : '';
-    const capOn = light ? ensureContrast(t.accent, capBg) : '';
+    // The word the narration is speaking is the most visible type on the frame, so it carries the
+    // channel's accent on every theme. It used to be emitted for light themes only, and on a dark one
+    // the band fell back to --warn-text: every channel's highlight came out the same green, which is
+    // the one element a viewer reads first.
+    const capOn = light ? ensureContrast(t.accent, capBg) : accentText;
     const vars: Record<string, string> = {
+        '--cap-on': capOn,
         ...(light
             ? {
                   '--cap-bg': capBg,
                   '--cap-text': capText,
-                  '--cap-on': capOn,
                   '--cap-shadow': `0 .12em .6em ${mix(bg, t.text, 0.18)}, inset 0 0 0 1px ${mix(capBg, t.text, 0.12)}`,
               }
             : {}),
