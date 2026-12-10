@@ -64,11 +64,16 @@ jobs:
       - name: Prove the prompt reaches the decoder
         run: |
           set -x
+          ls -la whisper.cpp/build/bin | head -20
+          ldd whisper.cpp/build/bin/whisper-cli | head -20 || true
           ./whisper.cpp/build/bin/whisper-cli -m "$MODELS/ggml-small-q5_1.bin" -f "$WIN_DIR/win004.wav" \
-            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" -ovtt -of /tmp/probe > /tmp/probe.log 2>&1 || true
-          head -30 /tmp/probe.log
-          echo '--- vtt ---'
-          cat /tmp/probe.vtt 2>/dev/null | head -20 || echo 'no vtt written'
+            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" -oj -ovtt -of /tmp/probe > /tmp/probe.log 2>&1 || true
+          head -40 /tmp/probe.log
+          echo '--- outputs ---'
+          ls -la /tmp/probe* || true
+          head -c 800 /tmp/probe.vtt 2>/dev/null || true
+          echo
+          head -c 800 /tmp/probe.json 2>/dev/null || true
       - name: Run the arms
         run: |
           mkdir -p fixtures/asr/arms "$CPP_OUT"
@@ -81,7 +86,7 @@ jobs:
             for f in "$WIN_DIR"/win*.wav; do
               local name
               name=$(basename "$f" .wav)
-              local args=(-m "$MODELS/$model" -f "$f" -l ar -t 4 -ml 1 -sow -mc 0 -ovtt -of "$CPP_OUT/$name" -np)
+              local args=(-m "$MODELS/$model" -f "$f" -l ar -t 4 -ml 1 -sow -mc 0 -oj -ovtt -of "$CPP_OUT/$name" -np)
               if [ "$prompt" = "1" ]; then
                 args+=(--prompt "$(cat "$WIN_DIR/$name.txt")")
               fi
@@ -89,13 +94,26 @@ jobs:
             done
             t1=$(date +%s%3N)
             echo "ARM $arm decode ms: $((t1 - t0))"
-            CPP_DECODE_MS=$((t1 - t0)) ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs || { echo "collect failed for $arm"; tail -20 /tmp/cpp.log; }
+            CPP_DECODE_MS=$((t1 - t0)) CPP_LOG=/tmp/cpp.log ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs || { echo "collect failed for $arm"; tail -20 /tmp/cpp.log; }
             rm -f "$CPP_OUT"/*.vtt
           }
           run_arm f-cpp-small-noprompt ggml-small-q5_1.bin 0
           run_arm g-cpp-small-prompt ggml-small-q5_1.bin 1
           run_arm h-cpp-medium-prompt ggml-medium-q5_0.bin 1
           run_arm i-cpp-turbo-prompt ggml-large-v3-turbo-q5_0.bin 1
+      - name: Keep the evidence too
+        if: always()
+        run: |
+          mkdir -p fixtures/asr
+          {
+            echo '### probe'
+            head -c 3000 /tmp/probe.log 2>/dev/null || true
+            echo
+            echo '### first window outputs'
+            ls -la /tmp/cpp 2>/dev/null | head -20 || true
+            echo '### first window log'
+            head -c 3000 /tmp/cpp.log 2>/dev/null || true
+          } > fixtures/asr/cpp-diagnostics.txt
       - name: Keep the arms
         if: always()
         uses: actions/upload-artifact@v4
@@ -127,7 +145,7 @@ jobs:
         run: |
           git config user.name 'asr-eval'
           git config user.email 'asr-eval@users.noreply.github.com'
-          git add fixtures/asr/eval-result.json
+          git add fixtures/asr/eval-result.json fixtures/asr/cpp-diagnostics.txt
           if git diff --quiet --cached; then
             echo 'No change to record.'
           else

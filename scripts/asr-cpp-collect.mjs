@@ -24,9 +24,21 @@ const parseTimestamp = (text) => {
 const words = [];
 let missing = 0;
 for (const window of windows.starts) {
-    const file = `${DIR}/${window.name}.vtt`;
-    if (!existsSync(file)) { missing += 1; continue; }
-    const lines = readFileSync(file, 'utf8').split('\n');
+    const jsonFile = `${DIR}/${window.name}.json`;
+    const vttFile = `${DIR}/${window.name}.vtt`;
+    if (existsSync(jsonFile)) {
+        // whisper.cpp's JSON offsets are milliseconds. Preferred over VTT because a cue's text and
+        // its times cannot drift apart in the same record.
+        const parsed = JSON.parse(readFileSync(jsonFile, 'utf8'));
+        for (const segment of parsed.transcription ?? []) {
+            const text = String(segment.text ?? '').trim();
+            if (!text || /^\[.*\]$/.test(text)) continue;
+            words.push({ text, startSec: window.start + segment.offsets.from / 1000, endSec: window.start + segment.offsets.to / 1000 });
+        }
+        continue;
+    }
+    if (!existsSync(vttFile)) { missing += 1; continue; }
+    const lines = readFileSync(vttFile, 'utf8').split('\n');
     for (let index = 0; index < lines.length; index += 1) {
         if (!lines[index].includes('-->')) continue;
         const [from, to] = lines[index].split('-->').map(parseTimestamp);
@@ -36,6 +48,15 @@ for (const window of windows.starts) {
         words.push({ text, startSec: window.start + from, endSec: window.start + to });
     }
 }
+
+// Whatever went wrong, it has to be readable from the repository: job logs need a token, the
+// committed file does not.
+const diagnostics = (() => {
+    const file = process.env.CPP_LOG;
+    if (!file || !existsSync(file)) return null;
+    const text = readFileSync(file, 'utf8');
+    return { bytes: text.length, head: text.slice(0, 1200), tail: text.slice(-1200) };
+})();
 words.sort((a, b) => a.startSec - b.startSec);
 const deduped = words.filter((word, index) => {
     const prev = words[index - 1];
@@ -87,6 +108,7 @@ writeFileSync(`fixtures/asr/arms/${ARM}.json`, JSON.stringify({
     durationSec: total,
     scriptWords: script.words.length,
     loadMs: 0,
+    diagnostics,
     passes: [pass],
 }, null, 1));
 console.log(`ARM ${ARM} model=${MODEL} prompt=${PROMPT} words=${deduped.length} missingWindows=${missing} coverage=${(result.coverage * 100).toFixed(2)}% gaps=${result.gaps.length} rtf=${pass.rtf}`);
