@@ -15,7 +15,7 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = 'eaeb6cc273739c7a';
+export const SCENES_ENGINE_VERSION = '59de51fc858d89c3';
 
 
 
