@@ -27,6 +27,24 @@ for (const { s, q } of pairs) {
     const w = aligned.words[s];
     if (w.source === 'transcript') diffs.push(w.startSec - edge.words[q].startSec);
 }
+// Gaps: runs of script words the timeline never places, measured as the stretch of
+// audio between the last placed word before the run and the first placed word after it.
+const holes = (timeline) => {
+    const out = [];
+    let i = 0;
+    while (i < timeline.length) {
+        if (timeline[i].source === 'transcript') { i += 1; continue; }
+        const start = i;
+        while (i < timeline.length && timeline[i].source !== 'transcript') i += 1;
+        const before = timeline[start - 1]?.endSec ?? 0;
+        const after = timeline[i]?.startSec ?? timeline.at(-1).endSec;
+        out.push({ words: i - start, fromSec: +before.toFixed(2), toSec: +after.toFixed(2), sec: +(after - before).toFixed(2) });
+    }
+    return out;
+};
+const alignedHoles = holes(aligned.words);
+const providerHoles = holes(edge.words.map((w) => ({ source: 'transcript', startSec: w.startSec, endSec: w.endSec })));
+
 const abs = diffs.map(Math.abs).sort((a, b) => a - b);
 const signed = [...diffs].sort((a, b) => a - b);
 const at = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(arr.length * f))];
@@ -84,6 +102,14 @@ const out = {
         transcriptWords: whisper.words.length,
         alignedCoveragePct: +((aligned.coverage ?? 0) * 100).toFixed(2),
         pairedWords: diffs.length,
+    },
+    gaps: {
+        note: 'runs of script words the timeline never places; sec is the audio stretch between the placed words either side',
+        alignedGapCount: alignedHoles.length,
+        alignedWorstHoleSec: alignedHoles.length ? Math.max(...alignedHoles.map((h) => h.sec)) : 0,
+        alignedHoles: alignedHoles.slice(0, 10),
+        providerGapCount: providerHoles.length,
+        providerWorstHoleSec: providerHoles.length ? Math.max(...providerHoles.map((h) => h.sec)) : 0,
     },
     wordForWord: {
         note: 'aligned start minus provider start, on words both placed',
