@@ -191,9 +191,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  caption underneath it. */
 /* The label sits on the phrase's own start edge and just above the caps: the line box is not the
  content box, so anchoring to the box floated it a hand's width above the type. */
-.kw>.kick{position:absolute;inset-inline-start:0;line-height:1;
+.kw>.kick,.kin>.kick{position:absolute;inset-inline-start:0;line-height:1;
  color:var(--muted);font-weight:600;letter-spacing:0;white-space:nowrap;opacity:0}
-.kw>.kick::before{content:'';display:inline-block;width:1.4em;height:2px;background:var(--accent);
+.kw>.kick::before,.kin>.kick::before{content:'';display:inline-block;width:1.4em;height:2px;background:var(--accent);
  vertical-align:middle;margin-inline-end:.5em}
 /* panels */
 .panel{width:100%;background:var(--surface);border:2px solid var(--line);border-radius:20px;overflow:hidden;position:relative;box-shadow:0 20px 60px color-mix(in srgb,var(--text) 14%,transparent)}
@@ -327,35 +327,85 @@ C.kinetic = (props, ctx) => {
   // A kicker names the subject above the punch line, for as long as the scene runs: it sits in the
   // row box rather than inside a word, so a word handing over to the next cannot take it with it.
   const px = Math.round(props.size * SCALE);
+  // A highlighter is a stroke under the word, never through it. Where "under" is depends on the word:
+  // a final ه tail or the dots of a medial ي hang below the baseline, and the line box bottom is not
+  // the ink bottom. So the band is placed from the word's own ink box, measured with the same face at
+  // the same size, rather than from an em offset that happens to suit one word and cut another.
+  const mkInkBox = (text, size) => {
+    const c = (C.__mkCtx = C.__mkCtx || document.createElement('canvas').getContext('2d'));
+    c.font = '800 ' + size + 'px Amiri, serif';
+    const m = c.measureText(text);
+    const fbA = m.fontBoundingBoxAscent;
+    const fbD = m.fontBoundingBoxDescent;
+    if (!fbA || typeof m.actualBoundingBoxDescent !== 'number') return null;
+    const baseline = (size * 1.1 - (fbA + fbD)) / 2 + fbA;
+    // The stroke starts just under the baseline and runs past the lowest ink, so the word prints on
+    // the highlight and a descender or a medial dot sits on it instead of floating below it.
+    return { top: baseline + size * 0.06, height: Math.round(m.actualBoundingBoxDescent + size * 0.22) };
+  };
   const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
   let kickEl = null;
+  const span_live = props.words.map(() => 0);
+  const mkPlaced = props.words.map(() => false);
   const spans = props.words.map((w, i) => {
     const marked = withMarker && i === markerIndex;
     const s = el('span', 'kw' + (w.accent ? ' acc' : '') + (marked ? ' mkd' : ''), box, { fontSize: px + 'px' });
     // The word's entrance lives on this inner box, not on the span, so the kicker above it can stay
     // put while the word hands over: opacity on the span would have taken the label with it.
     const win = el('i', 'kwin', s);
-    const kick = i === 0 && props.kicker ? el('span', 'kick', s) : null;
-    if (kick) { kick.textContent = props.kicker; kick.style.fontSize = kickSize + 'px'; kick.style.bottom = Math.round(px * 1.14) + 'px'; kickEl = kick; }
+    // The kicker lives in the row, not in a word: a word that has not spoken yet holds no space, and a
+    // hidden span would take the label with it. Its position comes from the visible spans each seek.
+    if (i === 0 && props.kicker) { kickEl = el('span', 'kick', box); kickEl.textContent = props.kicker; kickEl.style.fontSize = kickSize + 'px'; kickEl.style.bottom = Math.round(px * 1.14) + 'px'; }
     // The marker sits inside the word's own box, so its width is the measured word and never a
     // percentage of the frame. Its tilt comes from a hash of the word index and never Math.random:
     // a preview seek has to land on the same frame the render does.
     const mk = marked ? el('i', 'mk', win) : null;
     if (mk) mk.style.setProperty('--mk-r', (-1.5 + (((i * 37) % 5) - 2) * 0.3).toFixed(2) + 'deg');
     const tx = el('b', 'kwt', win); tx.textContent = w.text;
-    return { s, win, mk, at: ctx.T(w.at) };
+    return { s, win, mk, at: ctx.T(w.at), text: w.text };
   });
   // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
   // handover instead of the second phrase printing over the first.
   spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].at : null; });
-  return { el: box, fitRow: true, update(u) { if (kickEl) kickEl.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3); spans.forEach(({ s, win, mk, at, out }) => {
+  return { el: box, fitRow: true, update(u) { spans.forEach(({ s, win, mk, at, out, text }, i) => {
+    // Measured on the first update, when the embedded face is loaded: metrics taken before it loads
+    // describe the fallback face and would put the band in the wrong place.
+    if (mk && !mkPlaced[i]) {
+      const ink = mkInkBox(text, px);
+      if (ink) {
+        mk.style.top = Math.round(ink.top) + 'px';
+        mk.style.bottom = 'auto';
+        mk.style.height = ink.height + 'px';
+        mkPlaced[i] = true;
+      }
+    }
     const p = ramp(u, at - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26);
     const live = clamp(p * 2) * (1 - q); const beat = ramp(u, at + 0.5, 0.55);
     const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
     win.style.opacity = live; win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 8 + q * 6).toFixed(2) + 'px)';
     // The stroke is drawn on the accent word's own cue, 0.35s, and stops at the word's box edge.
     if (mk) mk.style.setProperty('--mk', eOut(ramp(u, at + 0.06, 0.35)).toFixed(3));
-  }); } };
+    // A word that has not spoken yet must not hold space, or a single word sits in the left third of
+    // the frame with the rest of the row empty. Hidden, the row collapses to what is on screen and the
+    // flex centring centres that.
+    span_live[i] = live;
+    s.style.display = live > 0.02 ? '' : 'none';
+  });
+    if (kickEl) {
+      kickEl.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3);
+      // Pin the label to the visible block's start edge. Layout geometry, not client rects: a word
+      // that is still scaling in has a transformed rect, and the label must sit where the word will
+      // come to rest, not where its first frame happens to be.
+      const live = spans.map((sp, i) => (span_live[i] > 0.02 ? sp.s : null)).filter(Boolean);
+      if (live.length) {
+        const edge = DIR === 1
+          ? Math.max(...live.map((s2) => s2.offsetLeft + s2.offsetWidth))
+          : Math.min(...live.map((s2) => s2.offsetLeft));
+        if (DIR === 1) { kickEl.style.right = Math.round(box.clientWidth - edge) + 'px'; kickEl.style.left = 'auto'; }
+        else { kickEl.style.left = Math.round(edge) + 'px'; kickEl.style.right = 'auto'; }
+      }
+    }
+  } };
 };
 
 C.table = (props, ctx) => {
