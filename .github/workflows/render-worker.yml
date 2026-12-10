@@ -41,6 +41,10 @@ jobs:
       CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
       CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
       CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+      # The alignment model's weights, restored between runs: 467 MB of q8 weights is a minute of
+      # download per render otherwise, and the same key the bench uses so a hit means the files the
+      # job will actually load.
+      ALIGN_MODEL_CACHE: ${{ github.workspace }}/.align-model-cache
     steps:
       - name: Check secrets
         id: gate
@@ -55,6 +59,12 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         with:
           persist-credentials: false
+      - name: Restore the alignment model cache
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.align-model-cache
+          key: align-model-medium-q8-v1
       - uses: pnpm/action-setup@v4
         if: steps.gate.outputs.ready == 'true'
         with:

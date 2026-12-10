@@ -49,6 +49,7 @@ import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
 import { assertDistinctChunkIndexes, mergedDrawnWith, scenesMergePlan } from './merge-window';
 import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
+import { alignNarrationForRender } from '../audio/align-for-render';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -233,6 +234,17 @@ interface NarrationPartRow {
 }
 
 /** The ordered parts a narration asset stores when its merged track was past the cap. */
+/**
+ * Where the alignment model lives on the worker, and how long it is allowed to take.
+ *
+ * The cache is a directory the job mounts and the workflow caches between runs: 467 MB of q8 weights
+ * is a minute of download each time otherwise. The budget is generous on purpose - a measured decode
+ * runs 6 to 7.5 minutes on the runner - and a run that trips it falls back to the small model rather
+ * than failing the render.
+ */
+const ALIGNMENT_CACHE_DIR = process.env.ALIGN_MODEL_CACHE ?? join(TEMP_ROOT, '..', 'align-model-cache');
+const ALIGNMENT_BUDGET_MS = Number(process.env.ALIGN_BUDGET_MS ?? 900_000);
+
 const narrationSegmentsOf = (
     asset: { narrationSegments?: NarrationPartRow[] } | null
 ): NarrationPartRow[] | undefined =>
@@ -247,7 +259,7 @@ const loadAudioLayers = async (
     directory: string,
     /** The scenes project this render draws, when it draws one: it is where the cues come from. */
     scenesProject?: unknown
-): Promise<AudioLayer[]> => {
+): Promise<{ layers: AudioLayer[]; narrationPath: string | null }> => {
     const projectId = ad.projectId;
     const isPlayable = { fileUrl: { $exists: true, $ne: null } } as const;
 
@@ -345,7 +357,9 @@ const loadAudioLayers = async (
     // render is drawing, so a cue cannot describe a moment the video does not show.
     const cuePath = scenesProject ? await writeCueTrack(scenesProject, directory) : null;
     if (cuePath) layers.push({ path: cuePath, volume: CUE_MIX_VOLUME, delayMs: 0 });
-    return layers;
+    // The narration path travels back with the layers because the alignment step needs the same file
+    // the mix uses: aligning a re-downloaded copy could measure a different encode than the one heard.
+    return { layers, narrationPath };
 };
 
 const preparePage = async (
@@ -554,7 +568,7 @@ const executeMergeJob = async (
 
     // The whole-video audio mix is laid on the joined video here, with the same intro shift the
     // first chunk rendered, so narration stays in sync with the scenes.
-    const audioLayers = await loadAudioLayers(
+    const { layers: audioLayers } = await loadAudioLayers(
         ad,
         directory,
         (ad as unknown as { scenesProject?: unknown }).scenesProject
@@ -768,13 +782,51 @@ export const executeRenderJob = async (
         const chunk = job.config.chunk && !job.config.chunk.merge ? job.config.chunk : undefined;
         // Chunk jobs render silently: the merge job joins the chunks and lays the whole-video
         // audio mix on top, so per-chunk audio would double it.
-        const audioLayers = chunk
-            ? []
+        const audio = chunk
+            ? { layers: [] as AudioLayer[], narrationPath: null as string | null }
             : await loadAudioLayers(
                   ad,
                   directory,
                   job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject
               );
+        const audioLayers = audio.layers;
+        // Alignment runs here, before a single frame is drawn, and in its own process: the model
+        // peaks above 10 GB and the draw needs Chromium in the same 16 GB runner. A render that
+        // cannot align keeps the stored analysis and says why; it never draws with times that look
+        // measured and are not.
+        const analysis = (ad as unknown as { audioAnalysis?: { segments?: { text?: string }[] } }).audioAnalysis;
+        let aligned: Awaited<ReturnType<typeof alignNarrationForRender>> = null;
+        if (!chunk) {
+            try {
+                aligned = await alignNarrationForRender({
+                    narrationPath: audio.narrationPath,
+                    segments: analysis?.segments,
+                    cacheDir: ALIGNMENT_CACHE_DIR,
+                    budgetMs: ALIGNMENT_BUDGET_MS,
+                });
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                logger.warn(`render job ${jobId}: narration alignment failed, captions follow the stored analysis (${message})`);
+                await AdvertisementRenderJob.updateOne(
+                    { _id: job._id },
+                    { $set: { 'config.alignmentModelReason': message.slice(0, 500) } }
+                );
+            }
+        }
+        if (aligned) {
+            await AdvertisementRenderJob.updateOne(
+                { _id: job._id },
+                {
+                    $set: {
+                        'config.alignmentModel': aligned.provenance.alignmentModel,
+                        'config.alignmentModelReason': aligned.provenance.alignmentModelReason.slice(0, 500),
+                    },
+                }
+            );
+            logger.info(
+                `render job ${jobId}: aligned ${aligned.wordTimings.length} words with ${aligned.provenance.alignmentModel} (${aligned.provenance.alignmentModelReason})`
+            );
+        }
         // Brand identity: animated background, intro card and progress bar.
         // The intro shifts every scene and caption, so audio and the total
         // length shift by the same amount and stay in sync.
@@ -862,7 +914,7 @@ export const executeRenderJob = async (
                 : windowCaptions(
                       drawnScenes?.scenes?.length
                           ? buildCaptionChunksFromPlan(drawnScenes.scenes as { words?: unknown }[])
-                          : buildCaptionChunks(narrationSegments, narration?.wordTimings),
+                          : buildCaptionChunks(narrationSegments, aligned?.wordTimings ?? narration?.wordTimings),
                       chunkFromSec,
                       chunkFromSec + motion.totalDurationSec
                   );
