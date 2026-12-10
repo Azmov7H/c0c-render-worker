@@ -64,7 +64,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .stampsvg{display:block;overflow:visible}
 .paper{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .psheet{--paper:color-mix(in srgb,var(--accent) 14%,#f2e7d4);--ink:color-mix(in srgb,#1d1207 84%,var(--accent));
- position:relative;width:640px;max-width:88%;padding:52px 56px 44px;background:
+ position:relative;width:calc(640px * var(--ps,1));max-width:88%;font-size:calc(42px * var(--ps,1));padding:1.238em 1.333em 1.048em;background:
  radial-gradient(38% 30% at 18% 12%,color-mix(in srgb,var(--ink) 11%,transparent),transparent 70%),
  radial-gradient(30% 26% at 78% 22%,color-mix(in srgb,var(--ink) 7%,transparent),transparent 72%),
  radial-gradient(46% 40% at 62% 88%,color-mix(in srgb,var(--ink) 12%,transparent),transparent 74%),
@@ -76,7 +76,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  clip-path:polygon(0.0% 0.6%, 1.79% 0.8%, 3.57% 0.6%, 5.36% 1.1%, 7.14% 1.8%, 8.93% 0.6%, 10.71% 1.8%, 12.5% 1.9%, 14.29% 0.9%, 16.07% 1.1%, 17.86% 0.8%, 19.64% 0.9%, 21.43% 2.3%, 23.21% 0.9%, 25.0% 0.9%, 26.79% 0.6%, 28.57% 1.8%, 30.36% 0.9%, 32.14% 3.83%, 33.93% 1.9%, 35.71% 0.9%, 37.5% 0.8%, 39.29% 0.9%, 41.07% 0.9%, 42.86% 1.4%, 44.64% 2.3%, 46.43% 1.9%, 48.21% 2.3%, 50.0% 1.1%, 51.79% 1.4%, 53.57% 1.4%, 55.36% 3.91%, 57.14% 2.3%, 58.93% 1.1%, 60.71% 1.4%, 62.5% 0.9%, 64.29% 0.9%, 66.07% 1.9%, 67.86% 0.6%, 69.64% 1.1%, 71.43% 1.1%, 73.21% 0.9%, 75.0% 1.8%, 76.79% 1.9%, 78.57% 1.4%, 80.36% 1.9%, 82.14% 0.6%, 83.93% 1.9%, 85.71% 1.9%, 87.5% 0.6%, 89.29% 1.9%, 91.07% 0.6%, 92.86% 1.4%, 94.64% 0.6%, 96.43% 0.6%, 98.21% 0.9%, 100.0% 1.4%, 96.08% 6.5%, 98.1% 9.36%, 98.1% 12.24%, 99.4% 15.1%, 97.7% 17.96%, 98.9% 20.84%, 96.4% 23.7%, 97.7% 26.56%, 99.1% 29.44%, 99.4% 32.3%, 96.18% 35.16%, 98.1% 38.04%, 98.2% 40.9%, 97.7% 43.76%, 98.6% 46.64%, 95.98% 49.5%, 98.6% 52.36%, 99.1% 55.24%, 99.2% 58.1%, 98.6% 60.96%, 99.2% 63.84%, 98.6% 66.7%, 99.2% 69.56%, 98.2% 72.44%, 98.6% 75.3%, 98.2% 78.16%, 98.9% 81.04%, 98.6% 83.9%, 98.1% 86.76%, 98.9% 89.64%, 97.7% 92.5%, 100.0% 98.1%, 98.21% 99.1%, 96.43% 99.4%, 94.64% 99.4%, 92.86% 99.2%, 91.07% 98.1%, 89.29% 99.4%, 87.5% 98.9%, 85.71% 97.7%, 83.93% 95.86%, 82.14% 99.1%, 80.36% 99.4%, 78.57% 99.1%, 76.79% 99.1%, 75.0% 99.2%, 73.21% 98.6%, 71.43% 98.1%, 69.64% 98.1%, 67.86% 95.93%, 66.07% 97.7%, 64.29% 98.2%, 62.5% 99.1%, 60.71% 99.2%, 58.93% 99.1%, 57.14% 98.6%, 55.36% 98.6%, 53.57% 99.4%, 51.79% 98.6%, 50.0% 96.52%, 48.21% 98.6%, 46.43% 98.1%, 44.64% 98.1%, 42.86% 96.85%, 41.07% 97.7%, 39.29% 97.7%, 37.5% 99.1%, 35.71% 99.2%, 33.93% 99.4%, 32.14% 97.7%, 30.36% 99.1%, 28.57% 98.6%, 26.79% 96.34%, 25.0% 98.6%, 23.21% 99.1%, 21.43% 98.6%, 19.64% 98.6%, 17.86% 99.1%, 16.07% 99.2%, 14.29% 96.26%, 12.5% 98.6%, 10.71% 97.7%, 8.93% 97.7%, 7.14% 98.1%, 5.36% 98.1%, 3.57% 99.1%, 1.79% 99.2%, 0.0% 98.1%, 1.9% 90.5%, 1.8% 87.64%, 1.9% 84.76%, 1.4% 81.9%, 2.3% 79.04%, 1.4% 76.16%, 2.3% 73.3%, 0.9% 70.44%, 1.8% 67.56%, 1.4% 64.7%, 1.9% 61.84%, 1.4% 58.96%, 1.8% 56.1%, 1.8% 53.24%, 1.8% 50.36%, 1.8% 47.5%, 1.8% 44.64%, 2.3% 41.76%, 1.9% 38.9%, 1.9% 36.04%, 1.9% 33.16%, 0.9% 30.3%, 1.9% 27.44%, 1.8% 24.56%, 1.1% 21.7%, 1.9% 18.84%, 1.8% 15.96%, 1.1% 13.1%, 1.4% 10.24%, 1.1% 7.36%, 0.6% 4.5%)}
 .pmottle{position:absolute;inset:0;filter:url(#pmottle);opacity:.22;mix-blend-mode:multiply;pointer-events:none;transform:scale(1.04)}
 .pgrain{position:absolute;inset:0;filter:url(#pgrain);opacity:.34;mix-blend-mode:multiply;pointer-events:none}
-.pcurl{position:absolute;left:0;bottom:0;width:64px;height:64px;pointer-events:none;
+.pcurl{position:absolute;left:0;bottom:0;width:1.524em;height:1.524em;pointer-events:none;
  background:linear-gradient(45deg,color-mix(in srgb,var(--ink) 30%,var(--paper)) 0 44%,color-mix(in srgb,var(--ink) 14%,var(--paper)) 45.5% 68%,color-mix(in srgb,#fff6e2 62%,var(--paper)) 70% 100%);
  border-top:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-right:1px solid color-mix(in srgb,var(--ink) 18%,transparent);
  box-shadow:-3px -3px 12px rgba(0,0,0,.25)}
@@ -86,17 +86,17 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
 /* A newspaper is the same stock as the quote sheet, laid out as a page: a masthead, rules, a headline
    that takes the push, columns of type, and a foot margin that belongs to the stamp. */
-.psheet.np{width:900px;max-width:94%;padding:44px 54px 28px;margin-bottom:34px}
-.np{display:flex;flex-direction:column;gap:12px}
-.npmast{font-family:var(--font-print);font-size:26px;letter-spacing:0;word-spacing:.12em;text-align:center;color:var(--ink);opacity:.92}
+.psheet.np{width:calc(900px * var(--ps,1));max-width:94%;padding:1.048em 1.286em .667em;margin-bottom:.81em}
+.np{display:flex;flex-direction:column;gap:.286em}
+.npmast{font-family:var(--font-print);font-size:.619em;letter-spacing:0;word-spacing:.12em;text-align:center;color:var(--ink);opacity:.92}
 .nprule{height:2px;background:var(--ink);opacity:.7}
 .nprule.thin{height:1px;opacity:.4}
-.nphead{font-family:var(--font-print);font-weight:700;font-size:58px;line-height:1.16;text-align:center;color:var(--ink);transform-origin:50% 50%}
-.npdeck{font-family:var(--font-print);font-size:21px;line-height:1.5;text-align:center;color:color-mix(in srgb,var(--ink) 74%,transparent)}
-.npbody{display:flex;gap:26px;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
-.npbody p{flex:1;margin:0;font-family:var(--font-print);font-size:15px;line-height:1.8;text-align:justify;color:color-mix(in srgb,var(--ink) 84%,transparent)}
+.nphead{font-family:var(--font-print);font-weight:700;font-size:1.381em;line-height:1.16;text-align:center;color:var(--ink);transform-origin:50% 50%}
+.npdeck{font-family:var(--font-print);font-size:.5em;line-height:1.5;text-align:center;color:color-mix(in srgb,var(--ink) 74%,transparent)}
+.npbody{display:flex;gap:.619em;align-items:flex-start;flex:1;min-height:0;overflow:hidden}
+.npbody p{flex:1;margin:0;font-family:var(--font-print);font-size:.357em;line-height:1.8;text-align:justify;color:color-mix(in srgb,var(--ink) 84%,transparent)}
 /* The stamp's own band at the foot of the page: it can never land on a line of type. */
-.npfoot{display:flex;align-items:center;justify-content:flex-end;height:130px;padding-inline-end:16px}
+.npfoot{display:flex;align-items:center;justify-content:flex-end;height:3.095em;padding-inline-end:.381em}
 .npfoot .stampbox{width:auto}
 /* A receipt is the same stock cut narrow and fed out of a printer: a slot at the top, the slip
    hanging under it, and each line printing under a print head that moves down the paper. */
@@ -152,9 +152,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
    falls apart. Pulling the tracking in closes them without changing the face. */
 .ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
-.ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400;word-break:normal;overflow-wrap:normal;hyphens:none}
+.ptext{font-size:1em;line-height:1.5;margin:0;font-weight:400;word-break:normal;overflow-wrap:normal;hyphens:none}
 .ptext .w{display:inline-block;white-space:nowrap}
-.psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
+.psig{margin-top:.783em;font-size:.548em;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
 .chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
@@ -267,6 +267,10 @@ const PLAN = window.__PLAN__;
 const STAGE_EL = document.getElementById('stage');
 const W = (STAGE_EL && STAGE_EL.clientWidth) || 576, H = (STAGE_EL && STAGE_EL.clientHeight) || 1024;
 const SCALE = W / 576;
+// Every measurement the paper device carries in px is multiplied by this, so the quote sheet is the
+// same fraction of the frame at 720p, 1080p and the prototype. Ornament (hairlines, grain, curl,
+// shadows) stays in real px: it reads as print texture at any size.
+document.documentElement.style.setProperty('--ps', String(SCALE));
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
@@ -605,7 +609,7 @@ C.paper = (props, ctx) => {
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
   const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
-  return { el: box, fit: [body], update(u) {
+  return { el: box, fit: [body], fitHost: sheet, update(u) {
     const enter = ramp(u, t0 - 0.3, 0.55); box.style.opacity = enter;
     const done = clamp((u - t0) / Math.max(t1 - t0, 0.3));
     const n = Math.floor(chars.length * eOut(done));
@@ -820,7 +824,7 @@ C.newspaper = (props, ctx) => {
     foot.appendChild(stampInst.el);
   }
   const t0 = ctx.T(props.at); const tz = ctx.T(props.zoomTo == null ? props.at + 1 : props.zoomTo);
-  return { el: box, fit: [head], update(u) {
+  return { el: box, fit: [head], fitHost: sheet, update(u) {
     const enter = ramp(u, t0 - 0.35, 0.6); box.style.opacity = enter;
     // The page comes up to the reader and the headline keeps growing inside it: the push is on the
     // type, not just on the sheet, so the line fills the frame by the end of the scene.
@@ -1054,10 +1058,15 @@ function fitAll() {
       // A block that does not fit shrinks until it does, in both directions: the width check alone
       // let a wrapped line grow past the bottom of the sheet, and a line that overflows sideways lost
       // its last letters to the clip.
-      (c.fit || []).forEach((e) => { let fs = parseFloat(getComputedStyle(e).fontSize);
+      (c.fit || []).forEach((e) => { const host = c.fitHost || e; let fs = parseFloat(getComputedStyle(host).fontSize);
         const sheet = e.closest('.psheet') || e.parentElement || e;
-        const over = () => Math.max(e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().bottom - 24)));
-        while (over() > 0.5 && fs > 20) { fs -= 2; e.style.fontSize = fs + 'px'; } });
+        // A paper device is laid out in em off the sheet's own font-size, so the card shrinks as one
+        // piece: shrinking only the paragraph left the padding and the signature at full size and the
+        // sheet taller than the frame. The last term is that frame: the sheet has to fit the band the
+        // scene is drawn in, which at 16:9 is far shorter than the prototype it was designed on.
+        const band = (sheet.closest('.scene') || sheet.parentElement || sheet).getBoundingClientRect().height;
+        const over = () => Math.max(e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().bottom - 24)), Math.round(sheet.getBoundingClientRect().height - band));
+        while (over() > 0.5 && fs > 20) { fs -= 2; host.style.fontSize = fs + 'px'; } });
     });
     s.sceneEl.style.display = 'none'; s.sceneEl.style.opacity = 1; });
 }
