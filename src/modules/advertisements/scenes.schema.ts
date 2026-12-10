@@ -274,7 +274,9 @@ export const sceneSchema = z
         end: z.number().min(1),
         narration: txt(300),
         words: z.array(sceneWordSchema).min(1).max(MAX_SCENE_WORDS),
-        components: z.array(sceneComponentSchema).min(1).max(MAX_COMPONENTS_PER_SCENE),
+        // Empty is legal: a scene with the on-video word layer turned off can be a photograph and a
+        // caption, and refusing it here made the preparation throw instead of drawing the picture.
+        components: z.array(sceneComponentSchema).max(MAX_COMPONENTS_PER_SCENE),
         /** Hybrid style only, on story or summary scenes. Never on a diagram scene. */
         backdrop: z
             .object({
