@@ -4,18 +4,10 @@ name: ASR eval
 # option costs in real time. One job per arm, so arms are measured on the same runner image at the
 # same time and the numbers are comparable. Manual or branch push only, no secrets, and it never
 # touches the render queue.
+# Dispatch only, on purpose: every arm this measures has been measured, the model decision is made,
+# and a branch push that happens to touch one of these files should not spend Actions minutes.
 on:
   workflow_dispatch:
-  push:
-    branches: [asr-eval]
-    paths:
-      - 'scripts/asr-eval.mjs'
-      - 'scripts/asr-align-variants.mjs'
-      - 'scripts/asr-combine.mjs'
-      - 'fixtures/asr/narration16k.wav'
-      - 'fixtures/asr/script.json'
-      - 'src/modules/audio/script-align.ts'
-      - 'package.json'
 
 permissions:
   # Only to commit the result file back to this branch. No other write is used.

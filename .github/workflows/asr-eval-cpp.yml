@@ -4,16 +4,11 @@ name: ASR eval (whisper.cpp)
 # probe in the other workflow proves at runtime. whisper.cpp can, per window, and runs natively
 # instead of in WASM. This workflow prices both: a window-local prompt carrying the script, and the
 # real time factor on the runner's own cores.
+# Dispatch only, on purpose: the model decision is made (medium plus gap adoption, small as the
+# fallback), so this arm is no longer on the critical path and its runs would spend Actions minutes
+# the alignment bench needs. The results and fixtures stay as the record behind the shipped numbers.
 on:
   workflow_dispatch:
-  push:
-    branches: [asr-eval]
-    paths:
-      - '.github/workflows/asr-eval-cpp.yml'
-      - 'scripts/asr-cpp-collect.mjs'
-      - 'scripts/asr-windows.mjs'
-      - 'fixtures/asr/narration16k.wav'
-      - 'fixtures/asr/script.json'
 
 permissions:
   contents: write
