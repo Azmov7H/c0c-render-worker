@@ -11,6 +11,7 @@
  */
 import { v2 as cloudinary } from 'cloudinary';
 
+import { connectDatabase, disconnectDatabase } from '../dist/core/database/connection.js';
 import { AdvertisementRenderJob } from '../dist/modules/advertisements/advertisements.model.js';
 import { executeRenderJob } from '../dist/modules/advertisements/render.worker.js';
 
@@ -37,6 +38,9 @@ const creditsUsed = async () => {
     };
 };
 
+// The worker's own connection: the same one the drain opens, so the models behave here as they do
+// there rather than through a second, differently configured client.
+await connectDatabase();
 const job = await AdvertisementRenderJob.findById(jobId).lean();
 if (!job) {
     console.error(`job ${jobId} not found`);
@@ -67,6 +71,8 @@ try {
 clearInterval(sampler);
 const after = await creditsUsed();
 const finished = await AdvertisementRenderJob.findById(jobId).lean();
+
+await disconnectDatabase();
 
 console.log(
     'E2E ' +
