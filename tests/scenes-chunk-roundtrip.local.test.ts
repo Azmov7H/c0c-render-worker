@@ -7,7 +7,7 @@
  * motion projects and lavfi fixtures, so none of them drew a scenes chunk or joined one.
  */
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -30,6 +30,8 @@ vi.mock('../src/shared/services/storage.service', async (importOriginal) => {
     };
 });
 
+import { AudioSuggestion } from '../src/modules/audio/audio.model';
+import { Project } from '../src/modules/projects/projects.model';
 import { AdvertisementProject, AdvertisementRenderJob } from '../src/modules/advertisements/advertisements.model';
 import { compositionHash, scenesCompositionHash } from '../src/modules/advertisements/composition-hash';
 import { MOTION_SCHEMA_VERSION, PRESET_LIBRARY_VERSION, PROMPT_VERSION, type MotionProject } from '../src/modules/advertisements/motion.schema';
@@ -79,7 +81,7 @@ const probe = (file: string) => {
 };
 
 describe.skipIf(!process.env.RENDER_QA)('chunked animation: chunks, merge hook, merge job (storage stubbed)', () => {
-    it('draws two scenes chunks and the queued merge job joins them into the whole video', async () => {
+    const runRoundTrip = async (branded: boolean) => {
         const store = new Map<string, Buffer>();
         let n = 0;
         uploads.video.mockImplementation(async (buf: Buffer) => {
@@ -95,7 +97,21 @@ describe.skipIf(!process.env.RENDER_QA)('chunked animation: chunks, merge hook, 
         });
 
         const userId = new mongoose.Types.ObjectId();
-        const projectId = new mongoose.Types.ObjectId();
+        // A brand name is the Project's title. Before the fix, a merge of a branded ad shifted the
+        // whole-video audio by the 2.4s motion intro that a scenes render never draws.
+        const projectId = branded ? (await Project.create({ title: 'Avyra Brand' }))._id : new mongoose.Types.ObjectId();
+        if (branded) {
+            // One tone, 0.2s long, that starts exactly 0.5s into the narration.
+            execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=0.2:sample_rate=24000', '-af', 'adelay=500|500,apad=whole_dur=12', '-ac', '1', '/tmp/rt-narration.wav']);
+            const wav = readFileSync('/tmp/rt-narration.wav');
+            const realFetch = globalThis.fetch;
+            vi.stubGlobal('fetch', async (input: unknown, init?: unknown) => {
+                const url = typeof input === 'string' ? input : String((input as { url?: string }).url ?? input);
+                if (url.includes('rt-narration')) return new Response(wav, { status: 200, headers: { 'content-type': 'audio/wav' } });
+                return realFetch(input as never, init as never);
+            });
+            await AudioSuggestion.create({ projectId, fileUrl: 'https://res.cloudinary.com/demo/video/upload/rt-narration.wav', assetType: 'narration', volume: 1, isDeleted: false });
+        }
         const ad = await AdvertisementProject.create({
             userId, projectId, contentLanguage: 'ar', direction: 'rtl', languageConfirmed: true, languageSource: 'content-detected',
             languageConfidence: 1, voiceSource: 'none', motionProject: motion, motionVersion: 1, compositionHash: compositionHash(motion),
@@ -137,5 +153,16 @@ describe.skipIf(!process.env.RENDER_QA)('chunked animation: chunks, merge hook, 
         const finished = await AdvertisementProject.findById(ad._id).lean();
         expect(finished?.status).toBe('completed');
         expect(finished?.mp4Url).toBe(url);
-    }, 240_000);
+        if (branded) {
+            vi.unstubAllGlobals();
+            const log = execFileSync('sh', ['-c', 'ffmpeg -hide_banner -i /tmp/roundtrip.mp4 -af silencedetect=noise=-40dB:d=0.1 -vn -f null - 2>&1 || true']).toString();
+            const firstSoundAt = Number(log.match(/silence_end: ([\d.]+)/)?.[1]);
+            console.log('first sound at', firstSoundAt, 'audio streams', log.includes('Audio:'));
+            expect(log).toContain('Audio:');
+            // Narration says 0.5s. The intro shift would put it at 2.9s.
+            expect(Math.abs(firstSoundAt - 0.5)).toBeLessThan(0.15);
+        }
+    };
+    it('draws two scenes chunks and the queued merge job joins them into the whole video', () => runRoundTrip(false), 240_000);
+    it('lays the narration at its own clock when the ad has a brand: no intro shift at the join', () => runRoundTrip(true), 240_000);
 });
