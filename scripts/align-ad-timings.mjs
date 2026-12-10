@@ -81,6 +81,59 @@ const audio = ad.audioAssetId
     : await AudioSuggestion.findOne({ projectId: ad.projectId, isDeleted: false }).sort({ createdAt: -1 }).lean();
 
 const analysis = ad.audioAnalysis ?? {};
+const DIAGNOSE_ONLY = process.env.ALIGN_DIAGNOSE_ONLY === '1';
+if (DIAGNOSE_ONLY) {
+    const audioRows = await AudioSuggestion.find({ projectId: ad.projectId, isDeleted: false })
+        .select('_id assetType source format durationSeconds createdAt fileUrl')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean();
+    console.log(
+        'ALIGN-DIAG ' +
+            JSON.stringify({
+                adId: String(ad._id),
+                projectId: String(ad.projectId),
+                projectTitle: project?.title ?? null,
+                status: ad.status,
+                voiceSource: ad.voiceSource,
+                audioAssetId: ad.audioAssetId ? String(ad.audioAssetId) : null,
+                voiceoverRecord: ad.voiceover
+                    ? {
+                          keys: Object.keys(ad.voiceover),
+                          segments: Array.isArray(ad.voiceover.segments) ? ad.voiceover.segments.length : null,
+                          durationSec: ad.voiceover.durationSec ?? null,
+                          provider: ad.voiceover.provider ?? null,
+                          voiceId: ad.voiceover.voiceId ?? null,
+                      }
+                    : null,
+                audioAnalysis: ad.audioAnalysis
+                    ? {
+                          keys: Object.keys(ad.audioAnalysis),
+                          segments: Array.isArray(analysis.segments) ? analysis.segments.length : null,
+                          wordTimings: Array.isArray(analysis.wordTimings) ? analysis.wordTimings.length : null,
+                          wordTimingSource: analysis.wordTimingSource ?? null,
+                          durationSource: analysis.durationSource ?? null,
+                          totalDurationSec: analysis.totalDurationSec ?? null,
+                      }
+                    : null,
+                hasComposition: Boolean(ad.motionProject),
+                renderStale: ad.renderStale,
+                createdAt: ad.createdAt?.toISOString?.() ?? null,
+                updatedAt: ad.updatedAt?.toISOString?.() ?? null,
+                audioRows: audioRows.map((row) => ({
+                    id: String(row._id),
+                    assetType: row.assetType ?? null,
+                    source: row.source ?? null,
+                    format: row.format ?? null,
+                    durationSeconds: row.durationSeconds ?? null,
+                    createdAt: row.createdAt?.toISOString?.() ?? null,
+                    hasFile: Boolean(row.fileUrl),
+                })),
+            })
+    );
+    await disconnectDatabase();
+    process.exit(0);
+}
 const segments = Array.isArray(analysis.segments) ? analysis.segments : [];
 const scriptWords = scriptWordsOf(segments);
 console.log(

@@ -27,6 +27,7 @@ jobs:
       ALIGN_PROJECT_TITLE: 'Next js'
       ALIGN_AD_ID: ''
       ALIGN_WRITE: '0'
+      ALIGN_DIAGNOSE_ONLY: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,12 +48,14 @@ jobs:
           key: align-model-medium-q8-v1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
+      # Build first: `npm i` rewrites node_modules and drops pnpm's bin links, so running it before
+      # the build leaves rimraf missing and the build fails.
+      - name: Build
+        run: pnpm build
       # The aligner imports @huggingface/transformers, which is not a dependency of this repository
       # yet; the bench installs it the same way. Alignment at upload should make it one.
       - name: Install the alignment runtime
         run: npm i --no-save @huggingface/transformers@4.3.2 --no-audit --no-fund
-      - name: Build
-        run: pnpm build
       - name: ffmpeg
         run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Time the narration
