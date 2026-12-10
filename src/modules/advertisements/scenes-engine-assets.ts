@@ -336,7 +336,7 @@ C.kinetic = (props, ctx) => {
     // put while the word hands over: opacity on the span would have taken the label with it.
     const win = el('i', 'kwin', s);
     const kick = i === 0 && props.kicker ? el('span', 'kick', s) : null;
-    if (kick) { kick.textContent = props.kicker; kick.style.fontSize = kickSize + 'px'; kick.style.bottom = Math.round(px * 1.62) + 'px'; kickEl = kick; }
+    if (kick) { kick.textContent = props.kicker; kick.style.fontSize = kickSize + 'px'; kick.style.bottom = Math.round(px * 1.14) + 'px'; kickEl = kick; }
     // The marker sits inside the word's own box, so its width is the measured word and never a
     // percentage of the frame. Its tilt comes from a hash of the word index and never Math.random:
     // a preview seek has to land on the same frame the render does.
