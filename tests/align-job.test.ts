@@ -10,6 +10,7 @@ import {
     modelIsCached,
     readWav,
     readWavSamples,
+    resampleTo16k,
     alignmentProvenance,
 } from '../src/modules/audio/align-job';
 import { ALIGNMENT_MODELS } from '../src/modules/audio/transcribe';
@@ -158,5 +159,49 @@ describe('whether the model cache is really a cache', () => {
         mkdirSync(join(modelDir(root), 'onnx'), { recursive: true });
         writeFileSync(join(modelDir(root), 'onnx', 'encoder_model_quantized.onnx'), 'weights');
         expect(modelIsCached(root, 'small')).toBe(false);
+    });
+});
+
+describe('the anti-alias filter in front of the decimation', () => {
+    /** RMS of the middle of a resampled tone, against the RMS of the tone it came from. */
+    const survives = (hz: number, rate: number): number => {
+        const seconds = 1;
+        const input = new Float32Array(Math.round(rate * seconds));
+        for (let i = 0; i < input.length; i += 1) input[i] = Math.sin((2 * Math.PI * hz * i) / rate);
+        const out = resampleTo16k(input, rate);
+        const rms = (values: Float32Array) => {
+            const from = Math.round(values.length * 0.2);
+            const to = Math.round(values.length * 0.8);
+            let sum = 0;
+            for (let i = from; i < to; i += 1) sum += values[i] * values[i];
+            return Math.sqrt(sum / (to - from));
+        };
+        return rms(out) / rms(input);
+    };
+
+    it('passes the speech band untouched', () => {
+        for (const hz of [300, 1000, 3000, 6000]) {
+            const kept = survives(hz, 24000);
+            console.log(`passband ${hz} Hz at 24 kHz: ${kept.toFixed(3)}`);
+            expect(kept).toBeGreaterThan(0.9);
+        }
+    });
+
+    it('does not fold anything above 8 kHz back into the speech band', () => {
+        // The old box filter let a 10 kHz tone through at 0.433, which lands at 6 kHz in the output.
+        for (const hz of [9000, 10000, 11000]) {
+            const kept = survives(hz, 24000);
+            console.log(`stopband ${hz} Hz at 24 kHz: ${kept.toFixed(4)}`);
+            expect(kept).toBeLessThan(0.05);
+        }
+    });
+
+    it('holds at 44.1 kHz too, where the ratio is 2.76 and not 1.5', () => {
+        expect(survives(3000, 44100)).toBeGreaterThan(0.9);
+        for (const hz of [9000, 12000, 15000]) {
+            const kept = survives(hz, 44100);
+            console.log(`stopband ${hz} Hz at 44.1 kHz: ${kept.toFixed(4)}`);
+            expect(kept).toBeLessThan(0.05);
+        }
     });
 });

@@ -69,7 +69,6 @@ for (const fixture of fixtures) {
     const result = await runAlignmentJob({
         audioPath: fixture.audioPath,
         scriptWords: script.words,
-        durationSec: script.durationSec,
         cacheDir,
         model,
         budgetMs: Number(process.env.ALIGN_BUDGET_MS ?? 600_000),

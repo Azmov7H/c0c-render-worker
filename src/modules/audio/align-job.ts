@@ -93,30 +93,72 @@ export const readWav = (path: string): WavAudio => {
 };
 
 /**
- * Brings a mono file to 16 kHz. Each output sample is the mean of the input samples inside its own
- * span, which is a box low-pass before the decimation: without it everything above 8 kHz folds back
- * into the speech band and whisper hears it as noise. Interpolating up is refused, because narration
- * below 16 kHz is not a case this path has measured and inventing samples is worse than failing.
+ * The anti-alias filter a decimation needs, as a Blackman-windowed sinc.
+ *
+ * A box average was the first attempt and it was not good enough: its width is the decimation ratio,
+ * so at 24 kHz in it was 1.5 input samples wide, which nulls at 16 kHz rather than at the 8 kHz the
+ * 16 kHz target can carry. Measured on the old filter, a 10 kHz tone came out at 0.433 of its
+ * amplitude, so 87% of a frequency the target cannot represent folded back into the speech band at
+ * 6 kHz. Sibilance folded into the band is noise added immediately before a model that already
+ * mishears words, so the cutoff is set at 7 kHz with a window that reaches deep attenuation by 9 kHz.
+ */
+export const lowPassTaps = (cutoffHz: number, sampleRate: number, taps: number): Float32Array => {
+    const middle = (taps - 1) / 2;
+    const cutoff = cutoffHz / sampleRate;
+    const h = new Float32Array(taps);
+    let sum = 0;
+    for (let n = 0; n < taps; n += 1) {
+        const k = n - middle;
+        const sinc = k === 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * k) / (Math.PI * k);
+        const window =
+            0.42 - 0.5 * Math.cos((2 * Math.PI * n) / (taps - 1)) + 0.08 * Math.cos((4 * Math.PI * n) / (taps - 1));
+        h[n] = sinc * window;
+        sum += h[n];
+    }
+    // Unity gain at DC: the filter must not change how loud the narration is.
+    for (let n = 0; n < taps; n += 1) h[n] /= sum;
+    return h;
+};
+
+/** Where the anti-alias filter stops passing: below the 8 kHz the 16 kHz target can carry. */
+export const RESAMPLE_CUTOFF_HZ = 7000;
+
+/**
+ * Brings a mono file to 16 kHz. The filter is applied at the input rate and the output is taken at
+ * every `ratio`-th position, which is a decimation rather than an interpolation of a downsampled
+ * signal. Upward resampling is refused, because narration below 16 kHz is not a case this path has
+ * measured and inventing samples is worse than failing.
  */
 export const resampleTo16k = (samples: Float32Array, sampleRate: number): Float32Array => {
     if (sampleRate === TARGET_RATE) return samples;
     if (sampleRate < TARGET_RATE) wavFail(`${sampleRate} Hz is below the 16 kHz this job needs`);
     const ratio = sampleRate / TARGET_RATE;
+    // Enough taps that the transition band fits between the 7 kHz cutoff and the 8 kHz the target
+    // can carry: a Blackman window needs roughly 5.5 cycles of transition per tap.
+    const taps = 2 * Math.round(5.5 * (sampleRate / (TARGET_RATE / 2 - RESAMPLE_CUTOFF_HZ)) / 2) + 1;
+    const h = lowPassTaps(RESAMPLE_CUTOFF_HZ, sampleRate, taps);
+    const middle = (taps - 1) / 2;
     const outLength = Math.floor(samples.length / ratio);
     const out = new Float32Array(outLength);
-    const half = ratio / 2;
     for (let i = 0; i < outLength; i += 1) {
-        const centre = i * ratio;
-        const from = Math.max(0, Math.round(centre - half));
-        const to = Math.min(samples.length, Math.round(centre + half));
-        let sum = 0;
-        for (let j = from; j < to; j += 1) sum += samples[j];
-        out[i] = to > from ? sum / (to - from) : 0;
+        const centre = Math.round(i * ratio);
+        let acc = 0;
+        for (let k = 0; k < taps; k += 1) {
+            const j = centre - middle + k;
+            if (j >= 0 && j < samples.length) acc += samples[j] * h[k];
+        }
+        out[i] = acc;
     }
     return out;
 };
 
-/** The narration as whisper wants it: mono, 16 kHz, and its true length. */
+/**
+ * The narration as whisper wants it: mono, 16 kHz, and its true length.
+ *
+ * Stereo is refused on purpose, not by oversight: this path is fed by `pcmToWav`, which writes mono,
+ * and a downmix here would silently pick a rule for channels this job has never been given. A named
+ * error sends the caller to the encoder that knows what the two channels are.
+ */
 export const readWavSamples = (path: string): { samples: Float32Array; durationSec: number } => {
     const wav = readWav(path);
     if (wav.channels !== 1) wavFail(`expected mono narration, found ${wav.channels} channels`);
@@ -197,7 +239,6 @@ interface DecodeOutput {
 export const runAlignmentJob = async (options: {
     audioPath: string;
     scriptWords: ReadonlyArray<string>;
-    durationSec: number;
     cacheDir: string;
     model?: AlignmentModelId;
     budgetMs: number;
