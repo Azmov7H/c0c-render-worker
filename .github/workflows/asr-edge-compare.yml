@@ -1,0 +1,116 @@
+name: ASR edge comparison
+
+# One question: does script->transcript alignment beat Edge's own word boundaries on the same
+# narration, and does the answer change with the shipped model? Every arm decodes the same
+# committed mp3 with the same options, then fixtures/asr/edge/compare.mjs measures both timing
+# sources against the audio. Manual only; it never touches the render queue.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  transcribe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slug: base
+            model: Xenova/whisper-base
+          - slug: small
+            model: Xenova/whisper-small
+          - slug: medium
+            model: Xenova/whisper-medium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: asr-eval
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache the speech model
+        uses: actions/cache@v4
+        with:
+          path: node_modules/@huggingface/transformers/.cache
+          key: asr-model-${{ matrix.model }}-q8-tf432
+      - name: Install and build
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund @huggingface/transformers@4.3.2
+          npm run build
+      - name: Decode the narration
+        run: ffmpeg -y -loglevel error -i fixtures/asr/edge/narration.mp3 -ar 16000 -ac 1 fixtures/asr/edge/narration16k.wav
+      - name: Transcribe with ${{ matrix.slug }}
+        env:
+          ASR_MODEL: ${{ matrix.model }}
+          ASR_OUT: fixtures/asr/edge/whisper-${{ matrix.slug }}-words.json
+        run: node scripts/asr-edge-transcribe.mjs
+      - name: Keep this transcript
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: words-${{ matrix.slug }}
+          path: fixtures/asr/edge/whisper-${{ matrix.slug }}-words.json
+          if-no-files-found: warn
+
+  compare:
+    needs: transcribe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: asr-eval
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and build
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Collect the transcripts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: words-*
+          path: fixtures/asr/edge
+          merge-multiple: true
+      - name: Decode the narration
+        run: ffmpeg -y -loglevel error -i fixtures/asr/edge/narration.mp3 -ar 16000 -ac 1 fixtures/asr/edge/narration16k.wav
+      - name: Compare every model
+        run: |
+          for slug in base small medium; do
+            if [ -f "fixtures/asr/edge/whisper-$slug-words.json" ]; then
+              node fixtures/asr/edge/compare.mjs "whisper-$slug-words.json" "comparison-$slug.json" || echo "$slug failed"
+            else
+              echo "no transcript for $slug"
+            fi
+          done
+      - name: Record the numbers
+        run: |
+          rm -f fixtures/asr/edge/narration16k.wav
+          git config user.name 'asr-eval'
+          git config user.email 'asr-eval@users.noreply.github.com'
+          git add fixtures/asr/edge
+          if git diff --quiet --cached; then
+            echo 'No change to record.'
+          else
+            git commit -m "eval(align): record the edge comparison from run ${GITHUB_RUN_ID} [skip ci]"
+            git push
+          fi
+      - name: Summarise
+        if: always()
+        run: |
+          node -e "
+            const fs = require('fs');
+            const lines = ['| model | coverage | gaps | worst hole | bias median | p10 | p90 | within 100ms | within 250ms | onset provider | onset aligned |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'];
+            for (const slug of ['base', 'small', 'medium']) {
+              const p = 'fixtures/asr/edge/comparison-' + slug + '.json';
+              if (!fs.existsSync(p)) continue;
+              const c = JSON.parse(fs.readFileSync(p, 'utf8'));
+              lines.push('| ' + c.fixture.transcript + ' | ' + c.coverage.alignedCoveragePct + '% | ' + c.gaps.alignedGapCount + ' | ' + c.gaps.alignedWorstHoleSec + 's | ' + c.wordForWord.medianMs + 'ms | ' + c.wordForWord.p10Ms + 'ms | ' + c.wordForWord.p90Ms + 'ms | ' + c.wordForWord.within100Pct + '% | ' + c.wordForWord.within250Pct + '% | ' + c.acousticAnchor.providerMedianAbsMs + 'ms | ' + c.acousticAnchor.alignedMedianAbsMs + 'ms |');
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          "

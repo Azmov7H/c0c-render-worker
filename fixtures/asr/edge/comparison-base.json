@@ -1,11 +1,12 @@
 {
-  "generatedAt": "2026-12-10T21:32:52.184Z",
+  "generatedAt": "2026-12-10T21:34:04.575Z",
   "question": "does script->transcript alignment beat Edge TTS provider word boundaries on the same narration?",
   "fixture": {
     "script": "fixtures/asr/script.json, first 120 words",
     "provider": "edge-tts ar-EG-SalmaNeural, boundary=WordBoundary",
-    "audio": "narration16k.wav (from narration.mp3), 72.60s, 16kHz mono",
-    "transcript": "Xenova/whisper-base"
+    "audio": "narration.mp3, 72.60s, decoded to 16kHz mono",
+    "transcript": "Xenova/whisper-base",
+    "decodeRtf": null
   },
   "coverage": {
     "providerWords": 119,
@@ -71,54 +72,55 @@
     "within250Pct": 84.4
   },
   "acousticAnchor": {
-    "note": "sentence-initial words vs first frame above 6% of peak after the nearest silence; anchor chosen at the midpoint of the two estimates",
+    "note": "frozen sentence-initial onsets, same eight for every model; offsets are start minus first frame above 6% of peak after the nearest silence",
     "sentences": 8,
+    "placed": 8,
     "rows": [
       {
         "word": "في",
-        "onset": 7.67,
+        "onsetSec": 7.67,
         "providerMs": -207,
         "alignedMs": 50
       },
       {
         "word": "اختبار",
-        "onset": 13.8,
+        "onsetSec": 13.8,
         "providerMs": -113,
         "alignedMs": 80
       },
       {
         "word": "مكانش",
-        "onset": 19.53,
+        "onsetSec": 19.53,
         "providerMs": -117,
         "alignedMs": 110
       },
       {
         "word": "المفاعل",
-        "onset": 25.93,
+        "onsetSec": 25.93,
         "providerMs": -168,
         "alignedMs": 190
       },
       {
         "word": "الاختبار",
-        "onset": 35.95,
+        "onsetSec": 35.95,
         "providerMs": -150,
         "alignedMs": 130
       },
       {
         "word": "لكن",
-        "onset": 44.45,
+        "onsetSec": 44.45,
         "providerMs": -163,
         "alignedMs": 310
       },
       {
         "word": "كان",
-        "onset": 58.85,
+        "onsetSec": 58.85,
         "providerMs": -187,
         "alignedMs": 130
       },
       {
         "word": "من",
-        "onset": 68.81,
+        "onsetSec": 68.81,
         "providerMs": -135,
         "alignedMs": 130
       }
@@ -129,8 +131,7 @@
     "alignedMeanSignedMs": 141
   },
   "caveats": [
-    "whisper-base ran locally (2GB box); small and medium died with exit 137, so the shipped model was not measured here",
-    "one synthetic single-voice narration, 120 words, 8 usable acoustic anchors",
+    "one synthetic single-voice narration, 120 words, 8 acoustic anchors",
     "the energy-gate anchor fires after the true onset, which flatters the later (aligned) estimate",
     "provider times are Edge WordBoundary offsets; no other provider emits words"
   ]

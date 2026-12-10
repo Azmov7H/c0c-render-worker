@@ -1,15 +1,18 @@
-// Rebuild comparison.json from the committed inputs.
-//   npm run build && node fixtures/asr/edge/compare.mjs
-// Inputs: words.json (Edge WordBoundary offsets), whisper-base-words.json (local transcript),
-//         narration16k.wav (the same audio both were measured against).
-// The alignment is the worker's own script->transcript aligner, not a copy of it.
+// Compare one transcript's alignment against the provider's own word boundaries.
+//   node fixtures/asr/edge/compare.mjs whisper-base-words.json comparison-base.json
+// Needs `npm run build` first: the alignment is the worker's own aligner, not a copy.
+// Inputs: words.json (Edge WordBoundary offsets), onsets.json (frozen acoustic anchors),
+//         ../script.json (the 120 words spoken), narration.mp3 (the audio, for the anchors).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { alignScriptToTranscript, normalizeWord } from '../../../dist/modules/audio/script-align.js';
 
 const here = new URL('.', import.meta.url).pathname;
+const transcriptPath = process.argv[2] ?? 'whisper-base-words.json';
+const outPath = process.argv[3] ?? 'comparison.json';
 const script = JSON.parse(readFileSync(`${here}../script.json`, 'utf8')).words.slice(0, 120);
 const edge = JSON.parse(readFileSync(`${here}words.json`, 'utf8'));
-const whisper = JSON.parse(readFileSync(`${here}whisper-base-words.json`, 'utf8'));
+const whisper = JSON.parse(readFileSync(`${here}${transcriptPath}`, 'utf8'));
+const frozen = JSON.parse(readFileSync(`${here}onsets.json`, 'utf8'));
 
 // Pair script words to provider words in order, by normalised text.
 const pairs = [];
@@ -27,8 +30,12 @@ for (const { s, q } of pairs) {
     const w = aligned.words[s];
     if (w.source === 'transcript') diffs.push(w.startSec - edge.words[q].startSec);
 }
-// Gaps: runs of script words the timeline never places, measured as the stretch of
-// audio between the last placed word before the run and the first placed word after it.
+const abs = diffs.map(Math.abs).sort((a, b) => a - b);
+const signed = [...diffs].sort((a, b) => a - b);
+const at = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(arr.length * f))];
+
+// Gaps: runs of script words the timeline never places, measured as the audio stretch
+// between the last placed word before the run and the first placed word after it.
 const holes = (timeline) => {
     const out = [];
     let i = 0;
@@ -45,45 +52,18 @@ const holes = (timeline) => {
 const alignedHoles = holes(aligned.words);
 const providerHoles = holes(edge.words.map((w) => ({ source: 'transcript', startSec: w.startSec, endSec: w.endSec })));
 
-const abs = diffs.map(Math.abs).sort((a, b) => a - b);
-const signed = [...diffs].sort((a, b) => a - b);
-const at = (arr, f) => arr[Math.min(arr.length - 1, Math.floor(arr.length * f))];
-
-// Acoustic anchor: energy gate, 10 ms frames, 6% of peak. A sentence-initial word is
-// anchored to the silence end nearest the midpoint of the two estimates, so neither
-// source is favoured by the choice of anchor.
-const buf = readFileSync(`${here}narration16k.wav`);
-const pcm = new Int16Array(buf.buffer, buf.byteOffset + 44, (buf.length - 44) / 2);
-const frames = [];
-for (let i = 0; i + 160 <= pcm.length; i += 160) {
-    let sum = 0;
-    for (let k = 0; k < 160; k += 1) { const v = pcm[i + k] / 32768; sum += v * v; }
-    frames.push(Math.sqrt(sum / 160));
-}
-const peak = Math.max(...frames);
-const loud = frames.map((r) => r > peak * 0.06);
-const silences = [];
-let run = -1;
-for (let i = 0; i < loud.length; i += 1) {
-    if (!loud[i]) { if (run < 0) run = i; }
-    else if (run >= 0) { if (i - run >= 12) silences.push({ from: run * 0.01, to: i * 0.01 }); run = -1; }
-}
-const onsets = [];
-for (const { s, q } of pairs) {
-    if (s === 0 || !/[.!?؟]$/.test(script[s - 1])) continue;
-    const w = aligned.words[s];
-    if (w.source !== 'transcript') continue;
-    const pStart = edge.words[q].startSec;
-    const mid = (pStart + w.startSec) / 2;
-    let anchor = null;
-    for (const x of silences) {
-        if (Math.abs(x.to - mid) <= 0.45 && (!anchor || Math.abs(x.to - mid) < Math.abs(anchor.to - mid))) anchor = x;
-    }
-    if (!anchor) continue;
-    let onset = anchor.to;
-    for (let t = anchor.to; t < anchor.to + 0.3; t += 0.01) { if (loud[Math.round(t / 0.01)]) { onset = t; break; } }
-    onsets.push({ word: script[s], onset, providerMs: Math.round((pStart - onset) * 1000), alignedMs: Math.round((w.startSec - onset) * 1000) });
-}
+// Acoustic: the same frozen onsets for every model.
+const onsets = frozen.onsets.map((o) => {
+    const w = aligned.words[o.scriptIndex];
+    const providerStart = pairs.find((x) => x.s === o.scriptIndex);
+    return {
+        word: o.word,
+        onsetSec: o.onsetSec,
+        providerMs: providerStart ? Math.round((edge.words[providerStart.q].startSec - o.onsetSec) * 1000) : null,
+        alignedMs: w?.source === 'transcript' ? Math.round((w.startSec - o.onsetSec) * 1000) : null,
+    };
+});
+const placed = onsets.filter((o) => o.alignedMs !== null);
 const medAbs = (a) => { const v = a.map(Math.abs).sort((x, y) => x - y); return v.length ? Math.round(v[Math.floor(v.length / 2)]) : null; };
 const mean = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
 
@@ -93,8 +73,9 @@ const out = {
     fixture: {
         script: 'fixtures/asr/script.json, first 120 words',
         provider: 'edge-tts ar-EG-SalmaNeural, boundary=WordBoundary',
-        audio: 'narration16k.wav (from narration.mp3), 72.60s, 16kHz mono',
+        audio: 'narration.mp3, 72.60s, decoded to 16kHz mono',
         transcript: whisper.model ?? 'unknown',
+        decodeRtf: whisper.rtf ?? null,
     },
     coverage: {
         providerWords: edge.words.length,
@@ -107,7 +88,7 @@ const out = {
         note: 'runs of script words the timeline never places; sec is the audio stretch between the placed words either side',
         alignedGapCount: alignedHoles.length,
         alignedWorstHoleSec: alignedHoles.length ? Math.max(...alignedHoles.map((h) => h.sec)) : 0,
-        alignedHoles: alignedHoles.slice(0, 10),
+        alignedHoles,
         providerGapCount: providerHoles.length,
         providerWorstHoleSec: providerHoles.length ? Math.max(...providerHoles.map((h) => h.sec)) : 0,
     },
@@ -123,20 +104,20 @@ const out = {
         within250Pct: +((abs.filter((d) => d <= 0.25).length / abs.length) * 100).toFixed(1),
     },
     acousticAnchor: {
-        note: 'sentence-initial words vs first frame above 6% of peak after the nearest silence; anchor chosen at the midpoint of the two estimates',
+        note: 'frozen sentence-initial onsets, same eight for every model; offsets are start minus first frame above 6% of peak after the nearest silence',
         sentences: onsets.length,
+        placed: placed.length,
         rows: onsets,
-        providerMedianAbsMs: medAbs(onsets.map((r) => r.providerMs)),
-        alignedMedianAbsMs: medAbs(onsets.map((r) => r.alignedMs)),
-        providerMeanSignedMs: mean(onsets.map((r) => r.providerMs)),
-        alignedMeanSignedMs: mean(onsets.map((r) => r.alignedMs)),
+        providerMedianAbsMs: medAbs(placed.map((r) => r.providerMs)),
+        alignedMedianAbsMs: medAbs(placed.map((r) => r.alignedMs)),
+        providerMeanSignedMs: mean(placed.map((r) => r.providerMs)),
+        alignedMeanSignedMs: mean(placed.map((r) => r.alignedMs)),
     },
     caveats: [
-        'whisper-base ran locally (2GB box); small and medium died with exit 137, so the shipped model was not measured here',
-        'one synthetic single-voice narration, 120 words, 8 usable acoustic anchors',
+        'one synthetic single-voice narration, 120 words, 8 acoustic anchors',
         'the energy-gate anchor fires after the true onset, which flatters the later (aligned) estimate',
         'provider times are Edge WordBoundary offsets; no other provider emits words',
     ],
 };
-writeFileSync(`${here}comparison.json`, `${JSON.stringify(out, null, 2)}\n`);
-console.log(JSON.stringify(out.coverage), JSON.stringify(out.wordForWord), JSON.stringify({ sentences: out.acousticAnchor.sentences, p: out.acousticAnchor.providerMedianAbsMs, a: out.acousticAnchor.alignedMedianAbsMs }));
+writeFileSync(`${here}${outPath}`, `${JSON.stringify(out, null, 2)}\n`);
+console.log(`${out.fixture.transcript}: coverage ${out.coverage.alignedCoveragePct}%, gaps ${out.gaps.alignedGapCount} worst ${out.gaps.alignedWorstHoleSec}s, bias median ${out.wordForWord.medianMs}ms (p10 ${out.wordForWord.p10Ms}, p90 ${out.wordForWord.p90Ms}), onset ${out.acousticAnchor.placed}/${out.acousticAnchor.sentences} provider ${out.acousticAnchor.providerMedianAbsMs}ms aligned ${out.acousticAnchor.alignedMedianAbsMs}ms`);

@@ -1,0 +1,47 @@
+{
+  "note": "sentence-initial words, anchored to the first frame above 6% of peak after the nearest silence; the silence is chosen at the midpoint of the two estimates so neither source is favoured. Frozen from whisper-base so every model is measured against the same points.",
+  "audio": "narration16k.wav",
+  "derivedFrom": "Xenova/whisper-base",
+  "onsets": [
+    {
+      "scriptIndex": 8,
+      "word": "في",
+      "onsetSec": 7.67
+    },
+    {
+      "scriptIndex": 17,
+      "word": "اختبار",
+      "onsetSec": 13.8
+    },
+    {
+      "scriptIndex": 26,
+      "word": "مكانش",
+      "onsetSec": 19.53
+    },
+    {
+      "scriptIndex": 38,
+      "word": "المفاعل",
+      "onsetSec": 25.93
+    },
+    {
+      "scriptIndex": 56,
+      "word": "الاختبار",
+      "onsetSec": 35.95
+    },
+    {
+      "scriptIndex": 71,
+      "word": "لكن",
+      "onsetSec": 44.45
+    },
+    {
+      "scriptIndex": 95,
+      "word": "كان",
+      "onsetSec": 58.85
+    },
+    {
+      "scriptIndex": 114,
+      "word": "من",
+      "onsetSec": 68.81
+    }
+  ]
+}
