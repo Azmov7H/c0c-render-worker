@@ -169,6 +169,13 @@ export interface IAdvertisementRenderJob extends Document {
         scenesOverride?: Record<string, unknown>;
         /** The project's own visual identity, chosen or derived by the app. */
         identity?: Record<string, unknown>;
+        /**
+         * Which alignment model drew this job's word timings, and why that one. Written when the
+         * alignment step finishes, so a render that quietly fell back to the small model is visible
+         * on the job itself and not only in a log line that has rolled away by the time anyone asks.
+         */
+        alignmentModel?: 'medium' | 'small';
+        alignmentModelReason?: string;
         watermark: boolean;
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
@@ -250,6 +257,8 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             backdrops: { type: Schema.Types.Mixed },
             scenesOverride: { type: Schema.Types.Mixed },
             identity: { type: Schema.Types.Mixed },
+            alignmentModel: { type: String, enum: ['medium', 'small'] },
+            alignmentModelReason: { type: String, maxlength: 500 },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
             chunk: {
