@@ -381,9 +381,11 @@ C.kinetic = (props, ctx) => {
     const tx = el('b', 'kwt', win); tx.textContent = w.text;
     return { s, win, mk, at: ctx.T(w.at), text: w.text };
   });
-  // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
-  // handover instead of the second phrase printing over the first.
-  spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].at : null; });
+  // The phrase accumulates: every word stays on screen once it is spoken, so the line builds to the
+  // whole phrase the way the reference does, and a three-word line ends as three words rather than
+  // one. The row is fitted to the full phrase at load (fitAll measures every word, spoken or not), so
+  // it shrinks to the longest the phrase ever gets and never overflows as the words arrive.
+  spans.forEach((span) => { span.out = null; });
   return { el: box, fitRow: true, update(u) { spans.forEach(({ s, win, mk, at, out, text }, i) => {
     // Measured on the first update, when the embedded face is loaded: metrics taken before it loads
     // describe the fallback face and would put the band in the wrong place.
