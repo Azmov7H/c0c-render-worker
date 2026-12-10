@@ -120,6 +120,7 @@ const runPass = async (label, usePrompt) => {
     const moved = sentences.filter((sentence) => result.gaps.some((gap) => gap.fromWord + gap.words - 1 >= sentence.from && gap.fromWord <= sentence.to && gap.toSec - gap.fromSec > 0.5));
     console.log(`SENTENCES ${label} total=${sentences.length} withGap=${touched.length} gapOverHalfSecond=${moved.length}`);
     const find = (needle) => result.words.filter((w) => w.text.includes(needle)).map((w) => `${w.startSec.toFixed(2)}:${w.source[0]}`).join(',');
+    if (label.endsWith('prompt')) console.log(`TIMINGS ${JSON.stringify(result.words.map((w) => [w.text, Number(w.startSec.toFixed(3)), Number(w.endSec.toFixed(3)), w.source === 'transcript' ? 1 : 0]))}`);
     console.log(`ANCHORS ${label} شكلها=${find('شكلها')} تقارير=${find('تقارير')} روتيني=${find('روتيني')} واقفين=${find('واقفين')}`);
     return { label, coverage: result.coverage, failed, decodeMs, wallMs, words: deduped.length };
 };
