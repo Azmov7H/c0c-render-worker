@@ -1,7 +1,9 @@
 name: ASR eval
 
-# Answers one question with numbers: can a transcriber place this script on the narration well
-# enough to time it? Manual only, no schedule, no secrets, and it never touches the render queue.
+# Answers one question with numbers: what actually moves coverage on this narration, and what each
+# option costs in real time. One job per arm, so arms are measured on the same runner image at the
+# same time and the numbers are comparable. Manual or branch push only, no secrets, and it never
+# touches the render queue.
 on:
   workflow_dispatch:
   push:
@@ -14,7 +16,31 @@ permissions:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: a-small-ov2
+            model: Xenova/whisper-small
+            overlap: 2
+            retries: '4,-4,8'
+          - arm: b-small-ov5
+            model: Xenova/whisper-small
+            overlap: 5
+            retries: '4,-4,8'
+          - arm: c-small-ov5-retries6
+            model: Xenova/whisper-small
+            overlap: 5
+            retries: '4,-4,8,-8,12,-12'
+          - arm: d-medium-ov2
+            model: Xenova/whisper-medium
+            overlap: 2
+            retries: '4,-4,8'
+          - arm: e-turbo-ov2
+            model: onnx-community/whisper-large-v3-turbo_timestamped
+            overlap: 2
+            retries: '4,-4,8'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,23 +50,51 @@ jobs:
         uses: actions/cache@v4
         with:
           path: node_modules/@huggingface/transformers/.cache
-          key: asr-model-${{ env.ASR_MODEL || 'Xenova/whisper-small' }}-q8-tf432
+          key: asr-model-${{ matrix.model }}-q8-tf432
       - name: Install
         run: |
           npm install --no-audit --no-fund
-          # Pinned: the eval's numbers are only comparable across runs if the runtime is fixed, and
-          # the whisper path in this package is what the prompt probe audits.
+          # Pinned: the eval's numbers are only comparable across runs if the runtime is fixed.
           npm install --no-audit --no-fund @huggingface/transformers@4.3.2
       - name: Build
         run: npm run build
-      - name: Run
+      - name: Run ${{ matrix.arm }}
         env:
-          ASR_MODEL: Xenova/whisper-small
+          ASR_ARM: ${{ matrix.arm }}
+          ASR_MODEL: ${{ matrix.model }}
+          ASR_OVERLAP: ${{ matrix.overlap }}
+          ASR_RETRY_OFFSETS: ${{ matrix.retries }}
+          ASR_SKIP_PROBE: '1'
+          ASR_OUT: fixtures/asr/arms/${{ matrix.arm }}.json
         run: node scripts/asr-eval.mjs
+      - name: Keep this arm
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-${{ matrix.arm }}
+          path: fixtures/asr/arms/
+          if-no-files-found: warn
+
+  combine:
+    needs: eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: asr-eval
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Collect the arms
+        uses: actions/download-artifact@v4
+        with:
+          pattern: arm-*
+          path: fixtures/asr/arms
+          merge-multiple: true
+      - name: Fold
+        run: node scripts/asr-combine.mjs
       - name: Keep the numbers
-        # The result file is committed back to this branch, so the numbers live where they can be
-        # read without a token and without paying for the run again. `[skip ci]` stops the commit
-        # from triggering this workflow on top of itself.
         run: |
           git config user.name 'asr-eval'
           git config user.email 'asr-eval@users.noreply.github.com'
@@ -57,13 +111,8 @@ jobs:
           if [ -f fixtures/asr/eval-result.json ]; then
             node -e "
               const r = require('./fixtures/asr/eval-result.json');
-              const lines = ['| pass | coverage | words | failed windows | decode ms | wall ms | rtf |', '| --- | --- | --- | --- | --- | --- | --- |'];
-              for (const p of r.passes) lines.push('| ' + [p.label, (p.coverage * 100).toFixed(1) + '%', p.words, p.failed.length, p.decodeMs, p.wallMs, (p.decodeMs / (r.durationSec * 1000)).toFixed(3)].join(' | ') + ' |');
-              lines.push('', 'package ' + (r.packageVersion ?? 'unknown') + ', model ' + r.model);
-              if (r.promptProbe) {
-                lines.push('', 'Prompt probe: ' + r.promptProbe.verdict);
-                for (const m of r.promptProbe.modes) lines.push('- ' + m.label + ': ' + m.words + ' words, identical to no prompt: ' + m.identicalToNoPrompt);
-              }
+              const lines = ['| arm | coverage | adopt | loose | rtf | gaps | worst gap |', '| --- | --- | --- | --- | --- | --- | --- |'];
+              for (const row of r.rows) lines.push('| ' + row.arm + ' | ' + (row.coverage*100).toFixed(2) + '% | ' + (row.adoptCoverage*100).toFixed(2) + '% | ' + (row.looseCoverage*100).toFixed(2) + '% | ' + row.rtf + ' | ' + row.gaps + ' | ' + row.maxGapSec + 's |');
               require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
             "
           fi
