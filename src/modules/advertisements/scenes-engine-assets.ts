@@ -339,9 +339,10 @@ C.kinetic = (props, ctx) => {
     const fbD = m.fontBoundingBoxDescent;
     if (!fbA || typeof m.actualBoundingBoxDescent !== 'number') return null;
     const baseline = (size * 1.1 - (fbA + fbD)) / 2 + fbA;
-    // The stroke starts just under the baseline and runs past the lowest ink, so the word prints on
-    // the highlight and a descender or a medial dot sits on it instead of floating below it.
-    return { top: baseline + size * 0.06, height: Math.round(m.actualBoundingBoxDescent + size * 0.22) };
+    // The stroke crosses the lower third of the letter bodies and runs past the lowest ink, with the
+    // word drawn on top of it, so the descenders and medial dots sit in ink on the highlight instead of
+    // floating below it or being cut by it.
+    return { top: baseline - size * 0.20, height: Math.round(size * 0.20 + m.actualBoundingBoxDescent + size * 0.04) };
   };
   const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
   let kickEl = null;
@@ -592,7 +593,11 @@ C.screen = (props, ctx) => {
   // our own assets answer with an open origin, so ask for one.
   if (src) { const img = document.createElement('img'); img.crossOrigin = 'anonymous'; img.src = src; img.alt = ''; shot.appendChild(img); }
   else { (window.__SCENES_MISSING__ = window.__SCENES_MISSING__ || []).push(props.query); shot.style.height = '300px'; }
-  const hl = el('div', 'whl', shot); const cur = el('div', 'wcur', shot);
+  // The highlight is a "somebody is hovering this row" cue for a UI screenshot. The shot is always a
+  // photograph here, so the box lands on a control panel and highlights nothing: a blank translucent
+  // slab floating in the middle of the picture. It stays in the DOM for the cursor's sake but is never
+  // drawn; the cursor and the lens carry the "someone is looking at this" beat instead.
+  const hl = el('div', 'whl', shot); hl.style.display = 'none'; const cur = el('div', 'wcur', shot);
   // The lens magnifies the same picture it sits on: a second copy of the image inside a round window,
   // translated so the point under the lens centre is the point the lens shows.
   const lens = props.lens ? el('div', 'wlens', shot) : null;
