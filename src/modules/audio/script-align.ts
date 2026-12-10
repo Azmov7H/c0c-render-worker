@@ -163,6 +163,44 @@ export const alignScriptToTranscript = (
         };
     }
 
+    // A gap bounded on both sides can be filled with measured times instead of a guess. When the
+    // transcript placed exactly as many words inside the span as the gap has script words, those
+    // words are the ones the transcriber heard where the script expected its own: the alignment only
+    // dropped them because the text did not match, and their times are real. Adopting them replaces
+    // an interpolated guess with a measurement, and the words that move are exactly the mishearings.
+    //
+    // The guard is count equality plus adjacency, so it can only reuse a time the transcriber
+    // produced and can never invent one. A span wider than three words is left alone: the
+    // measurement that justified adoption covered gaps of one to three words, and a long span whose
+    // count happens to agree is where a coincidence would do the most damage.
+    const placedIndexes = times.map((time, index) => (time ? index : -1)).filter((index) => index >= 0);
+    const usedHeard = new Set(pairs.map((pair) => pair.heard));
+    for (let k = 0; k + 1 < placedIndexes.length; k += 1) {
+        const from = placedIndexes[k];
+        const to = placedIndexes[k + 1];
+        const size = to - from - 1;
+        if (size < 1 || size > 3) continue;
+        const inside: number[] = [];
+        for (let h = 0; h < heard.length; h += 1) {
+            if (usedHeard.has(h)) continue;
+            const insideSpan =
+                heard[h].startSec >= (times[from] as ScriptWordTime).endSec - 0.05 &&
+                heard[h].endSec <= (times[to] as ScriptWordTime).startSec + 0.05;
+            if (insideSpan) inside.push(h);
+        }
+        if (inside.length !== size) continue;
+        inside.forEach((h, offset) => {
+            const index = from + 1 + offset;
+            times[index] = {
+                text: script[index],
+                startSec: heard[h].startSec,
+                endSec: heard[h].endSec,
+                source: 'transcript',
+            };
+            usedHeard.add(h);
+        });
+    }
+
     // A gap between two placed words is spread across the words that fell in it, weighted by their
     // length so a long word takes longer than a short one. The span is the audio's, not a guess.
     const gaps: AlignmentGap[] = [];
