@@ -32,6 +32,8 @@ export const themeTokensSchema = z.object({
     printFont: z.string().min(1).max(60).optional(),
     /** The typewriter face: quote scenes typed on paper. */
     typeFont: z.string().min(1).max(60).optional(),
+    /** A named preset the project may select instead of carrying a palette of its own. */
+    preset: z.enum(['paper']).optional(),
     logo: z
         .string()
         .max(200000)
@@ -119,8 +121,52 @@ export interface DerivedTheme {
     light: boolean;
 }
 
+/**
+ * The paper preset: the cream card the dev-explainer reference lives on.
+ *
+ * The reference's own yellow (#FFC400) is the marker, not the accent: as a fill it measures 1.42 on
+ * this cream and the legibility gate refuses it. The accent is an amber that passes the gate with
+ * margin (#8A5E00, 5.06 on #F6F1E4), and the bright yellow rides on `accentSoft`, which is what the
+ * marker stroke paints with, so the marker still lands at reference brightness under dark type.
+ * Fonts are named only from the families render-font-assets.ts embeds; a family it does not embed
+ * falls back to Noto Sans Arabic silently and no test would say why.
+ */
+export const SCENE_THEME_PRESETS: Record<'paper', ThemeTokens> = {
+    paper: {
+        name: 'paper',
+        preset: 'paper',
+        background: '#F6F1E4',
+        surface: '#EFE7D5',
+        surfaceRaised: '#FBF7EC',
+        accent: '#8A5E00',
+        accentSoft: '#FFC400',
+        warning: '#B4690E',
+        danger: '#A33A2E',
+        text: '#1F1B14',
+        textMuted: '#6E6555',
+        displayFont: 'Amiri',
+        printFont: 'Amiri',
+        monoFont: 'DejaVu Sans Mono',
+        typeFont: 'Kawkab Mono',
+    },
+};
+
+/**
+ * A theme that names a preset takes the preset's palette and fonts, and keeps only what is the
+ * project's own: its name and its logo. Everything downstream (the engine, the preview, the worker)
+ * resolves the preset through `deriveTheme`, so a project cannot end up with a preset it did not
+ * actually draw.
+ */
+export const applyThemePreset = (input: ThemeTokens): ThemeTokens => {
+    const preset = (input as { preset?: string }).preset;
+    if (!preset) return input;
+    const tokens = SCENE_THEME_PRESETS[preset as 'paper'];
+    if (!tokens) return input;
+    return { ...tokens, name: input.name, ...(input.logo ? { logo: input.logo } : {}) };
+};
+
 export function deriveTheme(input: ThemeTokens): DerivedTheme {
-    const t = themeTokensSchema.parse(input);
+    const t = themeTokensSchema.parse(applyThemePreset(input));
     const bg = t.background;
     const sf = t.surface;
     const pos = t.positive || t.accent;
