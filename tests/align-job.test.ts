@@ -4,7 +4,14 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { OVERLAP_SEC, WINDOW_SEC, modelIsCached, readWavSamples } from '../src/modules/audio/align-job';
+import {
+    OVERLAP_SEC,
+    WINDOW_SEC,
+    modelIsCached,
+    readWav,
+    readWavSamples,
+    alignmentProvenance,
+} from '../src/modules/audio/align-job';
 import { ALIGNMENT_MODELS } from '../src/modules/audio/transcribe';
 
 describe('the alignment job', () => {
@@ -14,7 +21,8 @@ describe('the alignment job', () => {
     });
 
     it('reads a 16 kHz mono wav into samples whisper can take', () => {
-        const samples = readWavSamples('fixtures/asr/narration16k.wav');
+        const { samples, durationSec } = readWavSamples('fixtures/asr/narration16k.wav');
+        expect(durationSec).toBeCloseTo(345.99, 0);
         // The fixture is 345.99s at 16 kHz.
         expect(samples.length).toBeGreaterThan(345 * 16000);
         expect(samples.length).toBeLessThan(347 * 16000);
@@ -29,5 +37,95 @@ describe('the alignment job', () => {
         writeFileSync(join(cacheDir, ALIGNMENT_MODELS.medium, 'model.onnx'), 'x');
         expect(modelIsCached(cacheDir, 'medium')).toBe(true);
         expect(modelIsCached(cacheDir, 'small')).toBe(false);
+    });
+});
+
+describe('what the ad records about its alignment', () => {
+    it('names the model that drew it and the reason it was not the one asked for', () => {
+        expect(alignmentProvenance({ model: 'small', requested: 'medium', fallbackReason: 'medium download failed' })).toEqual({
+            alignmentModel: 'small',
+            alignmentModelReason: 'medium download failed',
+        });
+    });
+
+    it('says the requested model when nothing went wrong', () => {
+        expect(alignmentProvenance({ model: 'medium', requested: 'medium' })).toEqual({
+            alignmentModel: 'medium',
+            alignmentModelReason: 'requested medium',
+        });
+    });
+
+    it('does not invent a request when none was made', () => {
+        expect(alignmentProvenance({ model: 'medium' })).toEqual({
+            alignmentModel: 'medium',
+            alignmentModelReason: 'default model',
+        });
+    });
+});
+
+/** A mono 16-bit PCM wav holding `seconds` of a sine at `hz`, written at `rate`. */
+const writeWav = (rate: number, seconds: number, hz: number, channels = 1): string => {
+    const frames = Math.round(rate * seconds);
+    const data = Buffer.alloc(frames * channels * 2);
+    for (let i = 0; i < frames; i += 1) {
+        const value = Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 20000);
+        for (let c = 0; c < channels; c += 1) data.writeInt16LE(value, (i * channels + c) * 2);
+    }
+    const header = Buffer.alloc(44);
+    header.write('RIFF', 0, 'ascii');
+    header.writeUInt32LE(36 + data.length, 4);
+    header.write('WAVE', 8, 'ascii');
+    header.write('fmt ', 12, 'ascii');
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(channels, 22);
+    header.writeUInt32LE(rate, 24);
+    header.writeUInt32LE(rate * channels * 2, 28);
+    header.writeUInt16LE(channels * 2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write('data', 36, 'ascii');
+    header.writeUInt32LE(data.length, 40);
+    const path = join(mkdtempSync(join(tmpdir(), 'wav-')), 'narration.wav');
+    writeFileSync(path, Buffer.concat([header, data]));
+    return path;
+};
+
+describe('the narration the job reads', () => {
+    it('reads a 24 kHz file as the same length of audio, not 1.5x too long', () => {
+        const path = writeWav(24000, 2, 440);
+        const wav = readWav(path);
+        expect(wav.sampleRate).toBe(24000);
+        expect(wav.durationSec).toBeCloseTo(2, 3);
+        const { samples, durationSec } = readWavSamples(path);
+        // 2s at 16 kHz. The bug this replaces returned 48000 samples and called it 3s of audio.
+        expect(samples.length).toBeCloseTo(32000, -2);
+        expect(durationSec).toBeCloseTo(2, 3);
+    });
+
+    it('keeps the pitch when it resamples, so words are not heard slowed down', () => {
+        const crossings = (samples: Float32Array) => {
+            let count = 0;
+            for (let i = 1; i < samples.length; i += 1) if ((samples[i - 1] < 0) !== (samples[i] < 0)) count += 1;
+            return count;
+        };
+        const at24 = readWavSamples(writeWav(24000, 1, 440)).samples;
+        const at44 = readWavSamples(writeWav(44100, 1, 440)).samples;
+        // A 440 Hz tone crosses zero 880 times a second at any rate. Read as 16 kHz without
+        // resampling, the 24 kHz file would cross 1320 times and the 44.1 kHz one 2426.
+        for (const samples of [at24, at44]) {
+            expect(samples.length).toBeCloseTo(16000, -2);
+            expect(crossings(samples)).toBeGreaterThan(840);
+            expect(crossings(samples)).toBeLessThan(920);
+        }
+    });
+
+    it('refuses a stereo file instead of reading interleaved channels as one voice', () => {
+        expect(() => readWavSamples(writeWav(16000, 1, 440, 2))).toThrow(/mono/);
+    });
+
+    it('refuses a file whose header it cannot trust', () => {
+        const path = writeWav(16000, 1, 440);
+        writeFileSync(path, Buffer.from('not a wav file at all'));
+        expect(() => readWav(path)).toThrow(/RIFF/);
     });
 });
