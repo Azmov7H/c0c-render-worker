@@ -24,11 +24,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: node_modules/@huggingface/transformers/.cache
-          key: asr-model-${{ env.ASR_MODEL || 'Xenova/whisper-small' }}-q8
+          key: asr-model-${{ env.ASR_MODEL || 'Xenova/whisper-small' }}-q8-tf432
       - name: Install
         run: |
           npm install --no-audit --no-fund
-          npm install --no-audit --no-fund @huggingface/transformers
+          # Pinned: the eval's numbers are only comparable across runs if the runtime is fixed, and
+          # the whisper path in this package is what the prompt probe audits.
+          npm install --no-audit --no-fund @huggingface/transformers@4.3.2
       - name: Build
         run: npm run build
       - name: Run
@@ -57,6 +59,11 @@ jobs:
               const r = require('./fixtures/asr/eval-result.json');
               const lines = ['| pass | coverage | words | failed windows | decode ms | wall ms | rtf |', '| --- | --- | --- | --- | --- | --- | --- |'];
               for (const p of r.passes) lines.push('| ' + [p.label, (p.coverage * 100).toFixed(1) + '%', p.words, p.failed.length, p.decodeMs, p.wallMs, (p.decodeMs / (r.durationSec * 1000)).toFixed(3)].join(' | ') + ' |');
+              lines.push('', 'package ' + (r.packageVersion ?? 'unknown') + ', model ' + r.model);
+              if (r.promptProbe) {
+                lines.push('', 'Prompt probe: ' + r.promptProbe.verdict);
+                for (const m of r.promptProbe.modes) lines.push('- ' + m.label + ': ' + m.words + ' words, identical to no prompt: ' + m.identicalToNoPrompt);
+              }
               require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
             "
           fi
