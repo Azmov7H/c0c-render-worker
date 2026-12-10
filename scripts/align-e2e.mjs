@@ -15,9 +15,10 @@ import { connectDatabase, disconnectDatabase } from '../dist/core/database/conne
 import { AdvertisementRenderJob } from '../dist/modules/advertisements/advertisements.model.js';
 import { executeRenderJob } from '../dist/modules/advertisements/render.worker.js';
 
-const jobId = process.env.ALIGN_E2E_JOB_ID;
-if (!jobId) {
-    console.error('ALIGN_E2E_JOB_ID is required');
+let jobId = process.env.ALIGN_E2E_JOB_ID ?? '';
+const adId = process.env.ALIGN_E2E_AD_ID ?? '';
+if (!jobId && !adId) {
+    console.error('ALIGN_E2E_JOB_ID or ALIGN_E2E_AD_ID is required');
     process.exit(1);
 }
 
@@ -41,7 +42,17 @@ const creditsUsed = async () => {
 // The worker's own connection: the same one the drain opens, so the models behave here as they do
 // there rather than through a second, differently configured client.
 await connectDatabase();
-const job = await AdvertisementRenderJob.findById(jobId).lean();
+if (!jobId && adId) {
+    // The newest job the app queued for that advertisement, so the id does not have to be scraped
+    // out of a page: the queue is the source of truth for what is waiting.
+    const queued = await AdvertisementRenderJob.find({ advertisementId: adId, isDeleted: false })
+        .sort({ createdAt: -1 })
+        .limit(1)
+        .lean();
+    jobId = queued[0] ? String(queued[0]._id) : '';
+    console.log(`resolved advertisement ${adId} to job ${jobId || '(none)'}`);
+}
+const job = jobId ? await AdvertisementRenderJob.findById(jobId).lean() : null;
 if (!job) {
     console.error(`job ${jobId} not found`);
     process.exit(1);
