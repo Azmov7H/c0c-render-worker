@@ -41,5 +41,8 @@ jobs:
         run: /usr/bin/time -v node scripts/align-bench.mjs 2>&1 | grep -E "BENCH|Maximum resident"
       - name: Run two, same job
         run: /usr/bin/time -v node scripts/align-bench.mjs 2>&1 | grep -E "BENCH|Maximum resident"
+      - name: Peak memory across the process boundary
+        run: node scripts/align-peak-bench.mjs
+
       - name: How big is the cache
         run: du -sh "$MODEL_CACHE" || true
