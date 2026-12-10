@@ -1,0 +1,601 @@
+{
+ "voice": "ar-EG-SalmaNeural",
+ "text": "الليلة دي كانت ليلة 26 أبريل سنة 1986. في أوكرانيا، جوه محطة تشيرنوبل النووية، كان فيه اختبار. اختبار روتيني، واحد من مئات الاختبارات اللي اتعملت قبله. مكانش فيه حد في المحطة متوقع إن الليلة دي هيتغير فيها حاجة. المفاعل رقم أربعة كان شغال، والرجالة اللي واقفين على أجهزة التحكم كانوا فاكرين إن كل حاجة تحت السيطرة. الاختبار كان المفروض يثبت إن المحطة آمنة، وإن النظام اللي بنوه بأيديهم مش ممكن يغلبهم. لكن في دقايق قليلة، حصل حاجة محدش في الغرفة كان مستعد ليها. مكانش فيه إنذار مسموع. مكانش فيه صفارة، ولا حد قال لهم يخرجوا. كان فيه هدوء غريب، وإشارات على الشاشات شكلها عادي، وهي في الحقيقة آخر لحظات قبل ما كل حاجة تقلب. من اللحظة دي، ليلة عادية في",
+ "words": [
+  {
+   "text": "الليلة",
+   "startSec": 0.1,
+   "endSec": 0.675
+  },
+  {
+   "text": "دي",
+   "startSec": 0.6875,
+   "endSec": 0.85
+  },
+  {
+   "text": "كانت",
+   "startSec": 0.8625,
+   "endSec": 1.25
+  },
+  {
+   "text": "ليلة",
+   "startSec": 1.2625,
+   "endSec": 1.7
+  },
+  {
+   "text": "26 أبريل",
+   "startSec": 1.7125,
+   "endSec": 3.525
+  },
+  {
+   "text": "سنة",
+   "startSec": 3.5375,
+   "endSec": 3.9625
+  },
+  {
+   "text": "1986",
+   "startSec": 3.975,
+   "endSec": 6.5875
+  },
+  {
+   "text": "في",
+   "startSec": 7.4625,
+   "endSec": 7.6625
+  },
+  {
+   "text": "أوكرانيا",
+   "startSec": 7.675,
+   "endSec": 8.425
+  },
+  {
+   "text": "جوه",
+   "startSec": 8.675,
+   "endSec": 9.025
+  },
+  {
+   "text": "محطة",
+   "startSec": 9.0375,
+   "endSec": 9.675
+  },
+  {
+   "text": "تشيرنوبل",
+   "startSec": 9.6875,
+   "endSec": 10.3375
+  },
+  {
+   "text": "النووية",
+   "startSec": 10.35,
+   "endSec": 11.125
+  },
+  {
+   "text": "كان",
+   "startSec": 11.3875,
+   "endSec": 11.7
+  },
+  {
+   "text": "فيه",
+   "startSec": 11.7125,
+   "endSec": 11.95
+  },
+  {
+   "text": "اختبار",
+   "startSec": 11.9625,
+   "endSec": 12.825
+  },
+  {
+   "text": "اختبار",
+   "startSec": 13.6875,
+   "endSec": 14.3875
+  },
+  {
+   "text": "روتيني",
+   "startSec": 14.4,
+   "endSec": 15.1125
+  },
+  {
+   "text": "واحد",
+   "startSec": 15.3375,
+   "endSec": 15.9375
+  },
+  {
+   "text": "من",
+   "startSec": 15.95,
+   "endSec": 16.0875
+  },
+  {
+   "text": "مئات",
+   "startSec": 16.1,
+   "endSec": 16.45
+  },
+  {
+   "text": "الاختبارات",
+   "startSec": 16.4625,
+   "endSec": 17.2
+  },
+  {
+   "text": "اللي",
+   "startSec": 17.2125,
+   "endSec": 17.425
+  },
+  {
+   "text": "اتعملت",
+   "startSec": 17.4375,
+   "endSec": 18.05
+  },
+  {
+   "text": "قبله",
+   "startSec": 18.0625,
+   "endSec": 18.55
+  },
+  {
+   "text": "مكانش",
+   "startSec": 19.4125,
+   "endSec": 19.9875
+  },
+  {
+   "text": "فيه",
+   "startSec": 20.0,
+   "endSec": 20.3125
+  },
+  {
+   "text": "حد",
+   "startSec": 20.325,
+   "endSec": 20.7125
+  },
+  {
+   "text": "في",
+   "startSec": 20.725,
+   "endSec": 20.775
+  },
+  {
+   "text": "المحطة",
+   "startSec": 20.7875,
+   "endSec": 21.425
+  },
+  {
+   "text": "متوقع",
+   "startSec": 21.4375,
+   "endSec": 22.1375
+  },
+  {
+   "text": "إن",
+   "startSec": 22.15,
+   "endSec": 22.375
+  },
+  {
+   "text": "الليلة",
+   "startSec": 22.3875,
+   "endSec": 22.9
+  },
+  {
+   "text": "دي",
+   "startSec": 22.9125,
+   "endSec": 23.1375
+  },
+  {
+   "text": "هيتغير",
+   "startSec": 23.15,
+   "endSec": 23.9125
+  },
+  {
+   "text": "فيها",
+   "startSec": 23.925,
+   "endSec": 24.2625
+  },
+  {
+   "text": "حاجة",
+   "startSec": 24.275,
+   "endSec": 24.8875
+  },
+  {
+   "text": "المفاعل",
+   "startSec": 25.7625,
+   "endSec": 26.6125
+  },
+  {
+   "text": "رقم",
+   "startSec": 26.625,
+   "endSec": 26.9625
+  },
+  {
+   "text": "أربعة",
+   "startSec": 26.975,
+   "endSec": 27.45
+  },
+  {
+   "text": "كان",
+   "startSec": 27.4625,
+   "endSec": 27.75
+  },
+  {
+   "text": "شغال",
+   "startSec": 27.7625,
+   "endSec": 28.4875
+  },
+  {
+   "text": "والرجالة",
+   "startSec": 28.6625,
+   "endSec": 29.3625
+  },
+  {
+   "text": "اللي",
+   "startSec": 29.375,
+   "endSec": 29.6
+  },
+  {
+   "text": "واقفين",
+   "startSec": 29.6125,
+   "endSec": 30.2375
+  },
+  {
+   "text": "على",
+   "startSec": 30.25,
+   "endSec": 30.4625
+  },
+  {
+   "text": "أجهزة",
+   "startSec": 30.475,
+   "endSec": 30.9375
+  },
+  {
+   "text": "التحكم",
+   "startSec": 30.95,
+   "endSec": 31.575
+  },
+  {
+   "text": "كانوا",
+   "startSec": 31.5875,
+   "endSec": 31.9125
+  },
+  {
+   "text": "فاكرين",
+   "startSec": 31.925,
+   "endSec": 32.625
+  },
+  {
+   "text": "إن",
+   "startSec": 32.6375,
+   "endSec": 33.0625
+  },
+  {
+   "text": "كل",
+   "startSec": 33.075,
+   "endSec": 33.35
+  },
+  {
+   "text": "حاجة",
+   "startSec": 33.3625,
+   "endSec": 33.925
+  },
+  {
+   "text": "تحت",
+   "startSec": 33.9375,
+   "endSec": 34.2
+  },
+  {
+   "text": "السيطرة",
+   "startSec": 34.2125,
+   "endSec": 34.9375
+  },
+  {
+   "text": "الاختبار",
+   "startSec": 35.8,
+   "endSec": 36.5875
+  },
+  {
+   "text": "كان",
+   "startSec": 36.6,
+   "endSec": 36.8125
+  },
+  {
+   "text": "المفروض",
+   "startSec": 36.825,
+   "endSec": 37.3625
+  },
+  {
+   "text": "يثبت",
+   "startSec": 37.375,
+   "endSec": 37.9375
+  },
+  {
+   "text": "إن",
+   "startSec": 37.95,
+   "endSec": 38.1875
+  },
+  {
+   "text": "المحطة",
+   "startSec": 38.2,
+   "endSec": 38.7625
+  },
+  {
+   "text": "آمنة",
+   "startSec": 38.775,
+   "endSec": 39.35
+  },
+  {
+   "text": "وإن",
+   "startSec": 39.6,
+   "endSec": 39.95
+  },
+  {
+   "text": "النظام",
+   "startSec": 39.9625,
+   "endSec": 40.375
+  },
+  {
+   "text": "اللي",
+   "startSec": 40.3875,
+   "endSec": 40.6125
+  },
+  {
+   "text": "بنوه",
+   "startSec": 40.625,
+   "endSec": 41.0625
+  },
+  {
+   "text": "بأيديهم",
+   "startSec": 41.075,
+   "endSec": 41.6875
+  },
+  {
+   "text": "مش",
+   "startSec": 41.7,
+   "endSec": 41.9125
+  },
+  {
+   "text": "ممكن",
+   "startSec": 41.925,
+   "endSec": 42.525
+  },
+  {
+   "text": "يغلبهم",
+   "startSec": 42.5375,
+   "endSec": 43.4125
+  },
+  {
+   "text": "لكن",
+   "startSec": 44.2875,
+   "endSec": 44.7875
+  },
+  {
+   "text": "في",
+   "startSec": 44.8,
+   "endSec": 44.9375
+  },
+  {
+   "text": "دقايق",
+   "startSec": 44.95,
+   "endSec": 45.6
+  },
+  {
+   "text": "قليلة",
+   "startSec": 45.6125,
+   "endSec": 46.2125
+  },
+  {
+   "text": "حصل",
+   "startSec": 46.425,
+   "endSec": 46.875
+  },
+  {
+   "text": "حاجة",
+   "startSec": 46.8875,
+   "endSec": 47.4125
+  },
+  {
+   "text": "محدش",
+   "startSec": 47.425,
+   "endSec": 47.8875
+  },
+  {
+   "text": "في",
+   "startSec": 47.9,
+   "endSec": 47.9625
+  },
+  {
+   "text": "الغرفة",
+   "startSec": 47.975,
+   "endSec": 48.5875
+  },
+  {
+   "text": "كان",
+   "startSec": 48.6,
+   "endSec": 48.9375
+  },
+  {
+   "text": "مستعد",
+   "startSec": 48.95,
+   "endSec": 49.55
+  },
+  {
+   "text": "ليها",
+   "startSec": 49.5625,
+   "endSec": 50.0875
+  },
+  {
+   "text": "مكانش",
+   "startSec": 50.9625,
+   "endSec": 51.5125
+  },
+  {
+   "text": "فيه",
+   "startSec": 51.525,
+   "endSec": 51.8125
+  },
+  {
+   "text": "إنذار",
+   "startSec": 51.825,
+   "endSec": 52.35
+  },
+  {
+   "text": "مسموع",
+   "startSec": 52.3625,
+   "endSec": 53.1125
+  },
+  {
+   "text": "مكانش",
+   "startSec": 53.9875,
+   "endSec": 54.6875
+  },
+  {
+   "text": "فيه",
+   "startSec": 54.7,
+   "endSec": 54.975
+  },
+  {
+   "text": "صفارة",
+   "startSec": 54.9875,
+   "endSec": 55.675
+  },
+  {
+   "text": "ولا",
+   "startSec": 55.8625,
+   "endSec": 56.1625
+  },
+  {
+   "text": "حد",
+   "startSec": 56.175,
+   "endSec": 56.475
+  },
+  {
+   "text": "قال",
+   "startSec": 56.4875,
+   "endSec": 56.8125
+  },
+  {
+   "text": "لهم",
+   "startSec": 56.825,
+   "endSec": 57.1
+  },
+  {
+   "text": "يخرجوا",
+   "startSec": 57.1125,
+   "endSec": 57.7875
+  },
+  {
+   "text": "كان",
+   "startSec": 58.6625,
+   "endSec": 59.0
+  },
+  {
+   "text": "فيه",
+   "startSec": 59.0125,
+   "endSec": 59.2875
+  },
+  {
+   "text": "هدوء",
+   "startSec": 59.3,
+   "endSec": 59.7375
+  },
+  {
+   "text": "غريب",
+   "startSec": 59.75,
+   "endSec": 60.3625
+  },
+  {
+   "text": "وإشارات",
+   "startSec": 60.625,
+   "endSec": 61.4375
+  },
+  {
+   "text": "على",
+   "startSec": 61.45,
+   "endSec": 61.625
+  },
+  {
+   "text": "الشاشات",
+   "startSec": 61.6375,
+   "endSec": 62.15
+  },
+  {
+   "text": "شكلها",
+   "startSec": 62.1625,
+   "endSec": 62.6375
+  },
+  {
+   "text": "عادي",
+   "startSec": 62.65,
+   "endSec": 63.2875
+  },
+  {
+   "text": "وهي",
+   "startSec": 63.5625,
+   "endSec": 63.8875
+  },
+  {
+   "text": "في",
+   "startSec": 63.9,
+   "endSec": 63.95
+  },
+  {
+   "text": "الحقيقة",
+   "startSec": 63.9625,
+   "endSec": 64.625
+  },
+  {
+   "text": "آخر",
+   "startSec": 64.6375,
+   "endSec": 65.125
+  },
+  {
+   "text": "لحظات",
+   "startSec": 65.1375,
+   "endSec": 65.825
+  },
+  {
+   "text": "قبل",
+   "startSec": 65.8375,
+   "endSec": 66.1875
+  },
+  {
+   "text": "ما",
+   "startSec": 66.2,
+   "endSec": 66.325
+  },
+  {
+   "text": "كل",
+   "startSec": 66.3375,
+   "endSec": 66.625
+  },
+  {
+   "text": "حاجة",
+   "startSec": 66.6375,
+   "endSec": 67.2125
+  },
+  {
+   "text": "تقلب",
+   "startSec": 67.225,
+   "endSec": 67.8
+  },
+  {
+   "text": "من",
+   "startSec": 68.675,
+   "endSec": 68.95
+  },
+  {
+   "text": "اللحظة",
+   "startSec": 68.9625,
+   "endSec": 69.5375
+  },
+  {
+   "text": "دي",
+   "startSec": 69.55,
+   "endSec": 69.9125
+  },
+  {
+   "text": "ليلة",
+   "startSec": 70.1375,
+   "endSec": 70.6875
+  },
+  {
+   "text": "عادية",
+   "startSec": 70.7,
+   "endSec": 71.3375
+  },
+  {
+   "text": "في",
+   "startSec": 71.35,
+   "endSec": 71.725
+  }
+ ]
+}
