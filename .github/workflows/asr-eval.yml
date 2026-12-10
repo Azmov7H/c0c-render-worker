@@ -4,6 +4,8 @@ name: ASR eval
 # enough to time it? Manual only, no schedule, no secrets, and it never touches the render queue.
 on:
   workflow_dispatch:
+  push:
+    branches: [asr-eval]
 
 permissions:
   contents: read
