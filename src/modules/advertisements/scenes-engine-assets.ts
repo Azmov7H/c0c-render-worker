@@ -175,7 +175,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
-.kw{font-weight:800;display:inline-block;color:var(--text);line-height:1.1}.kw.acc{color:var(--accent-text)}
+.kw{font-weight:800;display:inline-block;position:relative;color:var(--text);line-height:1.1}.kw.acc{color:var(--accent-text)}
 .kw.mkd .kwt{color:var(--marker-text,var(--text))}
 .kin{position:relative}
 /* The marker is a highlighter, not a rectangle: bright, slightly tilted, painted under the type and
