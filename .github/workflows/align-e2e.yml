@@ -1,0 +1,55 @@
+name: Alignment end-to-end (branch bench)
+
+# One real render on the branch, with the three numbers the merge is waiting on: whole-job peak RSS,
+# the draw's own peak, and the Cloudinary credits that one advertisement consumed. It exists because
+# the render workflow only runs on main and the merge is gated on these numbers, so the alternative
+# was measuring on main or minting a token with actions:write.
+#
+# It runs the real worker steps, not a copy: scripts/align-e2e.mjs imports the same
+# executeRenderJob the drain calls, and takes a job id so it cannot pick up somebody else's render.
+#
+# Remove this workflow, or keep it as the documented manual bench, once the numbers are in: two
+# paths to production in one repository is how the next person measures the wrong one.
+on:
+  push:
+    branches: [feat/alignment-model]
+
+permissions: {}
+
+jobs:
+  e2e:
+    # Only on a push that asks for it, so an ordinary commit does not spend a render.
+    if: contains(github.event.head_commit.message, '[e2e]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      NODE_ENV: production
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+      ALIGN_MODEL_CACHE: ${{ github.workspace }}/.align-model-cache
+      # The advertisement's queued job id, written here when the fixture exists.
+      ALIGN_E2E_JOB_ID: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Restore the alignment model cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.align-model-cache
+          key: align-model-medium-q8-v1
+      - name: Install and build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: One real render, measured
+        run: node scripts/align-e2e.mjs
