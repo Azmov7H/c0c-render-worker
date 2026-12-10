@@ -23,40 +23,53 @@ const parseTimestamp = (text) => {
 
 const words = [];
 let missing = 0;
+let rawSample = null;
 for (const window of windows.starts) {
     const jsonFile = `${DIR}/${window.name}.json`;
-    const vttFile = `${DIR}/${window.name}.vtt`;
-    if (existsSync(jsonFile)) {
-        // whisper.cpp's JSON offsets are milliseconds. Preferred over VTT because a cue's text and
-        // its times cannot drift apart in the same record.
-        const parsed = JSON.parse(readFileSync(jsonFile, 'utf8'));
-        for (const segment of parsed.transcription ?? []) {
+    if (!existsSync(jsonFile)) { missing += 1; continue; }
+    const raw = readFileSync(jsonFile, 'utf8');
+    if (!rawSample) rawSample = raw.slice(0, 600);
+    const parsed = JSON.parse(raw);
+    const segments = parsed.transcription ?? [];
+    if (!segments.length) { missing += 1; continue; }
+    for (const segment of segments) {
+        const tokens = segment.tokens ?? [];
+        if (!tokens.length) {
             const text = String(segment.text ?? '').trim();
-            if (!text || /^\[.*\]$/.test(text)) continue;
-            words.push({ text, startSec: window.start + segment.offsets.from / 1000, endSec: window.start + segment.offsets.to / 1000 });
+            if (!text) continue;
+            // Times are absolute: whisper.cpp adds the seek offset to every segment it reports.
+            words.push({ text, startSec: segment.offsets.from / 1000, endSec: segment.offsets.to / 1000 });
+            continue;
         }
-        continue;
-    }
-    if (!existsSync(vttFile)) { missing += 1; continue; }
-    const lines = readFileSync(vttFile, 'utf8').split('\n');
-    for (let index = 0; index < lines.length; index += 1) {
-        if (!lines[index].includes('-->')) continue;
-        const [from, to] = lines[index].split('-->').map(parseTimestamp);
-        const text = (lines[index + 1] ?? '').trim();
-        if (!text) continue;
-        if (/^\[.*\]$/.test(text)) continue;
-        words.push({ text, startSec: window.start + from, endSec: window.start + to });
+        // A word starts where the token text starts with a space, which is how the tokenizer marks a
+        // word boundary; everything else continues the word. Times come from the tokens that carry
+        // them, so a word takes the span of the tokens that make it up.
+        let current = null;
+        const flush = () => {
+            if (!current) return;
+            const text = current.text.trim();
+            if (text) words.push({ text, startSec: current.from, endSec: current.to });
+            current = null;
+        };
+        for (const token of tokens) {
+            const text = String(token.text ?? '');
+            if (!text || /^\[/.test(text.trim())) continue;
+            const hasLetters = /[\p{L}\p{N}]/u.test(text);
+            const startsWord = /^\s/.test(text) && hasLetters;
+            const from = token.offsets ? token.offsets.from / 1000 : null;
+            const to = token.offsets ? token.offsets.to / 1000 : null;
+            if (!current || startsWord) {
+                flush();
+                if (!hasLetters && !current) continue;
+                current = { text, from, to };
+            } else {
+                current.text += text;
+                if (to !== null) current.to = to;
+            }
+        }
+        flush();
     }
 }
-
-// Whatever went wrong, it has to be readable from the repository: job logs need a token, the
-// committed file does not.
-const diagnostics = (() => {
-    const file = process.env.CPP_LOG;
-    if (!file || !existsSync(file)) return null;
-    const text = readFileSync(file, 'utf8');
-    return { bytes: text.length, head: text.slice(0, 1200), tail: text.slice(-1200) };
-})();
 words.sort((a, b) => a.startSec - b.startSec);
 const deduped = words.filter((word, index) => {
     const prev = words[index - 1];
@@ -103,7 +116,7 @@ writeFileSync(`fixtures/asr/arms/${ARM}.json`, JSON.stringify({
     arm: ARM,
     model: MODEL,
     packageVersion: 'whisper.cpp',
-    window: { win: windows.win, overlap: windows.overlap, step: windows.step, prompt: PROMPT, missingWindows: missing },
+    window: { win: windows.win, overlap: windows.overlap, step: windows.step, prompt: PROMPT, missingWindows: missing, rawSample },
     fixture: 'fixtures/asr/narration16k.wav',
     durationSec: total,
     scriptWords: script.words.length,

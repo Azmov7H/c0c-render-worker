@@ -65,40 +65,32 @@ jobs:
         run: |
           set -x
           ls -la whisper.cpp/build/bin | head -20
-          ldd whisper.cpp/build/bin/whisper-cli | head -20 || true
-          ./whisper.cpp/build/bin/whisper-cli -m "$MODELS/ggml-small-q5_1.bin" -f "$WIN_DIR/win004.wav" \
-            -l ar -t 4 -ml 1 -sow -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" -oj -ovtt -of /tmp/probe > /tmp/probe.log 2>&1 || true
+          ./whisper.cpp/build/bin/whisper-cli -m "$MODELS/ggml-small-q5_1.bin" -f fixtures/asr/narration16k.wav \
+            -ot 112000 -d 30000 -l ar -t 4 -mc 0 --prompt "$(cat "$WIN_DIR/win004.txt")" -ojf -of /tmp/probe > /tmp/probe.log 2>&1 || true
           head -40 /tmp/probe.log
-          echo '--- outputs ---'
-          ls -la /tmp/probe* || true
-          head -c 800 /tmp/probe.vtt 2>/dev/null || true
-          echo
-          head -c 800 /tmp/probe.json 2>/dev/null || true
+          echo '--- output ---'
+          head -c 900 /tmp/probe.json 2>/dev/null || echo 'no json written'
       - name: Run the arms
         run: |
           mkdir -p fixtures/asr/arms "$CPP_OUT"
-          # Start the arm log with the probe's, so the diagnostics carried into the arm file include
-          # the binary listing, the linkage check and whatever the first window said.
           cp /tmp/probe.log /tmp/cpp.log 2>/dev/null || : > /tmp/cpp.log
           set -u
+          node -e "const w=require('$WIN_DIR/windows.json'); for (const s of w.starts) console.log([s.name, Math.round(s.start*1000), Math.round(s.dur*1000)].join(' '))" > "$WIN_DIR/list.txt"
           run_arm () {
             local arm=$1 model=$2 prompt=$3
-            mkdir -p "$CPP_OUT"
             local t0 t1
             t0=$(date +%s%3N)
-            for f in "$WIN_DIR"/win*.wav; do
-              local name
-              name=$(basename "$f" .wav)
-              local args=(-m "$MODELS/$model" -f "$f" -l ar -t 4 -ml 1 -sow -mc 0 -oj -ovtt -of "$CPP_OUT/$name" -np)
+            while read -r name start dur; do
+              local args=(-m "$MODELS/$model" -f fixtures/asr/narration16k.wav -ot "$start" -d "$dur" -l ar -t 4 -mc 0 -ojf -of "$CPP_OUT/$name" -np)
               if [ "$prompt" = "1" ]; then
                 args+=(--prompt "$(cat "$WIN_DIR/$name.txt")")
               fi
               ./whisper.cpp/build/bin/whisper-cli "${args[@]}" >> /tmp/cpp.log 2>&1 || echo "window $name failed"
-            done
+            done < "$WIN_DIR/list.txt"
             t1=$(date +%s%3N)
             echo "ARM $arm decode ms: $((t1 - t0))"
-            CPP_DECODE_MS=$((t1 - t0)) CPP_LOG=/tmp/cpp.log ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs || { echo "collect failed for $arm"; tail -20 /tmp/cpp.log; }
-            rm -f "$CPP_OUT"/*.vtt
+            CPP_DECODE_MS=$((t1 - t0)) CPP_LOG=/tmp/cpp.log ASR_ARM="$arm" CPP_MODEL_LABEL="$model" CPP_PROMPT="$prompt" node scripts/asr-cpp-collect.mjs || echo "collect failed for $arm"
+            rm -f "$CPP_OUT"/*.json "$CPP_OUT"/*.vtt
           }
           run_arm f-cpp-small-noprompt ggml-small-q5_1.bin 0
           run_arm g-cpp-small-prompt ggml-small-q5_1.bin 1
