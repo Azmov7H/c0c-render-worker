@@ -1,657 +1,650 @@
 {
- "model": "Xenova/whisper-base",
- "total": 72.6010625,
- "decodeMs": 11832,
- "words": [
-  {
-   "text": "الليلة",
-   "startSec": 0.38,
-   "endSec": 0.86
-  },
-  {
-   "text": "دي",
-   "startSec": 0.86,
-   "endSec": 1.1
-  },
-  {
-   "text": "كانت",
-   "startSec": 1.1,
-   "endSec": 1.4
-  },
-  {
-   "text": "ليلة",
-   "startSec": 1.4,
-   "endSec": 2.02
-  },
-  {
-   "text": "السادس",
-   "startSec": 2.02,
-   "endSec": 2.44
-  },
-  {
-   "text": "والعشرون",
-   "startSec": 2.44,
-   "endSec": 3.1
-  },
-  {
-   "text": "من",
-   "startSec": 3.1,
-   "endSec": 3.3
-  },
-  {
-   "text": "أبر",
-   "startSec": 3.3,
-   "endSec": 3.72
-  },
-  {
-   "text": "السنة",
-   "startSec": 3.72,
-   "endSec": 4.22
-  },
-  {
-   "text": "الف",
-   "startSec": 4.22,
-   "endSec": 4.54
-  },
-  {
-   "text": "وتسعمائة",
-   "startSec": 4.54,
-   "endSec": 5.34
-  },
-  {
-   "text": "وستن",
-   "startSec": 5.34,
-   "endSec": 5.9
-  },
-  {
-   "text": "وثمانينة",
-   "startSec": 5.9,
-   "endSec": 6.48
-  },
-  {
-   "text": "في",
-   "startSec": 7.72,
-   "endSec": 7.86
-  },
-  {
-   "text": "اكرانيا",
-   "startSec": 7.86,
-   "endSec": 8.9
-  },
-  {
-   "text": "جوهم",
-   "startSec": 8.9,
-   "endSec": 9.34
-  },
-  {
-   "text": "حطة",
-   "startSec": 9.34,
-   "endSec": 9.86
-  },
-  {
-   "text": "تشر",
-   "startSec": 9.86,
-   "endSec": 10.26
-  },
-  {
-   "text": "نبل",
-   "startSec": 10.26,
-   "endSec": 10.54
-  },
-  {
-   "text": "انووية",
-   "startSec": 10.54,
-   "endSec": 11.62
-  },
-  {
-   "text": "كان",
-   "startSec": 11.62,
-   "endSec": 11.88
-  },
-  {
-   "text": "في",
-   "startSec": 11.88,
-   "endSec": 12.12
-  },
-  {
-   "text": "اختبارن",
-   "startSec": 12.12,
-   "endSec": 13.88
-  },
-  {
-   "text": "اختبارن",
-   "startSec": 13.88,
-   "endSec": 14.4
-  },
-  {
-   "text": "روطييني",
-   "startSec": 14.62,
-   "endSec": 15.58
-  },
-  {
-   "text": "واحد",
-   "startSec": 15.58,
-   "endSec": 16.1
-  },
-  {
-   "text": "من",
-   "startSec": 16.1,
-   "endSec": 16.32
-  },
-  {
-   "text": "الانئات",
-   "startSec": 16.32,
-   "endSec": 16.62
-  },
-  {
-   "text": "الاختبارات",
-   "startSec": 16.62,
-   "endSec": 17.44
-  },
-  {
-   "text": "اللي",
-   "startSec": 17.44,
-   "endSec": 17.62
-  },
-  {
-   "text": "اتعوملت",
-   "startSec": 17.62,
-   "endSec": 18.22
-  },
-  {
-   "text": "قبله",
-   "startSec": 18.22,
-   "endSec": 19.64
-  },
-  {
-   "text": "مكانش",
-   "startSec": 19.64,
-   "endSec": 20.2
-  },
-  {
-   "text": "فيه",
-   "startSec": 20.2,
-   "endSec": 20.52
-  },
-  {
-   "text": "حدن",
-   "startSec": 20.52,
-   "endSec": 20.86
-  },
-  {
-   "text": "في",
-   "startSec": 20.86,
-   "endSec": 21
-  },
-  {
-   "text": "المحطة",
-   "startSec": 21,
-   "endSec": 21.32
-  },
-  {
-   "text": "متوقع",
-   "startSec": 21.66,
-   "endSec": 22.36
-  },
-  {
-   "text": "ان",
-   "startSec": 22.36,
-   "endSec": 22.6
-  },
-  {
-   "text": "الليلة",
-   "startSec": 22.6,
-   "endSec": 23.1
-  },
-  {
-   "text": "ديها",
-   "startSec": 23.1,
-   "endSec": 23.46
-  },
-  {
-   "text": "يطغير",
-   "startSec": 23.46,
-   "endSec": 24.1
-  },
-  {
-   "text": "فيها",
-   "startSec": 24.1,
-   "endSec": 24.48
-  },
-  {
-   "text": "حاجه",
-   "startSec": 24.48,
-   "endSec": 26.12
-  },
-  {
-   "text": "المفاعل",
-   "startSec": 26.12,
-   "endSec": 26.76
-  },
-  {
-   "text": "رقم",
-   "startSec": 26.76,
-   "endSec": 27.18
-  },
-  {
-   "text": "اربع",
-   "startSec": 27.18,
-   "endSec": 27.7
-  },
-  {
-   "text": "كان",
-   "startSec": 27.7,
-   "endSec": 27.9
-  },
-  {
-   "text": "شغاله",
-   "startSec": 27.9,
-   "endSec": 28.32
-  },
-  {
-   "text": "ورجالة",
-   "startSec": 28.88,
-   "endSec": 29.66
-  },
-  {
-   "text": "اللي",
-   "startSec": 29.62,
-   "endSec": 29.8
-  },
-  {
-   "text": "لي",
-   "startSec": 29.66,
-   "endSec": 29.8
-  },
-  {
-   "text": "وقت",
-   "startSec": 29.8,
-   "endSec": 29.98
-  },
-  {
-   "text": "وقفين",
-   "startSec": 29.8,
-   "endSec": 30.44
-  },
-  {
-   "text": "على",
-   "startSec": 30.44,
-   "endSec": 30.7
-  },
-  {
-   "text": "أجهزة",
-   "startSec": 30.7,
-   "endSec": 31.16
-  },
-  {
-   "text": "تحكم",
-   "startSec": 31.16,
-   "endSec": 31.78
-  },
-  {
-   "text": "كانوا",
-   "startSec": 31.78,
-   "endSec": 32.16
-  },
-  {
-   "text": "فاكرين",
-   "startSec": 32.16,
-   "endSec": 33.06
-  },
-  {
-   "text": "ان",
-   "startSec": 33.06,
-   "endSec": 33.32
-  },
-  {
-   "text": "كل",
-   "startSec": 33.32,
-   "endSec": 33.54
-  },
-  {
-   "text": "حاجة",
-   "startSec": 33.54,
-   "endSec": 33.94
-  },
-  {
-   "text": "تحت",
-   "startSec": 34.08,
-   "endSec": 34.480000000000004
-  },
-  {
-   "text": "الصيطرة.",
-   "startSec": 34.480000000000004,
-   "endSec": 35.76
-  },
-  {
-   "text": "الاختبار",
-   "startSec": 36.08,
-   "endSec": 36.8
-  },
-  {
-   "text": "كان",
-   "startSec": 36.8,
-   "endSec": 37.04
-  },
-  {
-   "text": "المفروض",
-   "startSec": 37.04,
-   "endSec": 37.56
-  },
-  {
-   "text": "يثبتوا",
-   "startSec": 37.56,
-   "endSec": 38.22
-  },
-  {
-   "text": "ان",
-   "startSec": 38.22,
-   "endSec": 38.42
-  },
-  {
-   "text": "المحتة",
-   "startSec": 38.42,
-   "endSec": 38.96
-  },
-  {
-   "text": "آمينة",
-   "startSec": 38.96,
-   "endSec": 39.22
-  },
-  {
-   "text": "واننظام",
-   "startSec": 39.8,
-   "endSec": 40.62
-  },
-  {
-   "text": "اللي",
-   "startSec": 40.62,
-   "endSec": 40.86
-  },
-  {
-   "text": "بنوه",
-   "startSec": 40.86,
-   "endSec": 41.24
-  },
-  {
-   "text": "بايدهم",
-   "startSec": 41.24,
-   "endSec": 41.94
-  },
-  {
-   "text": "مش",
-   "startSec": 41.94,
-   "endSec": 42.1
-  },
-  {
-   "text": "ممكن",
-   "startSec": 42.1,
-   "endSec": 42.68
-  },
-  {
-   "text": "يغلبهم.",
-   "startSec": 42.68,
-   "endSec": 44.4
-  },
-  {
-   "text": "لكن",
-   "startSec": 44.760000000000005,
-   "endSec": 44.96
-  },
-  {
-   "text": "في",
-   "startSec": 44.96,
-   "endSec": 45.1
-  },
-  {
-   "text": "دقائق",
-   "startSec": 45.1,
-   "endSec": 45.8
-  },
-  {
-   "text": "قليلة",
-   "startSec": 45.8,
-   "endSec": 46.1
-  },
-  {
-   "text": "حصل",
-   "startSec": 46.66,
-   "endSec": 47.04
-  },
-  {
-   "text": "حاجة",
-   "startSec": 47.04,
-   "endSec": 47.54
-  },
-  {
-   "text": "محدش",
-   "startSec": 47.54,
-   "endSec": 48.06
-  },
-  {
-   "text": "في",
-   "startSec": 48.06,
-   "endSec": 48.22
-  },
-  {
-   "text": "العرفة",
-   "startSec": 48.22,
-   "endSec": 48.86
-  },
-  {
-   "text": "كان",
-   "startSec": 48.86,
-   "endSec": 49.1
-  },
-  {
-   "text": "مستعد",
-   "startSec": 49.1,
-   "endSec": 49.68
-  },
-  {
-   "text": "لها.",
-   "startSec": 49.68,
-   "endSec": 51.08
-  },
-  {
-   "text": "ما",
-   "startSec": 51.22,
-   "endSec": 51.36
-  },
-  {
-   "text": "كؤن",
-   "startSec": 51.36,
-   "endSec": 51.72
-  },
-  {
-   "text": "فيه",
-   "startSec": 51.72,
-   "endSec": 52.06
-  },
-  {
-   "text": "انظار",
-   "startSec": 52.06,
-   "endSec": 52.260000000000005
-  },
-  {
-   "text": "مسموعا.",
-   "startSec": 52.480000000000004,
-   "endSec": 53.9
-  },
-  {
-   "text": "ما",
-   "startSec": 54.28,
-   "endSec": 54.42
-  },
-  {
-   "text": "كشنا",
-   "startSec": 54.42,
-   "endSec": 54.739999999999995
-  },
-  {
-   "text": "شفيه",
-   "startSec": 54.739999999999995,
-   "endSec": 55.18
-  },
-  {
-   "text": "صفارة",
-   "startSec": 55.18,
-   "endSec": 56.120000000000005
-  },
-  {
-   "text": "ولا",
-   "startSec": 56.120000000000005,
-   "endSec": 56.34
-  },
-  {
-   "text": "حد",
-   "startSec": 56.34,
-   "endSec": 56.72
-  },
-  {
-   "text": "قال",
-   "startSec": 56.72,
-   "endSec": 56.980000000000004
-  },
-  {
-   "text": "لهم",
-   "startSec": 56.98,
-   "endSec": 57.28
-  },
-  {
-   "text": "يخرجوا.",
-   "startSec": 57.28,
-   "endSec": 57.980000000000004
-  },
-  {
-   "text": "يخرجوا",
-   "startSec": 57.28,
-   "endSec": 58
-  },
-  {
-   "text": "كان",
-   "startSec": 58.98,
-   "endSec": 59.18
-  },
-  {
-   "text": "فيه",
-   "startSec": 59.18,
-   "endSec": 59.58
-  },
-  {
-   "text": "دؤوا",
-   "startSec": 59.58,
-   "endSec": 59.94
-  },
-  {
-   "text": "غريبًا",
-   "startSec": 59.94,
-   "endSec": 60.44
-  },
-  {
-   "text": "وإشارات",
-   "startSec": 60.82,
-   "endSec": 61.64
-  },
-  {
-   "text": "على",
-   "startSec": 61.64,
-   "endSec": 61.84
-  },
-  {
-   "text": "ششات",
-   "startSec": 61.84,
-   "endSec": 62.34
-  },
-  {
-   "text": "شكلها",
-   "startSec": 62.34,
-   "endSec": 62.86
-  },
-  {
-   "text": "عادياً",
-   "startSec": 62.86,
-   "endSec": 63.4
-  },
-  {
-   "text": "وهي",
-   "startSec": 63.82,
-   "endSec": 64.03999999999999
-  },
-  {
-   "text": "في",
-   "startSec": 64.03999999999999,
-   "endSec": 64.2
-  },
-  {
-   "text": "الحقيقة",
-   "startSec": 64.2,
-   "endSec": 64.84
-  },
-  {
-   "text": "أخر",
-   "startSec": 64.84,
-   "endSec": 65.28
-  },
-  {
-   "text": "لحظات",
-   "startSec": 65.28,
-   "endSec": 66.02
-  },
-  {
-   "text": "قبل",
-   "startSec": 66.02,
-   "endSec": 66.34
-  },
-  {
-   "text": "ما",
-   "startSec": 66.34,
-   "endSec": 66.62
-  },
-  {
-   "text": "كل",
-   "startSec": 66.62,
-   "endSec": 66.82
-  },
-  {
-   "text": "حاجة",
-   "startSec": 66.82,
-   "endSec": 67.38
-  },
-  {
-   "text": "تقلبه",
-   "startSec": 67.38,
-   "endSec": 67.88
-  },
-  {
-   "text": "من",
-   "startSec": 68.94,
-   "endSec": 69.18
-  },
-  {
-   "text": "اللحظة",
-   "startSec": 69.18,
-   "endSec": 69.74
-  },
-  {
-   "text": "دي",
-   "startSec": 69.74,
-   "endSec": 70.34
-  },
-  {
-   "text": "لي",
-   "startSec": 70.34,
-   "endSec": 70.52
-  },
-  {
-   "text": "لتنعدية",
-   "startSec": 70.52,
-   "endSec": 71.52
-  },
-  {
-   "text": "فيه",
-   "startSec": 71.52,
-   "endSec": 71.8
-  }
- ]
+  "model": "Xenova/whisper-base",
+  "audioSec": 72.6,
+  "loadMs": 1353,
+  "decodeMs": 8153,
+  "rtf": 0.112,
+  "total": 72.6010625,
+  "words": [
+    {
+      "text": " الليلة",
+      "startSec": 0.38,
+      "endSec": 0.86
+    },
+    {
+      "text": " دي",
+      "startSec": 0.86,
+      "endSec": 1.1
+    },
+    {
+      "text": " كانت",
+      "startSec": 1.1,
+      "endSec": 1.4
+    },
+    {
+      "text": " ليلة",
+      "startSec": 1.4,
+      "endSec": 2.02
+    },
+    {
+      "text": " السادس",
+      "startSec": 2.02,
+      "endSec": 2.44
+    },
+    {
+      "text": " والعشرون",
+      "startSec": 2.44,
+      "endSec": 3.1
+    },
+    {
+      "text": " من",
+      "startSec": 3.1,
+      "endSec": 3.3
+    },
+    {
+      "text": " أبر",
+      "startSec": 3.3,
+      "endSec": 3.72
+    },
+    {
+      "text": " السنة",
+      "startSec": 3.72,
+      "endSec": 4.22
+    },
+    {
+      "text": " الف",
+      "startSec": 4.22,
+      "endSec": 4.54
+    },
+    {
+      "text": " وتسعمائة",
+      "startSec": 4.54,
+      "endSec": 5.34
+    },
+    {
+      "text": " وستن",
+      "startSec": 5.34,
+      "endSec": 5.9
+    },
+    {
+      "text": " وثمانينة",
+      "startSec": 5.9,
+      "endSec": 6.48
+    },
+    {
+      "text": " في",
+      "startSec": 7.72,
+      "endSec": 7.86
+    },
+    {
+      "text": " اكرانيا",
+      "startSec": 7.86,
+      "endSec": 8.9
+    },
+    {
+      "text": " جوهم",
+      "startSec": 8.9,
+      "endSec": 9.34
+    },
+    {
+      "text": " حطة",
+      "startSec": 9.34,
+      "endSec": 9.86
+    },
+    {
+      "text": " تشر",
+      "startSec": 9.86,
+      "endSec": 10.26
+    },
+    {
+      "text": " نبل",
+      "startSec": 10.26,
+      "endSec": 10.54
+    },
+    {
+      "text": " انووية",
+      "startSec": 10.54,
+      "endSec": 11.62
+    },
+    {
+      "text": " كان",
+      "startSec": 11.62,
+      "endSec": 11.88
+    },
+    {
+      "text": " في",
+      "startSec": 11.88,
+      "endSec": 12.12
+    },
+    {
+      "text": " اختبارن",
+      "startSec": 12.12,
+      "endSec": 13.88
+    },
+    {
+      "text": " اختبارن",
+      "startSec": 13.88,
+      "endSec": 14.4
+    },
+    {
+      "text": " روطييني",
+      "startSec": 14.62,
+      "endSec": 15.58
+    },
+    {
+      "text": " واحد",
+      "startSec": 15.58,
+      "endSec": 16.1
+    },
+    {
+      "text": " من",
+      "startSec": 16.1,
+      "endSec": 16.32
+    },
+    {
+      "text": " الانئات",
+      "startSec": 16.32,
+      "endSec": 16.62
+    },
+    {
+      "text": " الاختبارات",
+      "startSec": 16.62,
+      "endSec": 17.44
+    },
+    {
+      "text": " اللي",
+      "startSec": 17.44,
+      "endSec": 17.62
+    },
+    {
+      "text": " اتعوملت",
+      "startSec": 17.62,
+      "endSec": 18.22
+    },
+    {
+      "text": " قبله",
+      "startSec": 18.22,
+      "endSec": 19.64
+    },
+    {
+      "text": " مكانش",
+      "startSec": 19.64,
+      "endSec": 20.2
+    },
+    {
+      "text": " فيه",
+      "startSec": 20.2,
+      "endSec": 20.52
+    },
+    {
+      "text": " حدن",
+      "startSec": 20.52,
+      "endSec": 20.86
+    },
+    {
+      "text": " في",
+      "startSec": 20.86,
+      "endSec": 21
+    },
+    {
+      "text": " المحطة",
+      "startSec": 21,
+      "endSec": 21.32
+    },
+    {
+      "text": " متوقع",
+      "startSec": 21.66,
+      "endSec": 22.36
+    },
+    {
+      "text": " ان",
+      "startSec": 22.36,
+      "endSec": 22.6
+    },
+    {
+      "text": " الليلة",
+      "startSec": 22.6,
+      "endSec": 23.1
+    },
+    {
+      "text": " ديها",
+      "startSec": 23.1,
+      "endSec": 23.46
+    },
+    {
+      "text": " يطغير",
+      "startSec": 23.46,
+      "endSec": 24.1
+    },
+    {
+      "text": " فيها",
+      "startSec": 24.1,
+      "endSec": 24.48
+    },
+    {
+      "text": " حاجه",
+      "startSec": 24.48,
+      "endSec": 26.12
+    },
+    {
+      "text": " المفاعل",
+      "startSec": 26.12,
+      "endSec": 26.76
+    },
+    {
+      "text": " رقم",
+      "startSec": 26.76,
+      "endSec": 27.18
+    },
+    {
+      "text": " اربع",
+      "startSec": 27.18,
+      "endSec": 27.7
+    },
+    {
+      "text": " كان",
+      "startSec": 27.7,
+      "endSec": 27.9
+    },
+    {
+      "text": " شغاله",
+      "startSec": 27.9,
+      "endSec": 28.32
+    },
+    {
+      "text": " ورجالة",
+      "startSec": 28.9,
+      "endSec": 29.62
+    },
+    {
+      "text": " اللي",
+      "startSec": 29.62,
+      "endSec": 29.8
+    },
+    {
+      "text": " وقت",
+      "startSec": 29.8,
+      "endSec": 29.98
+    },
+    {
+      "text": " فينا",
+      "startSec": 30.12,
+      "endSec": 30.52
+    },
+    {
+      "text": " على",
+      "startSec": 30.52,
+      "endSec": 30.66
+    },
+    {
+      "text": " أجهزة",
+      "startSec": 30.66,
+      "endSec": 31.16
+    },
+    {
+      "text": " تحكم",
+      "startSec": 31.16,
+      "endSec": 31.74
+    },
+    {
+      "text": " كانوا",
+      "startSec": 31.74,
+      "endSec": 32.16
+    },
+    {
+      "text": " فاكرينة",
+      "startSec": 32.16,
+      "endSec": 33.06
+    },
+    {
+      "text": " إن",
+      "startSec": 33.06,
+      "endSec": 33.32
+    },
+    {
+      "text": " كل",
+      "startSec": 33.32,
+      "endSec": 33.54
+    },
+    {
+      "text": " حاجة",
+      "startSec": 33.54,
+      "endSec": 34.08
+    },
+    {
+      "text": " تحت",
+      "startSec": 34.08,
+      "endSec": 34.48
+    },
+    {
+      "text": " الصيطرة.",
+      "startSec": 34.48,
+      "endSec": 34.9
+    },
+    {
+      "text": " الاختبار",
+      "startSec": 36.08,
+      "endSec": 36.8
+    },
+    {
+      "text": " كان",
+      "startSec": 36.8,
+      "endSec": 37.04
+    },
+    {
+      "text": " المفروض",
+      "startSec": 37.04,
+      "endSec": 37.56
+    },
+    {
+      "text": " يثبتوا",
+      "startSec": 37.56,
+      "endSec": 38.22
+    },
+    {
+      "text": " إن",
+      "startSec": 38.22,
+      "endSec": 38.42
+    },
+    {
+      "text": " المحطة",
+      "startSec": 38.42,
+      "endSec": 38.96
+    },
+    {
+      "text": " آمنة",
+      "startSec": 38.96,
+      "endSec": 39.8
+    },
+    {
+      "text": " وانا",
+      "startSec": 39.8,
+      "endSec": 40.18
+    },
+    {
+      "text": " نظام",
+      "startSec": 40.18,
+      "endSec": 40.4
+    },
+    {
+      "text": " اللي",
+      "startSec": 40.64,
+      "endSec": 40.86
+    },
+    {
+      "text": " بنوه",
+      "startSec": 40.86,
+      "endSec": 41.24
+    },
+    {
+      "text": " بايدهم",
+      "startSec": 41.24,
+      "endSec": 41.94
+    },
+    {
+      "text": " مش",
+      "startSec": 41.94,
+      "endSec": 42.1
+    },
+    {
+      "text": " ممكن",
+      "startSec": 42.1,
+      "endSec": 42.68
+    },
+    {
+      "text": " يغلبهم.",
+      "startSec": 42.68,
+      "endSec": 44.3
+    },
+    {
+      "text": " لكن",
+      "startSec": 44.76,
+      "endSec": 44.96
+    },
+    {
+      "text": " في",
+      "startSec": 44.96,
+      "endSec": 45.12
+    },
+    {
+      "text": " ضقاء",
+      "startSec": 45.12,
+      "endSec": 45.7
+    },
+    {
+      "text": " قليلة",
+      "startSec": 45.7,
+      "endSec": 46.66
+    },
+    {
+      "text": " حصل",
+      "startSec": 46.66,
+      "endSec": 47.06
+    },
+    {
+      "text": " حاجة",
+      "startSec": 47.06,
+      "endSec": 47.38
+    },
+    {
+      "text": " محدش",
+      "startSec": 47.56,
+      "endSec": 48.08
+    },
+    {
+      "text": " في",
+      "startSec": 48.08,
+      "endSec": 48.22
+    },
+    {
+      "text": " العرفة",
+      "startSec": 48.22,
+      "endSec": 48.86
+    },
+    {
+      "text": " كان",
+      "startSec": 48.86,
+      "endSec": 49.12
+    },
+    {
+      "text": " مستعد",
+      "startSec": 49.12,
+      "endSec": 49.68
+    },
+    {
+      "text": " لها.",
+      "startSec": 49.68,
+      "endSec": 50.88
+    },
+    {
+      "text": " ما",
+      "startSec": 51.24,
+      "endSec": 51.36
+    },
+    {
+      "text": " كؤن",
+      "startSec": 51.36,
+      "endSec": 51.72
+    },
+    {
+      "text": " فيه",
+      "startSec": 51.72,
+      "endSec": 52.04
+    },
+    {
+      "text": " انظار",
+      "startSec": 52.04,
+      "endSec": 52.48
+    },
+    {
+      "text": " مسموعا.",
+      "startSec": 52.48,
+      "endSec": 53.78
+    },
+    {
+      "text": " ما",
+      "startSec": 54.24,
+      "endSec": 54.38
+    },
+    {
+      "text": " كشن",
+      "startSec": 54.38,
+      "endSec": 54.7
+    },
+    {
+      "text": " في",
+      "startSec": 54.86,
+      "endSec": 55.14
+    },
+    {
+      "text": " صفارة",
+      "startSec": 55.14,
+      "endSec": 56.16
+    },
+    {
+      "text": " ولا",
+      "startSec": 56.16,
+      "endSec": 56.34
+    },
+    {
+      "text": " حد",
+      "startSec": 56.34,
+      "endSec": 56.72
+    },
+    {
+      "text": " قال",
+      "startSec": 56.72,
+      "endSec": 56.98
+    },
+    {
+      "text": " لهم",
+      "startSec": 56.98,
+      "endSec": 57.28
+    },
+    {
+      "text": " يخرجوا",
+      "startSec": 57.28,
+      "endSec": 57.7
+    },
+    {
+      "text": " كان",
+      "startSec": 58.96,
+      "endSec": 59.18
+    },
+    {
+      "text": " فيه",
+      "startSec": 59.18,
+      "endSec": 59.6
+    },
+    {
+      "text": " دؤل",
+      "startSec": 59.6,
+      "endSec": 59.98
+    },
+    {
+      "text": " وإشارات",
+      "startSec": 60.82,
+      "endSec": 61.64
+    },
+    {
+      "text": " على",
+      "startSec": 61.64,
+      "endSec": 61.86
+    },
+    {
+      "text": " ششات",
+      "startSec": 61.86,
+      "endSec": 62.34
+    },
+    {
+      "text": " شكلها",
+      "startSec": 62.34,
+      "endSec": 62.84
+    },
+    {
+      "text": " عادية",
+      "startSec": 62.84,
+      "endSec": 63.78
+    },
+    {
+      "text": " وهي",
+      "startSec": 63.78,
+      "endSec": 64.04
+    },
+    {
+      "text": " في",
+      "startSec": 64.04,
+      "endSec": 64.2
+    },
+    {
+      "text": " الحقيقة",
+      "startSec": 64.2,
+      "endSec": 64.86
+    },
+    {
+      "text": " آخر",
+      "startSec": 64.86,
+      "endSec": 65.28
+    },
+    {
+      "text": " لحظات",
+      "startSec": 65.28,
+      "endSec": 66.02
+    },
+    {
+      "text": " قبل",
+      "startSec": 66.02,
+      "endSec": 66.36
+    },
+    {
+      "text": " ما",
+      "startSec": 66.36,
+      "endSec": 66.6
+    },
+    {
+      "text": " كل",
+      "startSec": 66.6,
+      "endSec": 66.82
+    },
+    {
+      "text": " حاجة",
+      "startSec": 66.82,
+      "endSec": 67.38
+    },
+    {
+      "text": " تقلب",
+      "startSec": 67.38,
+      "endSec": 67.72
+    },
+    {
+      "text": " من",
+      "startSec": 68.94,
+      "endSec": 69.16
+    },
+    {
+      "text": " اللحظة",
+      "startSec": 69.16,
+      "endSec": 69.74
+    },
+    {
+      "text": " دي",
+      "startSec": 69.74,
+      "endSec": 70.36
+    },
+    {
+      "text": " ليلا",
+      "startSec": 70.36,
+      "endSec": 70.66
+    },
+    {
+      "text": " تنعادية",
+      "startSec": 70.66,
+      "endSec": 71.54
+    },
+    {
+      "text": " فيه",
+      "startSec": 71.54,
+      "endSec": 73.72
+    }
+  ]
 }

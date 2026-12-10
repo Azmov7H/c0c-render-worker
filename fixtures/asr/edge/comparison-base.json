@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-12-10T21:34:04.575Z",
+  "generatedAt": "2026-12-10T21:50:27.731Z",
   "question": "does script->transcript alignment beat Edge TTS provider word boundaries on the same narration?",
   "fixture": {
     "script": "fixtures/asr/script.json, first 120 words",
     "provider": "edge-tts ar-EG-SalmaNeural, boundary=WordBoundary",
     "audio": "narration.mp3, 72.60s, decoded to 16kHz mono",
     "transcript": "Xenova/whisper-base",
-    "decodeRtf": null
+    "decodeRtf": 0.112
   },
   "coverage": {
     "providerWords": 119,
     "providerCoveragePct": 99.17,
-    "transcriptWords": 130,
-    "alignedCoveragePct": 90.83,
-    "pairedWords": 109
+    "transcriptWords": 128,
+    "alignedCoveragePct": 80.83,
+    "pairedWords": 97
   },
   "gaps": {
     "note": "runs of script words the timeline never places; sec is the audio stretch between the placed words either side",
-    "alignedGapCount": 6,
+    "alignedGapCount": 16,
     "alignedWorstHoleSec": 5.7,
     "alignedHoles": [
       {
@@ -34,27 +34,87 @@
       },
       {
         "words": 1,
-        "fromSec": 39.22,
-        "toSec": 39.8,
+        "fromSec": 11.88,
+        "toSec": 12.12,
+        "sec": 0.24
+      },
+      {
+        "words": 1,
+        "fromSec": 16.32,
+        "toSec": 16.62,
+        "sec": 0.3
+      },
+      {
+        "words": 1,
+        "fromSec": 20.52,
+        "toSec": 20.86,
+        "sec": 0.34
+      },
+      {
+        "words": 2,
+        "fromSec": 23.1,
+        "toSec": 24.1,
+        "sec": 1
+      },
+      {
+        "words": 1,
+        "fromSec": 29.8,
+        "toSec": 30.52,
+        "sec": 0.72
+      },
+      {
+        "words": 1,
+        "fromSec": 31.16,
+        "toSec": 31.74,
         "sec": 0.58
       },
       {
         "words": 1,
-        "fromSec": 51.08,
-        "toSec": 51.72,
-        "sec": 0.64
+        "fromSec": 37.56,
+        "toSec": 38.22,
+        "sec": 0.66
       },
       {
         "words": 1,
-        "fromSec": 53.9,
-        "toSec": 54.74,
+        "fromSec": 40.18,
+        "toSec": 40.64,
+        "sec": 0.46
+      },
+      {
+        "words": 1,
+        "fromSec": 45.12,
+        "toSec": 45.7,
+        "sec": 0.58
+      },
+      {
+        "words": 1,
+        "fromSec": 50.88,
+        "toSec": 51.72,
         "sec": 0.84
       },
       {
-        "words": 3,
-        "fromSec": 70.34,
+        "words": 2,
+        "fromSec": 53.78,
+        "toSec": 55.14,
+        "sec": 1.36
+      },
+      {
+        "words": 2,
+        "fromSec": 59.6,
+        "toSec": 60.82,
+        "sec": 1.22
+      },
+      {
+        "words": 1,
+        "fromSec": 61.86,
+        "toSec": 62.34,
+        "sec": 0.48
+      },
+      {
+        "words": 2,
+        "fromSec": 70.66,
         "toSec": 72.6,
-        "sec": 2.26
+        "sec": 1.94
       }
     ],
     "providerGapCount": 0,
@@ -62,14 +122,14 @@
   },
   "wordForWord": {
     "note": "aligned start minus provider start, on words both placed",
-    "medianMs": 195,
-    "p10Ms": 140,
+    "medianMs": 200,
+    "p10Ms": 142,
     "p90Ms": 270,
-    "absMedianMs": 195,
+    "absMedianMs": 200,
     "absP90Ms": 270,
-    "absMaxMs": 473,
-    "within100Pct": 0.9,
-    "within250Pct": 84.4
+    "absMaxMs": 472,
+    "within100Pct": 1,
+    "within250Pct": 83.5
   },
   "acousticAnchor": {
     "note": "frozen sentence-initial onsets, same eight for every model; offsets are start minus first frame above 6% of peak after the nearest silence",
@@ -116,7 +176,7 @@
         "word": "كان",
         "onsetSec": 58.85,
         "providerMs": -187,
-        "alignedMs": 130
+        "alignedMs": 110
       },
       {
         "word": "من",
@@ -128,7 +188,7 @@
     "providerMedianAbsMs": 163,
     "alignedMedianAbsMs": 130,
     "providerMeanSignedMs": -155,
-    "alignedMeanSignedMs": 141
+    "alignedMeanSignedMs": 139
   },
   "caveats": [
     "one synthetic single-voice narration, 120 words, 8 acoustic anchors",
