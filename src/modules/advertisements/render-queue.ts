@@ -253,7 +253,7 @@ export const renderService = {
                 outputSet[`output.verification.${key}`] = output.verification[key];
             }
         }
-        for (const key of ['posterUrl', 'publicId', 'posterPublicId', 'thumbnailCardUrl'] as const) {
+        for (const key of ['posterUrl', 'publicId', 'posterPublicId', 'thumbnailCardUrl', 'drawnWith', 'drawFallbackReason'] as const) {
             if (output[key] !== undefined) outputSet[`output.${key}`] = output[key];
         }
         const job = await AdvertisementRenderJob.findOneAndUpdate(
@@ -293,6 +293,9 @@ export const renderService = {
                     lastRenderedAt: new Date(),
                     latestRenderJobId: job._id,
                     renderStale: false,
+                    // What actually drew this file, so the ad and the panel can say it.
+                    ...(output.drawnWith ? { drawnWith: output.drawnWith } : {}),
+                    ...(output.drawFallbackReason ? { drawFallbackReason: output.drawFallbackReason } : {}),
                 },
             }
         );
