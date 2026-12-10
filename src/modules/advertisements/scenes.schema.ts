@@ -57,7 +57,14 @@ export const isClipUrl = (value: string): boolean => {
 export const SCENE_SECTIONS = ['القصة', 'المشكلة', 'السبب', 'الحل', 'إزاي تستخدمه', 'المقارنة', 'الخلاصة'] as const;
 
 export const SCENE_MIN_SECONDS = 3;
-export const SCENE_MAX_SECONDS = 20;
+/**
+ * The longest a scene may run. Twenty was a guess from the short explainer ads, and it is shorter
+ * than a real beat: on the 346s Chernobyl ad the first scene is 21.589s of narration, so the whole
+ * plan failed validation, the preparation was thrown away and the render drew the un-synced plan
+ * while the log said only "not drawable". A ceiling that refuses plans that were legitimately
+ * planned is worse than a loose one; 30s still catches a scene that swallowed a section.
+ */
+export const SCENE_MAX_SECONDS = 30;
 export const MAX_SCENES = 40;
 export const MAX_SCENE_WORDS = 80;
 export const MAX_COMPONENTS_PER_SCENE = 2;
