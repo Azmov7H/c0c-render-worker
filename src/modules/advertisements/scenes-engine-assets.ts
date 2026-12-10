@@ -362,16 +362,14 @@ C.kinetic = (props, ctx) => {
   };
   const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
   let kickEl = null;
-  const span_live = props.words.map(() => 0);
-  const mkPlaced = props.words.map(() => false);
   const spans = props.words.map((w, i) => {
     const marked = withMarker && i === markerIndex;
     const s = el('span', 'kw' + (w.accent ? ' acc' : '') + (marked ? ' mkd' : ''), box, { fontSize: px + 'px' });
     // The word's entrance lives on this inner box, not on the span, so the kicker above it can stay
     // put while the word hands over: opacity on the span would have taken the label with it.
     const win = el('i', 'kwin', s);
-    // The kicker lives in the row, not in a word: a word that has not spoken yet holds no space, and a
-    // hidden span would take the label with it. Its position comes from the visible spans each seek.
+    // The kicker lives in the row, not in a word: it names the phrase, so it must outlive any one word's
+    // entrance. Its position comes from the row's own start edge each seek.
     if (i === 0 && props.kicker) { kickEl = el('span', 'kick', box); kickEl.textContent = props.kicker; kickEl.style.fontSize = kickSize + 'px'; kickEl.style.bottom = Math.round(px * 1.14) + 'px'; }
     // The marker sits inside the word's own box, so its width is the measured word and never a
     // percentage of the frame. Its tilt comes from a hash of the word index and never Math.random:
@@ -385,6 +383,12 @@ C.kinetic = (props, ctx) => {
   // whole phrase the way the reference does, and a three-word line ends as three words rather than
   // one. The row is fitted to the full phrase at load (fitAll measures every word, spoken or not), so
   // it shrinks to the longest the phrase ever gets and never overflows as the words arrive.
+  //
+  // The row is also reserved at that width: an unspoken word is hidden with visibility, not with
+  // display, so it holds its place from the first frame. Hiding it with display collapsed the row to
+  // the spoken words, and the flex centring re-centred the line on every arrival - which slid the
+  // words already on screen sideways on each beat. Reserved, the only thing that moves is the word
+  // arriving.
   spans.forEach((span) => { span.out = null; });
   return { el: box, fitRow: true, update(u) { spans.forEach(({ s, win, mk, at, out, text }, i) => {
     // Measured on the first update, when the embedded face is loaded: metrics taken before it loads
@@ -397,7 +401,6 @@ C.kinetic = (props, ctx) => {
         mk.style.top = Math.round(ink.top) + 'px';
         mk.style.bottom = 'auto';
         mk.style.height = ink.height + 'px';
-        mkPlaced[i] = true;
       }
     }
     const p = ramp(u, at - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26);
@@ -406,25 +409,21 @@ C.kinetic = (props, ctx) => {
     win.style.opacity = live; win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 8 + q * 6).toFixed(2) + 'px)';
     // The stroke is drawn on the accent word's own cue, 0.35s, and stops at the word's box edge.
     if (mk) mk.style.setProperty('--mk', eOut(ramp(u, at + 0.06, 0.35)).toFixed(3));
-    // A word that has not spoken yet must not hold space, or a single word sits in the left third of
-    // the frame with the rest of the row empty. Hidden, the row collapses to what is on screen and the
-    // flex centring centres that.
-    span_live[i] = live;
-    s.style.display = live > 0.02 ? '' : 'none';
+    // An unspoken word keeps its space and stays out of sight: the row is the phrase's final width
+    // from the first frame, so the words already spoken never move when the next one arrives.
+    s.style.visibility = live > 0.02 ? 'visible' : 'hidden';
   });
     if (kickEl) {
       kickEl.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3);
-      // Pin the label to the visible block's start edge. Layout geometry, not client rects: a word
-      // that is still scaling in has a transformed rect, and the label must sit where the word will
-      // come to rest, not where its first frame happens to be.
-      const live = spans.map((sp, i) => (span_live[i] > 0.02 ? sp.s : null)).filter(Boolean);
-      if (live.length) {
-        const edge = DIR === 1
-          ? Math.max(...live.map((s2) => s2.offsetLeft + s2.offsetWidth))
-          : Math.min(...live.map((s2) => s2.offsetLeft));
-        if (DIR === 1) { kickEl.style.right = Math.round(box.clientWidth - edge) + 'px'; kickEl.style.left = 'auto'; }
-        else { kickEl.style.left = Math.round(edge) + 'px'; kickEl.style.right = 'auto'; }
-      }
+      // Pin the label to the phrase's start edge. Layout geometry, not client rects: a word that is
+      // still scaling in has a transformed rect, and the label must sit where the word will come to
+      // rest, not where its first frame happens to be. The edge comes from the whole row, not from
+      // the words spoken so far, so the label does not walk as the phrase builds.
+      const edge = DIR === 1
+        ? Math.max(...spans.map((sp) => sp.s.offsetLeft + sp.s.offsetWidth))
+        : Math.min(...spans.map((sp) => sp.s.offsetLeft));
+      if (DIR === 1) { kickEl.style.right = Math.round(box.clientWidth - edge) + 'px'; kickEl.style.left = 'auto'; }
+      else { kickEl.style.left = Math.round(edge) + 'px'; kickEl.style.right = 'auto'; }
     }
   } };
 };
