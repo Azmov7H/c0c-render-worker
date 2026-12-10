@@ -1,0 +1,59 @@
+name: Align one advertisement's narration
+
+# Times one uploaded voice-over with the same aligner a render uses, and writes the measured word
+# timings onto that advertisement. It exists because the render guard refuses an uploaded voice-over
+# with no word timings and the product's own analysis cannot produce them. Remove it once alignment
+# runs at upload, which is the durable fix.
+#
+# It runs only when the push subject starts with "timings:", and it writes nothing unless
+# ALIGN_WRITE is 1.
+on:
+  push:
+    branches: [feat/alignment-model]
+
+permissions: {}
+
+jobs:
+  timings:
+    if: startsWith(github.event.head_commit.message, 'timings:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      NODE_ENV: production
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      ALIGN_MODEL_CACHE: ${{ github.workspace }}/.align-model-cache
+      ALIGN_PROJECT_TITLE: 'Next js'
+      ALIGN_AD_ID: ''
+      ALIGN_WRITE: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Deliberately the same key the bench writes: same weights, and a second key would mean a
+      # second 467 MB entry plus a cold fill. Change it if the dtype or the model ever changes.
+      - name: Restore the alignment model cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.align-model-cache
+          key: align-model-medium-q8-v1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # The aligner imports @huggingface/transformers, which is not a dependency of this repository
+      # yet; the bench installs it the same way. Alignment at upload should make it one.
+      - name: Install the alignment runtime
+        run: npm i --no-save @huggingface/transformers@4.3.2 --no-audit --no-fund
+      - name: Build
+        run: pnpm build
+      - name: ffmpeg
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Time the narration
+        run: node scripts/align-ad-timings.mjs
