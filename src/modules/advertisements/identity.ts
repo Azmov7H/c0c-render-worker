@@ -408,13 +408,29 @@ const themePasses = (identity: Identity): boolean => {
 
 
 /**
+ * The display family a stored typeface choice draws with.
+ *
+ * It lives here, in an engine file both repositories carry, rather than beside the API's list of
+ * choices: the worker draws the document and must resolve the same family without reaching for
+ * anything the API owns. Null and 'default' are today's face.
+ */
+export const typefaceFamily = (typeface?: string | null): 'Noto Sans Arabic' | 'Tajawal' =>
+    typeface === 'tajawal' ? 'Tajawal' : 'Noto Sans Arabic';
+
+/**
  * The scene theme a project's identity implies.
  *
  * The scenes engine draws every colour from theme tokens, so this is the seam where a project's own
- * palette reaches the pixels. The fonts stay the two faces the engine embeds: Noto Sans Arabic is the
- * only Arabic-capable one, so a derived identity varies colour, never a typeface it cannot draw.
+ * palette reaches the pixels. The palette is always derived; the display face is the one thing a
+ * person chooses, and it can only be a family the engine embeds, so a choice can never fall back to
+ * whatever fontconfig substitutes. Null or 'default' keeps today's face.
  */
-export const themeFromIdentity = (identity: Identity, name?: string, preset?: 'paper'): ThemeTokens => ({
+export const themeFromIdentity = (
+    identity: Identity,
+    name?: string,
+    preset?: 'paper',
+    typeface?: string | null
+): ThemeTokens => ({
     ...(preset ? { preset } : {}),
     name: (name ?? `derived-${identity.brand}`).slice(0, 40),
     background: identity.palette.background,
@@ -425,7 +441,7 @@ export const themeFromIdentity = (identity: Identity, name?: string, preset?: 'p
     danger: identity.palette.danger,
     text: identity.palette.text,
     textMuted: identity.palette.muted,
-    displayFont: 'Noto Sans Arabic',
+    displayFont: typefaceFamily(typeface),
     monoFont: 'DejaVu Sans Mono',
     printFont: 'Amiri',
     typeFont: 'Kawkab Mono',
