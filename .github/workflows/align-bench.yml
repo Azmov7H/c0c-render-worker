@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/.model-cache
-          key: align-model-medium-v1
+          key: align-model-medium-q8-v1
       - name: Report whether the cache hit
         run: echo "CACHE ${{ steps.cache.outputs.cache-hit == 'true' && 'hit' || 'miss' }}"
       - name: Install and build
