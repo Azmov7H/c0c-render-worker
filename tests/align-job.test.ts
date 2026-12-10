@@ -129,3 +129,34 @@ describe('the narration the job reads', () => {
         expect(() => readWav(path)).toThrow(/RIFF/);
     });
 });
+
+describe('whether the model cache is really a cache', () => {
+    const cache = () => mkdtempSync(join(tmpdir(), 'align-cache-'));
+    const modelDir = (root: string) => join(root, ALIGNMENT_MODELS.medium);
+
+    it('is a miss when the model directory does not exist', () => {
+        expect(modelIsCached(cache(), 'medium')).toBe(false);
+    });
+
+    it('is a miss when the directory exists but the weights do not', () => {
+        const root = cache();
+        mkdirSync(join(modelDir(root), 'onnx'), { recursive: true });
+        writeFileSync(join(modelDir(root), 'config.json'), '{}');
+        // An interrupted download leaves exactly this behind. It used to read as a hit.
+        expect(modelIsCached(root, 'medium')).toBe(false);
+    });
+
+    it('is a hit once the weights are on disk, at any depth the layout uses', () => {
+        const root = cache();
+        mkdirSync(join(modelDir(root), 'onnx'), { recursive: true });
+        writeFileSync(join(modelDir(root), 'onnx', 'encoder_model_quantized.onnx'), 'weights');
+        expect(modelIsCached(root, 'medium')).toBe(true);
+    });
+
+    it('does not mistake one model for another', () => {
+        const root = cache();
+        mkdirSync(join(modelDir(root), 'onnx'), { recursive: true });
+        writeFileSync(join(modelDir(root), 'onnx', 'encoder_model_quantized.onnx'), 'weights');
+        expect(modelIsCached(root, 'small')).toBe(false);
+    });
+});

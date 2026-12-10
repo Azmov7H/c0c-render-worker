@@ -18,7 +18,7 @@ const failing = (fail: Record<string, Error | 'hang'>) => {
         const outcome = fail[request.modelId];
         if (outcome === 'hang') return new Promise<never>(() => undefined);
         if (outcome) throw outcome;
-        return words(`heard by ${request.modelId}`);
+        return { words: words(`heard by ${request.modelId}`), counters: { loadMs: 5, decodeMs: 50, windows: 1, failedWindows: 0 } };
     };
     return { transcribe, asked };
 };
@@ -95,5 +95,50 @@ describe('classifying what went wrong', () => {
         expect(classifyTranscriptionFailure(new Error('took longer than its budget'))).toBe('budget');
         expect(classifyTranscriptionFailure(new Error('Could not locate file'))).toBe('load');
         expect(classifyTranscriptionFailure('fetch failed')).toBe('load');
+    });
+});
+
+describe('what a run records about its own attempts', () => {
+    it('reports each attempt separately, so a fallback is two rows and not one sum', async () => {
+        const { transcribe } = failing({ medium: new Error('out of memory') });
+        const result = await transcribeForAlignment({ audioPath: 'a.wav', transcribe, budgetMs: 1000 });
+        expect(result.model).toBe('small');
+        expect(result.attempts).toEqual([
+            { model: 'medium', loadMs: 0, decodeMs: 0, windows: 0, failedWindows: 0, failure: 'memory' },
+            { model: 'small', loadMs: 5, decodeMs: 50, windows: 1, failedWindows: 0 },
+        ]);
+    });
+
+    it('treats a decode that heard nothing as a failure that falls back, not as success with a zero', async () => {
+        const asked: string[] = [];
+        const transcribe = async (request: { modelId: string }) => {
+            asked.push(request.modelId);
+            return {
+                words: request.modelId === 'medium' ? [] : words('heard by small'),
+                counters: { loadMs: 1, decodeMs: 2, windows: 3, failedWindows: 3 },
+            };
+        };
+        const result = await transcribeForAlignment({ audioPath: 'a.wav', transcribe, budgetMs: 1000 });
+        expect(asked).toEqual(['medium', 'small']);
+        expect(result.model).toBe('small');
+        expect(result.fallbackReason).toContain('no words');
+        expect(result.attempts[0]).toMatchObject({ model: 'medium', failure: 'silent' });
+    });
+
+    it('fails by name when both models hear nothing', async () => {
+        const transcribe = async () => ({ words: [], counters: { loadMs: 0, decodeMs: 0, windows: 2, failedWindows: 2 } });
+        await expect(transcribeForAlignment({ audioPath: 'a.wav', transcribe, budgetMs: 1000 })).rejects.toThrow(/no words/);
+    });
+
+    it('tells the decode when its budget runs out, so it can stop between windows', async () => {
+        let seen: number | undefined;
+        const transcribe = async (request: { deadlineAt: number }) => {
+            seen = request.deadlineAt;
+            return { words: words('heard') };
+        };
+        const before = Date.now();
+        await transcribeForAlignment({ audioPath: 'a.wav', transcribe, budgetMs: 5000 });
+        expect(seen).toBeGreaterThanOrEqual(before + 4990);
+        expect(seen).toBeLessThanOrEqual(Date.now() + 5000);
     });
 });

@@ -10,11 +10,19 @@
  * measured on: 96.68% coverage with gap adoption on medium, 91.14% on small. More overlap measured
  * worse and is not offered here.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { alignScriptToTranscript, type ScriptAlignment, type TranscriptWord } from './script-align';
-import { ALIGNMENT_MODELS, transcribeForAlignment, type AlignmentModelId } from './transcribe';
+import {
+    ALIGNMENT_MODELS,
+    TranscriptionUnavailable,
+    transcribeForAlignment,
+    type AlignmentModelId,
+    type TranscriptionAttempt,
+    type TranscriptionCounters,
+    type TranscriptionOutcome,
+} from './transcribe';
 
 /** The window and overlap the measured arms used. Changing either invalidates the numbers. */
 export const WINDOW_SEC = 30;
@@ -115,9 +123,35 @@ export const readWavSamples = (path: string): { samples: Float32Array; durationS
     return { samples: resampleTo16k(wav.samples, wav.sampleRate), durationSec: wav.durationSec };
 };
 
-/** Whether the model is already on disk, which is what decides a cache hit from a miss. */
-export const modelIsCached = (cacheDir: string, modelId: AlignmentModelId): boolean =>
-    existsSync(join(cacheDir, ALIGNMENT_MODELS[modelId]));
+/**
+ * Whether the model's weights are already on disk, which is what decides a cache hit from a miss.
+ *
+ * Not the directory: a download that was interrupted leaves the directory behind with half its
+ * files, and reporting that as a hit promises a saving that will not happen. The weights are the
+ * thing the run cannot proceed without, so they are the thing that is checked.
+ */
+export const modelIsCached = (cacheDir: string, modelId: AlignmentModelId): boolean => {
+    const dir = join(cacheDir, ALIGNMENT_MODELS[modelId]);
+    if (!existsSync(dir)) return false;
+    const pending = [dir];
+    while (pending.length > 0) {
+        const current = pending.pop() as string;
+        let entries;
+        try {
+            entries = readdirSync(current, { withFileTypes: true });
+        } catch {
+            return false;
+        }
+        for (const entry of entries) {
+            if (entry.isDirectory()) {
+                pending.push(join(current, entry.name));
+            } else if (entry.name.endsWith('.onnx')) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
 
 export interface AlignmentJobResult {
     alignment: ScriptAlignment;
@@ -131,6 +165,8 @@ export interface AlignmentJobResult {
     peakRssMb: number;
     windows: number;
     failedWindows: number;
+    /** One entry per model attempt, so a fallback run shows what each attempt cost. */
+    attempts: TranscriptionAttempt[];
 }
 
 /**
@@ -174,12 +210,11 @@ export const runAlignmentJob = async (options: {
     const rate = TARGET_RATE;
     const ratePerSec = options.scriptWords.length / durationSec;
 
-    let loadMs = 0;
-    let decodeMs = 0;
-    let windows = 0;
-    let failedWindows = 0;
-
-    const transcribe = async (request: { modelId: AlignmentModelId; model: string }): Promise<TranscriptWord[]> => {
+    const transcribe = async (request: {
+        modelId: AlignmentModelId;
+        model: string;
+        deadlineAt: number;
+    }): Promise<TranscriptionOutcome> => {
         // A runtime import of a package the render path installs but the unit tests do not: the name
         // is held in a variable so the type checker does not resolve it at build time.
         const transformers = '@huggingface/transformers';
@@ -188,6 +223,9 @@ export const runAlignmentJob = async (options: {
             pipeline: (task: string, model: string, options?: Record<string, unknown>) => Promise<unknown>;
         };
         env.cacheDir = options.cacheDir;
+        // Counters belong to this attempt alone. A fallback run used to report the sum of both
+        // decodes against the model that finished, which hid exactly the case worth looking at.
+        const counters: TranscriptionCounters = { loadMs: 0, decodeMs: 0, windows: 0, failedWindows: 0 };
         const loadStart = Date.now();
         // q8 is the dtype the accuracy and cost numbers were measured with: the same weights, a
         // quarter of the memory, and the only reason medium fits a runner at all.
@@ -195,7 +233,7 @@ export const runAlignmentJob = async (options: {
             audio: Float32Array,
             options: Record<string, unknown>
         ) => Promise<DecodeOutput>;
-        loadMs += Date.now() - loadStart;
+        counters.loadMs = Date.now() - loadStart;
 
         const decodeWindow = async (fromSec: number, durSec: number) => {
             const a = Math.max(0, Math.floor(fromSec * rate));
@@ -208,7 +246,7 @@ export const runAlignmentJob = async (options: {
                 language: 'ar',
                 task: 'transcribe',
             });
-            decodeMs += Date.now() - at;
+            counters.decodeMs += Date.now() - at;
             return (out.chunks ?? []).map((chunk) => ({
                 text: String(chunk.text),
                 startSec: fromSec + chunk.timestamp[0],
@@ -219,32 +257,45 @@ export const runAlignmentJob = async (options: {
         const kept: TranscriptWord[] = [];
         const step = WINDOW_SEC - OVERLAP_SEC;
         for (let start = 0; start < durationSec; start += step) {
+            // The budget is checked here, between windows, because this is the only point where the
+            // decode can stop cleanly: an abandoned attempt stops within one window instead of
+            // decoding on beside the model that replaced it and doubling the memory it was meant
+            // to save.
+            if (Date.now() > request.deadlineAt) {
+                throw new TranscriptionUnavailable('budget', `${request.modelId} transcription stopped at its budget`);
+            }
             const dur = Math.min(WINDOW_SEC, durationSec - start);
-            windows += 1;
+            counters.windows += 1;
             const heard = await decodeWindow(start, dur);
             // A window whose word count is nowhere near the script's own rate is a decode failure,
             // not a fast speaker: it is counted and dropped rather than aligned against.
             const expected = ratePerSec * dur;
             if (heard.length < expected * 0.35 || heard.length > expected * 2.2) {
-                failedWindows += 1;
+                counters.failedWindows += 1;
                 continue;
             }
             kept.push(...heard);
         }
         kept.sort((a, b) => a.startSec - b.startSec);
         // The overlap duplicates the words that straddle a window edge.
-        return kept.filter((word, index) => {
+        const words = kept.filter((word, index) => {
             const previous = kept[index - 1];
             return !(previous && previous.text.trim() === word.text.trim() && Math.abs(word.startSec - previous.startSec) < 0.4);
         });
+        return { words, counters };
     };
 
     const transcription = await transcribeForAlignment({
         audioPath: options.audioPath,
-        transcribe: transcribe as never,
+        transcribe,
         model: options.model,
         budgetMs: options.budgetMs,
     });
+    // Totals across attempts, for the one-line summary; the split lives in `attempts`.
+    const loadMs = transcription.attempts.reduce((sum, attempt) => sum + attempt.loadMs, 0);
+    const decodeMs = transcription.attempts.reduce((sum, attempt) => sum + attempt.decodeMs, 0);
+    const windows = transcription.attempts.reduce((sum, attempt) => sum + attempt.windows, 0);
+    const failedWindows = transcription.attempts.reduce((sum, attempt) => sum + attempt.failedWindows, 0);
     const alignment = alignScriptToTranscript(options.scriptWords, transcription.words, durationSec);
     return {
         alignment,
@@ -258,5 +309,6 @@ export const runAlignmentJob = async (options: {
         peakRssMb: Math.round(process.resourceUsage().maxRSS / 1024),
         windows,
         failedWindows,
+        attempts: transcription.attempts,
     };
 };

@@ -24,8 +24,8 @@ export const ALIGNMENT_MODELS: Readonly<Record<AlignmentModelId, string>> = {
 
 export const DEFAULT_ALIGNMENT_MODEL: AlignmentModelId = 'medium';
 
-/** Why a model could not be used. Only these three are real production failures. */
-export type TranscriptionFailure = 'load' | 'memory' | 'budget';
+/** Why a model could not be used. Only these four are real production failures. */
+export type TranscriptionFailure = 'load' | 'memory' | 'budget' | 'silent';
 
 export interface TranscriptionRequest {
     audioPath: string;
@@ -33,10 +33,34 @@ export interface TranscriptionRequest {
     /** The model's own id, for a loader that needs the string rather than the name. */
     model: string;
     budgetMs: number;
+    /**
+     * When this attempt must stop, as a wall-clock instant. The decode checks it between windows so
+     * an abandoned attempt actually stops instead of decoding alongside the model that replaced it.
+     */
+    deadlineAt: number;
+}
+
+/** What one attempt cost. Per attempt, so a fallback run reports what each model did, not a sum. */
+export interface TranscriptionCounters {
+    loadMs: number;
+    decodeMs: number;
+    windows: number;
+    failedWindows: number;
+}
+
+export interface TranscriptionOutcome {
+    words: TranscriptWord[];
+    counters?: TranscriptionCounters;
+}
+
+/** One attempt, with the model that made it and, when it failed, what kind of failure it was. */
+export interface TranscriptionAttempt extends TranscriptionCounters {
+    model: AlignmentModelId;
+    failure?: TranscriptionFailure;
 }
 
 /** Loads a model and decodes the file. Injectable so a test can fail it without a download. */
-export type Transcriber = (request: TranscriptionRequest) => Promise<TranscriptWord[]>;
+export type Transcriber = (request: TranscriptionRequest) => Promise<TranscriptionOutcome>;
 
 export interface TranscriptionResult {
     words: TranscriptWord[];
@@ -46,6 +70,8 @@ export interface TranscriptionResult {
     requested?: AlignmentModelId;
     /** Why the requested model was not used, in words a panel can show. */
     fallbackReason?: string;
+    /** Every attempt in order, so the panel can show a fallback run as two attempts, not one blob. */
+    attempts: TranscriptionAttempt[];
 }
 
 /** A model that could not be used, classified by what actually fails in production. */
@@ -65,6 +91,7 @@ const MESSAGES: Readonly<Record<TranscriptionFailure, string>> = {
     load: 'the model could not be downloaded or loaded',
     memory: 'the model ran out of memory',
     budget: 'the model took longer than its step allows',
+    silent: 'the narration produced no words it could use',
 };
 
 /**
@@ -110,21 +137,51 @@ export const transcribeForAlignment = async (options: {
     budgetMs: number;
 }): Promise<TranscriptionResult> => {
     const requested = options.model ?? DEFAULT_ALIGNMENT_MODEL;
-    const run = async (modelId: AlignmentModelId): Promise<TranscriptWord[]> =>
-        withBudget(
-            options.transcribe({
-                audioPath: options.audioPath,
-                modelId,
-                model: ALIGNMENT_MODELS[modelId],
-                budgetMs: options.budgetMs,
-            }),
-            options.budgetMs,
-            `${modelId} transcription`
-        );
+    const attempts: TranscriptionAttempt[] = [];
+    const run = async (modelId: AlignmentModelId): Promise<TranscriptionOutcome> => {
+        const started = Date.now();
+        const record = (failure?: TranscriptionFailure): void => {
+            const counters = outcome?.counters;
+            attempts.push({
+                model: modelId,
+                loadMs: counters?.loadMs ?? 0,
+                decodeMs: counters?.decodeMs ?? 0,
+                windows: counters?.windows ?? 0,
+                failedWindows: counters?.failedWindows ?? 0,
+                ...(failure ? { failure } : {}),
+            });
+        };
+        let outcome: TranscriptionOutcome | undefined;
+        try {
+            outcome = await withBudget(
+                options.transcribe({
+                    audioPath: options.audioPath,
+                    modelId,
+                    model: ALIGNMENT_MODELS[modelId],
+                    budgetMs: options.budgetMs,
+                    deadlineAt: started + options.budgetMs,
+                }),
+                options.budgetMs,
+                `${modelId} transcription`
+            );
+        } catch (error) {
+            record(classifyTranscriptionFailure(error));
+            throw error;
+        }
+        // Nothing heard is a failure, not a success with a zero on it: an empty decode would
+        // otherwise be aligned into a fully interpolated timeline that looks like a finished render.
+        if (outcome.words.length === 0) {
+            const silent = new TranscriptionUnavailable('silent', `${modelId} heard no words`);
+            record('silent');
+            throw silent;
+        }
+        record();
+        return outcome;
+    };
 
     try {
-        const words = await run(requested);
-        return { words, model: requested };
+        const outcome = await run(requested);
+        return { words: outcome.words, model: requested, attempts };
     } catch (error) {
         const failure = classifyTranscriptionFailure(error);
         const reason = `${requested}: ${MESSAGES[failure]}`;
@@ -132,8 +189,8 @@ export const transcribeForAlignment = async (options: {
             throw new TranscriptionUnavailable(failure, `Alignment transcription failed (${reason})`);
         }
         try {
-            const words = await run('small');
-            return { words, model: 'small', requested, fallbackReason: reason };
+            const outcome = await run('small');
+            return { words: outcome.words, model: 'small', requested, fallbackReason: reason, attempts };
         } catch (fallbackError) {
             const fallbackFailure = classifyTranscriptionFailure(fallbackError);
             throw new TranscriptionUnavailable(
