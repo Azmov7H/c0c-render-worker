@@ -1,0 +1,45 @@
+name: Alignment model bench
+
+# Measures what one alignment costs on the real runner: model download, decode, peak memory, and
+# whether the model cache survives between runs. Runs the job twice in one job so the second call
+# reports a warm cache, and twice more across runs (a later push or dispatch) to prove persistence.
+on:
+  push:
+    branches: [feat/alignment-model]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      MODEL_CACHE: ${{ github.workspace }}/.model-cache
+      ALIGN_MODEL: medium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the model cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.model-cache
+          key: align-model-medium-v1
+      - name: Report whether the cache hit
+        run: echo "CACHE ${{ steps.cache.outputs.cache-hit == 'true' && 'hit' || 'miss' }}"
+      - name: Install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm i --no-save @huggingface/transformers@4.3.2 --no-audit --no-fund
+          npm run build
+      - name: Cold or warm, run one
+        run: /usr/bin/time -v node scripts/align-bench.mjs 2>&1 | grep -E "BENCH|Maximum resident"
+      - name: Run two, same job
+        run: /usr/bin/time -v node scripts/align-bench.mjs 2>&1 | grep -E "BENCH|Maximum resident"
+      - name: How big is the cache
+        run: du -sh "$MODEL_CACHE" || true
