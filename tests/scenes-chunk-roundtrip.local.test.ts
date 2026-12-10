@@ -153,6 +153,9 @@ describe.skipIf(!process.env.RENDER_QA)('chunked animation: chunks, merge hook, 
         const finished = await AdvertisementProject.findById(ad._id).lean();
         expect(finished?.status).toBe('completed');
         expect(finished?.mp4Url).toBe(url);
+        // The panel's claim about what drew the video has to hold on the worker path and the merge.
+        expect(finished?.drawnWith).toBe('scenes');
+        expect(merged!.output!.drawnWith).toBe('scenes');
         if (branded) {
             vi.unstubAllGlobals();
             const log = execFileSync('sh', ['-c', 'ffmpeg -hide_banner -i /tmp/roundtrip.mp4 -af silencedetect=noise=-40dB:d=0.1 -vn -f null - 2>&1 || true']).toString();

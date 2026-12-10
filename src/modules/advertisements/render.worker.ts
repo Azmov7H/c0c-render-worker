@@ -47,7 +47,7 @@ import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
-import { assertDistinctChunkIndexes, scenesMergePlan } from './merge-window';
+import { assertDistinctChunkIndexes, mergedDrawnWith, scenesMergePlan } from './merge-window';
 import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
@@ -665,6 +665,12 @@ const executeMergeJob = async (
         const completed = await renderService.complete(jobId, {
             mp4Url: video.secureUrl,
             posterUrl: done[0]?.output?.posterUrl,
+            // The merge has no document of its own: it reports what its chunks drew. A chunk that fell
+            // back to the motion composition makes the whole video a motion video, and its reason is kept.
+            ...mergedDrawnWith(
+                done.map((chunkJob) => chunkJob.output as { drawnWith?: 'motion' | 'scenes'; drawFallbackReason?: string } | undefined),
+                Boolean(scenesPlan)
+            ),
             publicId: video.publicId,
             sizeBytes: videoBuffer.length,
             durationSec: verified.durationSec,
@@ -802,10 +808,15 @@ export const executeRenderJob = async (
             motionTotalDurationSec: motion.totalDurationSec,
             introSec: identity && introEligible ? 2.4 : 0,
         });
-        if (chunk && !chunkScenes && job.config.videoStyle && job.config.videoStyle !== 'images') {
-            logger.warn(
-                `render job ${jobId}: chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad carries no scenes window of its own, so it draws the motion composition`
-            );
+        // A chunk forced onto the motion composition because it carries no window of its own is a
+        // fallback too: the choice above never sees it, so its reason is made here and reported with
+        // the render, or the ad asked for animation, got the composition and was told nothing.
+        const forcedMotionReason =
+            chunk && !chunkScenes && job.config.videoStyle && job.config.videoStyle !== 'images'
+                ? `chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad carries no scenes window of its own`
+                : undefined;
+        if (forcedMotionReason) {
+            logger.warn(`render job ${jobId}: ${forcedMotionReason}, so it draws the motion composition`);
         }
         // The log comes from the same value that decides what is drawn, so the line and the pixels
         // can never disagree.
@@ -1005,11 +1016,19 @@ export const executeRenderJob = async (
             totalFrames,
         });
 
+        // Boundaries come from the document that was drawn, as the merge's do: a scenes render
+        // validates its black-frame boundaries against its own scenes, not the motion composition.
         const sceneBoundarySec: number[] = [];
-        let elapsed = introSec;
-        for (const scene of motion.scenes.slice(0, -1)) {
-            elapsed += scene.durationSec;
-            if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+        if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
+            for (const scene of renderDocument.scenes.scenes.slice(0, -1)) {
+                if (scene.end > 0 && scene.end < totalSec) sceneBoundarySec.push(scene.end);
+            }
+        } else {
+            let elapsed = introSec;
+            for (const scene of motion.scenes.slice(0, -1)) {
+                elapsed += scene.durationSec;
+                if (elapsed > 0 && elapsed < totalSec) sceneBoundarySec.push(elapsed);
+            }
         }
         const validationOptions = {
             expectedWidth: job.config.width,
@@ -1141,6 +1160,10 @@ export const executeRenderJob = async (
                 publicId: video.publicId,
                 posterPublicId: posterUpload?.publicId,
                 thumbnailCardUrl: cardUpload?.secureUrl,
+                drawnWith: renderDocument.kind,
+                ...((renderDocument.fallbackReason ?? forcedMotionReason)
+                    ? { drawFallbackReason: (renderDocument.fallbackReason ?? forcedMotionReason) as string }
+                    : {}),
                 sizeBytes: videoBuffer.length,
                 durationSec: verified.durationSec,
                 width: verified.width,
