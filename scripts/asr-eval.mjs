@@ -12,20 +12,19 @@
  * own word rate before it is accepted, and a window that fails is retried at shifted offsets before
  * being reported as a gap.
  */
-import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { pipeline } from '@huggingface/transformers';
 import { alignScriptToTranscript } from '../dist/modules/audio/script-align.js';
 
-const FLAC = 'fixtures/asr/narration16k.flac';
-const WAV = '/tmp/narration16k.wav';
+const WAV = 'fixtures/asr/narration16k.wav';
 const SCRIPT = JSON.parse(readFileSync('fixtures/asr/script.json', 'utf8'));
 const TOTAL = SCRIPT.durationSec;
 const RATE = SCRIPT.words.length / TOTAL;
 const WIN = 30, OVERLAP = 2, STEP = WIN - OVERLAP;
 const MODEL = process.env.ASR_MODEL ?? 'Xenova/whisper-small';
 
-execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', FLAC, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', WAV]);
+// The WAV is committed at the model's own rate, so nothing here needs ffmpeg: the runner image
+// does not carry it, and a decode step is not worth a dependency for one fixture.
 const buf = readFileSync(WAV);
 const pcm = new Int16Array(buf.buffer, buf.byteOffset + 44, (buf.length - 44) / 2);
 const rate = 16000;
