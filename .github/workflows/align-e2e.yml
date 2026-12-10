@@ -35,7 +35,9 @@ jobs:
       CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
       CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
       ALIGN_MODEL_CACHE: ${{ github.workspace }}/.align-model-cache
-      # The advertisement's queued job id, written here when the fixture exists.
+      # The fixture advertisement, written here when it exists. The script takes its newest queued
+      # job, so a re-run after a failed attempt measures the retry rather than a stale id.
+      ALIGN_E2E_AD_ID: '6b18032cc5846900e677287a'
       ALIGN_E2E_JOB_ID: ''
     steps:
       - uses: actions/checkout@v4
