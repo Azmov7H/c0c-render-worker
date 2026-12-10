@@ -339,20 +339,26 @@ C.kinetic = (props, ctx) => {
   // a final ه tail or the dots of a medial ي hang below the baseline, and the line box bottom is not
   // the ink bottom. So the band is placed from the word's own ink box, measured with the same face at
   // the same size, rather than from an em offset that happens to suit one word and cut another.
-  const mkInkBox = (node, text, size) => {
-    const c = (C.__mkCtx = C.__mkCtx || document.createElement('canvas').getContext('2d'));
-    // The element's own computed font, not a hardcoded face: the day the display type changes, the
-    // band has to be measured with the face that actually drew the word.
-    const cs = getComputedStyle(node);
-    c.font = (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || '400') + ' ' + size + 'px ' + (cs.fontFamily || 'serif');
-    const m = c.measureText(text);
-    const fbA = m.fontBoundingBoxAscent;
-    const fbD = m.fontBoundingBoxDescent;
-    if (!fbA || typeof m.actualBoundingBoxDescent !== 'number') return null;
-    const baseline = (size * 1.1 - (fbA + fbD)) / 2 + fbA;
+  const mkInkBox = (node, size) => {
+    // Read the baseline, do not compute it. A zero-height inline-block sits with its bottom margin
+    // edge on the baseline, so its rect bottom is where the type actually sits in this element - with
+    // whatever face is loaded at this moment. A baseline derived from font metrics is arithmetic
+    // about a face that may not be the one on screen, and it put this band under the word twice.
+    const probe = document.createElement('span');
+    probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+    node.parentNode.insertBefore(probe, node);
+    const probeBottom = probe.getBoundingClientRect().bottom;
+    probe.remove();
+    const host = node.parentElement;
+    const box = host.getBoundingClientRect();
+    if (!box.height) return null;
+    // The row is fitted with a transform, so a screen pixel is not a local one: divide by the scale
+    // the element is actually drawn at before writing a local top.
+    const scale = host.offsetWidth ? box.width / host.offsetWidth : 1;
+    const baseline = (probeBottom - box.top) / (scale || 1);
     // A swipe, not a sticky note: about a third of the fitted size tall, crossing the lower third of
     // the letter bodies with the word drawn on top, so the ink and its descenders sit on the stroke.
-    return { top: baseline - size * 0.10, height: Math.round(size * 0.30) };
+    return { top: baseline - size * 0.18, height: Math.round(size * 0.30) };
   };
   const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
   let kickEl = null;
@@ -381,8 +387,10 @@ C.kinetic = (props, ctx) => {
   return { el: box, fitRow: true, update(u) { spans.forEach(({ s, win, mk, at, out, text }, i) => {
     // Measured on the first update, when the embedded face is loaded: metrics taken before it loads
     // describe the fallback face and would put the band in the wrong place.
-    if (mk && !mkPlaced[i]) {
-      const ink = mkInkBox(win.querySelector('.kwt') || win, text, px);
+    // Re-measured every update, not latched on the first one: the face can load after the first
+    // seek, and a band placed against the fallback face stays wrong for the rest of the render.
+    if (mk) {
+      const ink = mkInkBox(win.querySelector('.kwt') || win, px);
       if (ink) {
         mk.style.top = Math.round(ink.top) + 'px';
         mk.style.bottom = 'auto';
