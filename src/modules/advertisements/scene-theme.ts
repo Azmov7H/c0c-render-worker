@@ -212,6 +212,10 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
                   '--cap-shadow': `0 .12em .6em ${mix(bg, t.text, 0.18)}, inset 0 0 0 1px ${mix(capBg, t.text, 0.12)}`,
               }
             : {}),
+        // The named look, if the project chose one. The engine reads it to know what it is drawing
+        // (a highlighter stroke belongs to `paper`), so it travels with the palette rather than in a
+        // second copy of the theme that could drift from this one.
+        '--look': (t as { preset?: string }).preset ?? '',
         '--bg': bg,
         '--surface': sf,
         '--surface-raised': t.surfaceRaised,

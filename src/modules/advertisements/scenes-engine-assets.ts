@@ -317,12 +317,19 @@ function fitCaps() { const avail = (root.clientWidth || W) - 2 * 40 - 2 * 30; le
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
 
+/* The look the project was drawn in, read once from the theme the page carries. The paper look is a
+   printed sheet, and a highlighter stroke is part of that look rather than a per-scene decision, so
+   the engine draws it on the accent word without the plan asking. Every other look leaves the accent
+   word in its accent colour, which is what every plan before the presets got. */
+const LOOK = (getComputedStyle(document.documentElement).getPropertyValue('--look') || '').trim();
+
 /* ---------- components: build(props, ctx) -> { el, update(u) } ---------- */
 const C = {};
 
 C.kinetic = (props, ctx) => {
   const box = el('div', 'kin', null);
-  const withMarker = props.marker === true;
+  // The plan can still say no on the paper look: an explicit false is how one scene opts out.
+  const withMarker = props.marker === true || (props.marker !== false && LOOK === 'paper');
   const accentIndex = props.words.findIndex((w) => w.accent);
   const markerIndex = accentIndex >= 0 ? accentIndex : props.words.length - 1;
   // A kicker names the subject above the punch line, for as long as the scene runs: it sits in the
