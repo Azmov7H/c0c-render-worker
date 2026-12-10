@@ -152,7 +152,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* A monospace Arabic face gives every glyph the same advance, so the joins open up and the word
    falls apart. Pulling the tracking in closes them without changing the face. */
 .ptext{font-family:var(--font-print);font-size:44px;line-height:1.58;margin:0;font-weight:400;letter-spacing:.02em;word-spacing:.05em;text-shadow:0 0 .8px color-mix(in srgb,var(--ink) 75%,transparent)}
-.ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400}
+.ptext{font-size:42px;line-height:1.5;margin:0;font-weight:400;word-break:normal;overflow-wrap:normal;hyphens:none}
+.ptext .w{display:inline-block;white-space:nowrap}
 .psig{margin-top:18px;font-size:23px;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
@@ -586,8 +587,21 @@ C.paper = (props, ctx) => {
   el('div', 'pmottle', sheet); el('div', 'pgrain', sheet); el('div', 'pcurl', sheet);
   // Ribbon ink: no two characters print at exactly the same weight or height, so the line never
   // reads as a vector fill. Deterministic from the index, so a re-render is identical.
-  const chars = Array.from(props.text).map((ch, i) => { const s = el('span', '', body); s.textContent = ch;
-    s.style.opacity = (0.84 + ((i * 37) % 11) / 11 * 0.16).toFixed(2); s.style.transform = 'translateY(' + ((((i * 53) % 7) - 3) * 0.14).toFixed(2) + 'px)'; return s; });
+  // Each word is one unbreakable unit, so a line can only break between words. Set as bare
+  // characters the browser broke inside a word ("يوا" / "جهوا") and clipped the last one to a stub
+  // at the sheet's edge; Arabic never breaks inside a word.
+  const chars = [];
+  String(props.text).split(/\u0020+/).forEach((token, wi) => {
+    if (!token) return;
+    if (wi > 0) body.appendChild(document.createTextNode(' '));
+    const word = el('span', 'w', body);
+    Array.from(token).forEach((ch) => {
+      const i = chars.length;
+      const s = el('span', '', word); s.textContent = ch;
+      s.style.opacity = (0.84 + ((i * 37) % 11) / 11 * 0.16).toFixed(2); s.style.transform = 'translateY(' + ((((i * 53) % 7) - 3) * 0.14).toFixed(2) + 'px)';
+      chars.push(s);
+    });
+  });
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
   const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
@@ -1037,7 +1051,13 @@ function fitAll() {
       if (c.fitRow) { const box = c.el; const kids = [...box.children].filter((k) => k.classList.contains('kw')); let size = parseFloat(kids[0].style.fontSize); const min = Math.max(24, Math.round(34 * SCALE));
         const gap = Math.round(22 * SCALE); const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.max(min, Math.floor(size * 0.94)); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }
         box.dataset.fitted = size; if (rowW() > SAFE_W + 1) { box.style.flexWrap = 'wrap'; box.style.whiteSpace = 'normal'; } }
-      (c.fit || []).forEach((e) => { let fs = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth + 0.5 && fs > 20) { fs -= 2; e.style.fontSize = fs + 'px'; } });
+      // A block that does not fit shrinks until it does, in both directions: the width check alone
+      // let a wrapped line grow past the bottom of the sheet, and a line that overflows sideways lost
+      // its last letters to the clip.
+      (c.fit || []).forEach((e) => { let fs = parseFloat(getComputedStyle(e).fontSize);
+        const sheet = e.closest('.psheet') || e.parentElement || e;
+        const over = () => Math.max(e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().bottom - 24)));
+        while (over() > 0.5 && fs > 20) { fs -= 2; e.style.fontSize = fs + 'px'; } });
     });
     s.sceneEl.style.display = 'none'; s.sceneEl.style.opacity = 1; });
 }
