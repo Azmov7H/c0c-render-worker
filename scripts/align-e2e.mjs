@@ -39,6 +39,19 @@ const creditsUsed = async () => {
     };
 };
 
+// The usage endpoint reports a running total on some plans and only a percentage on others, so take
+// the delta from whichever of the two it gives. The percentage is two decimals of the plan's credits,
+// which is fine for one render and worth saying out loud rather than reporting a silent null.
+const creditsSpent = (before, after) => {
+    if (before.used !== null && after.used !== null) {
+        return Number((after.used - before.used).toFixed(3));
+    }
+    if (before.usedPercent !== null && after.usedPercent !== null && before.limit) {
+        return Number((((after.usedPercent - before.usedPercent) / 100) * before.limit).toFixed(3));
+    }
+    return null;
+};
+
 // The worker's own connection: the same one the drain opens, so the models behave here as they do
 // there rather than through a second, differently configured client.
 await connectDatabase();
@@ -98,7 +111,7 @@ console.log(
             drawPeakRssMb: Math.round(parentPeakMb),
             creditsBefore: before,
             creditsAfter: after,
-            creditsSpent: before.used !== null && after.used !== null ? Number((after.used - before.used).toFixed(3)) : null,
+            creditsSpent: creditsSpent(before, after),
             output: finished?.output?.mp4Url ?? null,
             durationSec: finished?.output?.durationSec ?? null,
             sizeBytes: finished?.output?.sizeBytes ?? null,
