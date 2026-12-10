@@ -23,6 +23,8 @@ export interface RenderWordTiming {
 export interface RenderAlignment {
     wordTimings: RenderWordTiming[];
     provenance: AlignmentProvenance;
+    /** The share of the script's words placed on measured times: the job records this beside the model. */
+    coverage: number;
 }
 
 /** The words the narration was read from, in order: the script, not the transcript. */
@@ -64,5 +66,5 @@ export const alignNarrationForRender = async (
     // No measured word means no alignment: handing back an interpolated timeline as if it were heard
     // is the failure this whole path exists to avoid.
     if (!wordTimings.length) return null;
-    return { wordTimings, provenance: alignmentProvenance(result) };
+    return { wordTimings, provenance: alignmentProvenance(result), coverage: result.alignment.coverage };
 };

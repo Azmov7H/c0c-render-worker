@@ -48,6 +48,9 @@ describe('alignment ahead of a render', () => {
         expect((asked as { scriptWords: string[] }).scriptWords).toEqual(['one', 'two', 'three']);
         expect(got?.wordTimings).toHaveLength(3);
         expect(got?.provenance).toEqual({ alignmentModel: 'small', alignmentModelReason: 'medium: out of memory' });
+        // The job records this beside the model, so a render whose captions drift can be told from
+        // one that aligned cleanly without reading a log.
+        expect(got?.coverage).toBe(1);
     });
 
     it('never hands back an interpolated timeline as if it had been heard', async () => {

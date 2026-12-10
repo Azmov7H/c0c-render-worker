@@ -181,6 +181,12 @@ export interface IAdvertisementRenderJob extends Document {
          */
         alignmentModel?: 'medium' | 'small';
         alignmentModelReason?: string;
+        /**
+         * The share of the script's words the alignment placed on measured times, as the job measured
+         * it. Stored so a render that completed with captions drifting can be told apart from one that
+         * aligned cleanly without reading a log that has since rolled away.
+         */
+        alignmentCoverage?: number;
         watermark: boolean;
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
@@ -268,6 +274,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             identity: { type: Schema.Types.Mixed },
             alignmentModel: { type: String, enum: ['medium', 'small'] },
             alignmentModelReason: { type: String, maxlength: 500 },
+            alignmentCoverage: { type: Number, min: 0, max: 1 },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
             chunk: {

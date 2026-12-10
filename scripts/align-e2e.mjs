@@ -77,6 +77,7 @@ console.log(
             wallMs: Date.now() - started,
             alignmentModel: finished?.config?.alignmentModel ?? null,
             alignmentModelReason: finished?.config?.alignmentModelReason ?? null,
+            alignmentCoverage: finished?.config?.alignmentCoverage ?? null,
             drawPeakRssMb: Math.round(parentPeakMb),
             creditsBefore: before,
             creditsAfter: after,

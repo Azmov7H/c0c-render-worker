@@ -48,6 +48,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      # Deliberately the same key the bench writes: same weights, and two keys would mean two 467 MB
+      # entries plus a cold fill on whichever ran second. Change the key if the dtype or the model
+      # ever changes, so a hit keeps meaning "the files this job will load are already on disk".
       - name: Restore the alignment model cache
         uses: actions/cache@v4
         with:

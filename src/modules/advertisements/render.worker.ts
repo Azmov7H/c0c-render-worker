@@ -820,11 +820,12 @@ export const executeRenderJob = async (
                     $set: {
                         'config.alignmentModel': aligned.provenance.alignmentModel,
                         'config.alignmentModelReason': aligned.provenance.alignmentModelReason.slice(0, 500),
+                        'config.alignmentCoverage': aligned.coverage,
                     },
                 }
             );
             logger.info(
-                `render job ${jobId}: aligned ${aligned.wordTimings.length} words with ${aligned.provenance.alignmentModel} (${aligned.provenance.alignmentModelReason})`
+                `render job ${jobId}: aligned ${aligned.wordTimings.length} words with ${aligned.provenance.alignmentModel} (${aligned.provenance.alignmentModelReason}), coverage ${(aligned.coverage * 100).toFixed(2)}%`
             );
         }
         // Brand identity: animated background, intro card and progress bar.
