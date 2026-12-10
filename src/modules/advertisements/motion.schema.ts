@@ -497,6 +497,18 @@ export const audioAnalysisSegmentSchema = z.object({
     timingPrecision: z.enum(['word', 'segment', 'scene']),
 });
 
+/**
+ * Where the analysis' word timings came from.
+ *
+ * `provider-words` are the boundaries the speech provider reported as it synthesized, `unit-offsets`
+ * are arithmetic from the units the narration was built out of, and `estimate` is a spread that was
+ * never measured. The distinction exists because an even 0.42s per word was read as a measurement by
+ * everything downstream for a day, and a file went out with its picture three seconds behind the
+ * voice while the numbers looked healthy.
+ */
+export const WORD_TIMING_SOURCES = ['provider-words', 'unit-offsets', 'estimate'] as const;
+export type WordTimingSource = (typeof WORD_TIMING_SOURCES)[number];
+
 export const audioAnalysisSchema = z.object({
     totalDurationSec: z.number().min(0.1),
     durationSource: z.enum(['probe', 'fallback']),
@@ -511,8 +523,18 @@ export const audioAnalysisSchema = z.object({
         )
         .max(5000)
         .optional(),
+    /**
+     * Absent is not neutral. Every analysis written before this field existed carried an even
+     * spread, so an unlabelled analysis is an estimate and `wordTimingSourceOf` says so.
+     */
+    wordTimingSource: z.enum(WORD_TIMING_SOURCES).optional(),
 });
 export type AudioAnalysis = z.infer<typeof audioAnalysisSchema>;
+
+/** The label a consumer must read before it treats word timings as a measurement. */
+export const wordTimingSourceOf = (
+    analysis: { wordTimingSource?: WordTimingSource } | null | undefined
+): WordTimingSource => analysis?.wordTimingSource ?? 'estimate';
 
 /**
  * Parse a composition from storage or an AI response. The caller decides
