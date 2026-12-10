@@ -36,3 +36,20 @@ describe('duplicate chunk indexes', () => {
         expect(() => assertDistinctChunkIndexes([0, 1, 2])).not.toThrow();
     });
 });
+
+import { mergedDrawnWith } from '../src/modules/advertisements/merge-window';
+
+describe('what the merged video was drawn with', () => {
+    it('is scenes when every chunk drew scenes', () => {
+        expect(mergedDrawnWith([{ drawnWith: 'scenes' }, { drawnWith: 'scenes' }], true)).toEqual({ drawnWith: 'scenes' });
+    });
+    it('is motion with the reason when any chunk fell back', () => {
+        expect(
+            mergedDrawnWith([{ drawnWith: 'scenes' }, { drawnWith: 'motion', drawFallbackReason: 'no usable scenes project' }], true)
+        ).toEqual({ drawnWith: 'motion', drawFallbackReason: 'no usable scenes project' });
+    });
+    it('says nothing when the chunks say nothing and there are no scenes windows', () => {
+        expect(mergedDrawnWith([undefined, undefined], false)).toEqual({});
+        expect(mergedDrawnWith([undefined], true)).toEqual({ drawnWith: 'scenes' });
+    });
+});

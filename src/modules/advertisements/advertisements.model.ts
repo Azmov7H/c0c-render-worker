@@ -41,6 +41,9 @@ export interface IAdvertisementProject extends Document {
     latestRenderJobId?: mongoose.Types.ObjectId;
     posterUrl?: string;
     mp4Url?: string;
+    /** Which builder drew the last finished render, and why it was not the style asked for. */
+    drawnWith?: 'motion' | 'scenes';
+    drawFallbackReason?: string;
     lastRenderedAt?: Date;
     isDeleted: boolean;
     createdAt: Date;
@@ -86,6 +89,8 @@ const advertisementProjectSchema = new Schema<IAdvertisementProject>(
         latestRenderJobId: { type: Schema.Types.ObjectId, ref: 'AdvertisementRenderJob' },
         posterUrl: { type: String, trim: true },
         mp4Url: { type: String, trim: true },
+        drawnWith: { type: String, enum: ['motion', 'scenes'] },
+        drawFallbackReason: { type: String, maxlength: 500 },
         lastRenderedAt: { type: Date },
         isDeleted: { type: Boolean, default: false, index: true },
     },
@@ -206,6 +211,10 @@ export interface IAdvertisementRenderJob extends Document {
         publicId?: string;
         posterPublicId?: string;
         thumbnailCardUrl?: string;
+        /** Which builder drew this file: the composition, or the explainer engine. */
+        drawnWith?: 'motion' | 'scenes';
+        /** Why the requested style could not draw it, when the two differ. */
+        drawFallbackReason?: string;
         sizeBytes?: number;
         durationSec?: number;
         width?: number;
@@ -280,6 +289,8 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             publicId: { type: String, trim: true },
             posterPublicId: { type: String, trim: true },
             thumbnailCardUrl: { type: String, trim: true },
+            drawnWith: { type: String, enum: ['motion', 'scenes'] },
+            drawFallbackReason: { type: String, maxlength: 500 },
             sizeBytes: { type: Number, min: 0 },
             durationSec: { type: Number, min: 0 },
             width: { type: Number, min: 1 },
