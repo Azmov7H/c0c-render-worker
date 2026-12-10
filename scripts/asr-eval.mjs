@@ -98,6 +98,27 @@ const runPass = async (label, usePrompt) => {
     const result = alignScriptToTranscript(SCRIPT.words, deduped, TOTAL);
     const wallMs = Date.now() - t0;
     console.log(`PASS ${label} words=${deduped.length} failedWindows=${failed.length}@${failed.join(',')} coverage=${(result.coverage * 100).toFixed(1)}% gaps=${result.gaps.length} interpolated=${result.gaps.reduce((s, g) => s + g.words, 0)} decodeMs=${decodeMs} wallMs=${wallMs} rtf=${(decodeMs / (TOTAL * 1000)).toFixed(3)}`);
+    // Coverage treats a one word gap and a forty word gap as the same failure. They are not: a word
+    // between two placed neighbours is a fraction of a second out, so report the shape of the gaps.
+    const sizes = result.gaps.map((gap) => gap.words).sort((a, b) => a - b);
+    const hist = {};
+    for (const size of sizes) hist[size] = (hist[size] ?? 0) + 1;
+    console.log(`GAPS ${label} histogram ${JSON.stringify(hist)} largest ${sizes.slice(-5).reverse().join(',')}`);
+    const worst = result.gaps
+        .map((gap) => ({ ...gap, span: Number((gap.toSec - gap.fromSec).toFixed(2)) }))
+        .sort((a, b) => b.span - a.span)
+        .slice(0, 5);
+    console.log(`WORST ${label} ` + worst.map((g) => `${g.words}w@${g.fromSec}s span=${g.span}s perWord=${(g.span / g.words).toFixed(2)}s`).join(' | '));
+    // Which sentences carry a gap, and which carry one big enough to move the line's boundary.
+    const sentenceEnds = [];
+    SCRIPT.words.forEach((word, index) => { if (/[.!?؟]$/.test(word)) sentenceEnds.push(index); });
+    const sentences = [];
+    let start = 0;
+    for (const end of sentenceEnds) { sentences.push({ from: start, to: end }); start = end + 1; }
+    if (start < SCRIPT.words.length) sentences.push({ from: start, to: SCRIPT.words.length - 1 });
+    const touched = sentences.filter((sentence) => result.gaps.some((gap) => gap.fromWord + gap.words - 1 >= sentence.from && gap.fromWord <= sentence.to));
+    const moved = sentences.filter((sentence) => result.gaps.some((gap) => gap.fromWord + gap.words - 1 >= sentence.from && gap.fromWord <= sentence.to && gap.toSec - gap.fromSec > 0.5));
+    console.log(`SENTENCES ${label} total=${sentences.length} withGap=${touched.length} gapOverHalfSecond=${moved.length}`);
     const find = (needle) => result.words.filter((w) => w.text.includes(needle)).map((w) => `${w.startSec.toFixed(2)}:${w.source[0]}`).join(',');
     console.log(`ANCHORS ${label} شكلها=${find('شكلها')} تقارير=${find('تقارير')} روتيني=${find('روتيني')} واقفين=${find('واقفين')}`);
     return { label, coverage: result.coverage, failed, decodeMs, wallMs, words: deduped.length };
