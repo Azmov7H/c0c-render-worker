@@ -122,7 +122,25 @@ const runPass = async (label, usePrompt) => {
     const find = (needle) => result.words.filter((w) => w.text.includes(needle)).map((w) => `${w.startSec.toFixed(2)}:${w.source[0]}`).join(',');
     if (label.endsWith('prompt')) console.log(`TIMINGS ${JSON.stringify(result.words.map((w) => [w.text, Number(w.startSec.toFixed(3)), Number(w.endSec.toFixed(3)), w.source === 'transcript' ? 1 : 0]))}`);
     console.log(`ANCHORS ${label} شكلها=${find('شكلها')} تقارير=${find('تقارير')} روتيني=${find('روتيني')} واقفين=${find('واقفين')}`);
-    return { label, coverage: result.coverage, failed, decodeMs, wallMs, words: deduped.length };
+    // The gap shape goes into the result file too, not only into the log: coverage alone treats a
+    // one word gap and a forty word gap as the same failure, and the log is not readable without
+    // the run.
+    return {
+        label,
+        coverage: result.coverage,
+        failed,
+        decodeMs,
+        wallMs,
+        words: deduped.length,
+        interpolatedWords: result.gaps.reduce((sum, gap) => sum + gap.words, 0),
+        gaps: {
+            count: result.gaps.length,
+            histogram: hist,
+            largest: sizes.slice(-5).reverse(),
+            worst,
+        },
+        sentences: { total: sentences.length, withGap: touched.length, gapOverHalfSecond: moved.length },
+    };
 };
 
 // The numbers go into the repository, not into /tmp. A run whose result is only in its own log
