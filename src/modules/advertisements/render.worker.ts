@@ -563,13 +563,25 @@ const executeMergeJob = async (
     // chosen here the same way the single-render path chooses it. It used to be the motion
     // composition's length whatever was drawn, so a scenes render whose narration runs 346.0s was
     // measured against 348.4s and the merge died on 72 missing frames after both chunks had rendered.
-    const totalSec = mergeDurationSec({
-        videoStyle: job.config.videoStyle,
-        scenesProject:
-            job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
-        motionTotalDurationSec: motion.totalDurationSec,
-        introSec,
+    // A merge job is queued with the last chunk's config, so its scenesOverride is that chunk's own
+    // window, not the whole video: measuring the joined file against it expected 6s of a 12s video.
+    // When every chunk carries its own scenes window, the whole video is the sum of those windows.
+    const chunkWindowSecs = done.map((chunkJob) => {
+        const windowScenes = (chunkJob.config.scenesOverride as { scenes?: Array<{ end?: number }> } | undefined)?.scenes;
+        return windowScenes?.length ? Math.max(...windowScenes.map((entry) => Number(entry.end) || 0)) : null;
     });
+    const sumOfChunkWindows = chunkWindowSecs.every((sec): sec is number => sec !== null && sec > 0)
+        ? Number(chunkWindowSecs.reduce((sum, sec) => sum + sec, 0).toFixed(3))
+        : null;
+    const totalSec =
+        sumOfChunkWindows ??
+        mergeDurationSec({
+            videoStyle: job.config.videoStyle,
+            scenesProject:
+                job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
+            motionTotalDurationSec: motion.totalDurationSec,
+            introSec,
+        });
     const audioMix = buildAudioMixArgs(audioLayers, totalSec, introSec);
     const outputPath = join(directory, 'output.mp4');
     const mergeArgs = audioMix.filter
