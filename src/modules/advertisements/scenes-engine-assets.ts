@@ -20,15 +20,39 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
    one flat colour at any zoom. */
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 8%}
+/* The mockup is a browser window, not a loose picture: a chrome bar, a rounded body and a shadow that
+ lifts it off the backdrop. Without these rules the image drew full width at the top of the frame with
+ no window around it and the rest of the scene read as empty. */
+.win{position:relative;width:100%;max-width:1040px;border-radius:16px;overflow:hidden;
+ background:color-mix(in srgb,var(--surface-raised) 96%,#000);
+ box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent)}
+.wbar{display:flex;align-items:center;gap:9px;height:38px;padding:0 16px;
+ background:color-mix(in srgb,var(--text) 7%,var(--surface-raised));
+ border-bottom:1px solid color-mix(in srgb,var(--text) 9%,transparent)}
+.wdot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.wdot.r{background:#ff5f57}.wdot.y{background:#febc2e}.wdot.g{background:#28c840}
+.wtitle{margin-inline-start:auto;font-family:var(--font-display);font-size:14px;color:var(--text);opacity:.66}
+.wshot{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--bg)}
+.wshot>img{width:100%;height:100%;object-fit:cover;display:block}
+.whl{position:absolute;border-radius:5px;opacity:0;
+ background:color-mix(in srgb,var(--accent) 26%,transparent);
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 62%,transparent)}
+.wcur{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;opacity:0;z-index:4;
+ filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+.wlens{position:absolute;border-radius:50%;overflow:hidden;background:#000;opacity:0;z-index:3;
+ box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.wlens>img{position:absolute;max-width:none;object-fit:cover}
+.wring{position:absolute;pointer-events:none;opacity:0;z-index:4}
 .notifbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 .notif{display:flex;align-items:flex-start;gap:14px;width:520px;max-width:92%;padding:18px 20px;border-radius:18px;
- background:color-mix(in srgb,var(--surface-raised) 92%,transparent);box-shadow:0 22px 44px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent);
+ background:color-mix(in srgb,var(--surface-raised) 97%,#000);box-shadow:0 22px 44px rgba(0,0,0,.55),0 0 0 1px color-mix(in srgb,var(--text) 20%,transparent);
  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .nicon{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;
  background:var(--accent);color:var(--on-accent);font-weight:700;font-size:15px}
 .ntext{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ntitle{font-weight:700;font-size:19px;color:var(--text)}
-.nbody{font-size:15px;line-height:1.45;color:var(--text-muted)}
+.nbody{font-size:15px;line-height:1.45;color:var(--text);opacity:.88}
 .stampbox{position:relative;display:flex;align-items:center;justify-content:center;width:100%}
 /* A stamp is ink, not a line: a filled translucent wash with the word knocked out of it, coverage
    that varies across the face, and edges that break where the rubber did not press. */
