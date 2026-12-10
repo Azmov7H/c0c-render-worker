@@ -44,6 +44,23 @@ export const themeTokensSchema = z.object({
 export type ThemeTokens = z.infer<typeof themeTokensSchema>;
 export type ThemeMode = 'dark' | 'light';
 
+/**
+ * A highlighter is a bright ink, not a surface tint. `accentSoft` is already the query background on
+ * every theme, so borrowing it painted a near-background smudge under the type everywhere except the
+ * paper preset, which happens to override it. This derives the stroke from the accent's own hue and
+ * lifts its lightness until it is unmistakably a highlight, and returns the ink that reads on it.
+ */
+const markerTint = (accent: string): string => {
+    const [hue, sat] = toHsl(accent);
+    let lightness = 0.62;
+    let out = fromHsl(hue, Math.max(0.7, sat), lightness);
+    while (lum(out) < 0.42 && lightness < 0.92) {
+        lightness += 0.04;
+        out = fromHsl(hue, Math.max(0.7, sat), lightness);
+    }
+    return out;
+};
+
 const toRgb = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const toHex = (c: number[]): string =>
     '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
@@ -177,7 +194,24 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
     const [ah] = toHsl(t.accent);
     const light = isLight(t);
     const kw = ensureContrast(fromHsl((ah + 160) % 360, 0.62, light ? 0.38 : 0.72), sf);
+    // The caption band is a pill over the picture. On a dark theme it is a dark translucent slab and
+    // the type is the theme's text; on a light theme that same slab is the one dark object in a cream
+    // frame, so the band takes the theme's own raised surface and ink instead, and the accent word
+    // keeps a colour measured against that surface rather than against the page.
+    const marker = markerTint(t.accent);
+    const markerText = bestOn(marker);
+    const capBg = light ? t.surfaceRaised : '';
+    const capText = light ? ensureContrast(t.text, capBg) : '';
+    const capOn = light ? ensureContrast(t.accent, capBg) : '';
     const vars: Record<string, string> = {
+        ...(light
+            ? {
+                  '--cap-bg': capBg,
+                  '--cap-text': capText,
+                  '--cap-on': capOn,
+                  '--cap-shadow': `0 .12em .6em ${mix(bg, t.text, 0.18)}, inset 0 0 0 1px ${mix(capBg, t.text, 0.12)}`,
+              }
+            : {}),
         '--bg': bg,
         '--surface': sf,
         '--surface-raised': t.surfaceRaised,
@@ -189,6 +223,8 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
         '--muted': t.textMuted,
         '--line': mix(sf, t.text, 0.16),
         '--accent-text': accentText,
+        '--marker': marker,
+        '--marker-text': markerText,
         '--warn-text': warnText,
         '--bad-text': badText,
         '--pos': pos,
@@ -213,6 +249,13 @@ export function deriveTheme(input: ThemeTokens): DerivedTheme {
             ['muted on surface', t.textMuted, sf, 4.5],
             ['muted on background', t.textMuted, bg, 3],
             ['accent-text on background', accentText, bg, 4.5],
+            ['marker text on marker', markerText, marker, 4.5],
+            ...(light
+                ? [
+                      ['caption text on caption band', capText, capBg, 4.5],
+                      ['caption accent on caption band', capOn, capBg, 4.5],
+                  ]
+                : []),
             ['accent-text on surface', accentText, sf, 4.5],
             ['warn-text on surface', warnText, sf, 4.5],
             ['bad-text on surface', badText, sf, 4.5],

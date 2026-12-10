@@ -165,8 +165,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
 .caps{position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;align-items:flex-end;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
-.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;background:linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%);-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06)}
-.caps .on{color:var(--warn-text)}
+.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;color:var(--cap-text,var(--text));background:var(--cap-bg,linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%));-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:var(--cap-shadow,0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06))}
+.caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
@@ -176,19 +176,22 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
 .kw{font-weight:800;display:inline-block;color:var(--text);line-height:1.1}.kw.acc{color:var(--accent-text)}
-.kw.mkd>.kwt{color:var(--text)}
+.kw.mkd .kwt{color:var(--marker-text,var(--text))}
 .kin{position:relative}
 /* The marker is a highlighter, not a rectangle: bright, slightly tilted, painted under the type and
  drawn from the word's leading edge. --accent-soft carries the reference yellow while --accent stays
  an amber the legibility gate accepts. */
-.kw>.kwt{position:relative;z-index:1;font-size:inherit;font-weight:inherit;color:inherit}
-.kw>.mk{position:absolute;z-index:0;inset-inline:-0.05em;bottom:0.06em;height:0.28em;border-radius:2px;
- background:var(--accent-soft,var(--accent));opacity:.94;
+.kw>.kwin{display:inline-block;position:relative;will-change:transform,opacity}
+.kwin>.kwt{position:relative;z-index:1;font-size:inherit;font-weight:inherit;color:inherit}
+.kwin>.mk{position:absolute;z-index:0;inset-inline:-0.05em;bottom:0.06em;height:0.28em;border-radius:2px;
+ background:var(--marker,var(--accent));opacity:.94;
  transform:scaleX(var(--mk,0)) skewX(-7deg) rotate(var(--mk-r,0deg));transform-origin:0 50%}
-[dir="rtl"] .kw>.mk{transform-origin:100% 50%}
+[dir="rtl"] .kwin>.mk{transform-origin:100% 50%}
 /* A kicker names the subject above the punch line: small, muted, and never a second copy of the
  caption underneath it. */
-.kin>.kick{position:absolute;bottom:100%;left:0;right:0;text-align:center;margin-bottom:.5em;line-height:1;
+/* The label sits on the phrase's own start edge and just above the caps: the line box is not the
+ content box, so anchoring to the box floated it a hand's width above the type. */
+.kw>.kick{position:absolute;inset-inline-start:0;line-height:1;
  color:var(--muted);font-weight:600;letter-spacing:0;white-space:nowrap;opacity:0}
 .kw>.kick::before{content:'';display:inline-block;width:1.4em;height:2px;background:var(--accent);
  vertical-align:middle;margin-inline-end:.5em}
@@ -255,7 +258,13 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 export const SCENES_ENGINE_JS = `/* Scene engine prototype. Pure function of t. Contract with the renderer: window.__seek(t), window.__ready. */
 (() => {
 const PLAN = window.__PLAN__;
-const W = 576, H = 1024;
+// The stage is whatever the render asked for (720p, 1080p, or the prototype's 576x1024), so every
+// budget the engine fits text against is read from the element itself rather than from the prototype:
+// a constant here made the type smaller on a bigger frame instead of larger, which is the opposite of
+// what a kinetic punch needs.
+const STAGE_EL = document.getElementById('stage');
+const W = (STAGE_EL && STAGE_EL.clientWidth) || 576, H = (STAGE_EL && STAGE_EL.clientHeight) || 1024;
+const SCALE = W / 576;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
@@ -312,32 +321,38 @@ const C = {};
 
 C.kinetic = (props, ctx) => {
   const box = el('div', 'kin', null);
-  const withMarker = props.marker !== false;
+  const withMarker = props.marker === true;
   const accentIndex = props.words.findIndex((w) => w.accent);
   const markerIndex = accentIndex >= 0 ? accentIndex : props.words.length - 1;
   // A kicker names the subject above the punch line, for as long as the scene runs: it sits in the
   // row box rather than inside a word, so a word handing over to the next cannot take it with it.
-  const kick = props.kicker ? el('span', 'kick', box) : null;
-  if (kick) { kick.textContent = props.kicker; kick.style.fontSize = Math.round(Math.max(16, Math.min(20, props.size * 0.22))) + 'px'; }
+  const px = Math.round(props.size * SCALE);
+  const kickSize = Math.round(Math.max(16, Math.min(20, px * 0.22)) * SCALE);
+  let kickEl = null;
   const spans = props.words.map((w, i) => {
     const marked = withMarker && i === markerIndex;
-    const s = el('span', 'kw' + (w.accent ? ' acc' : '') + (marked ? ' mkd' : ''), box, { fontSize: props.size + 'px' });
+    const s = el('span', 'kw' + (w.accent ? ' acc' : '') + (marked ? ' mkd' : ''), box, { fontSize: px + 'px' });
+    // The word's entrance lives on this inner box, not on the span, so the kicker above it can stay
+    // put while the word hands over: opacity on the span would have taken the label with it.
+    const win = el('i', 'kwin', s);
+    const kick = i === 0 && props.kicker ? el('span', 'kick', s) : null;
+    if (kick) { kick.textContent = props.kicker; kick.style.fontSize = kickSize + 'px'; kick.style.bottom = Math.round(px * 1.62) + 'px'; kickEl = kick; }
     // The marker sits inside the word's own box, so its width is the measured word and never a
     // percentage of the frame. Its tilt comes from a hash of the word index and never Math.random:
     // a preview seek has to land on the same frame the render does.
-    const mk = marked ? el('i', 'mk', s) : null;
+    const mk = marked ? el('i', 'mk', win) : null;
     if (mk) mk.style.setProperty('--mk-r', (-1.5 + (((i * 37) % 5) - 2) * 0.3).toFixed(2) + 'deg');
-    const tx = el('b', 'kwt', s); tx.textContent = w.text;
-    return { s, mk, at: ctx.T(w.at) };
+    const tx = el('b', 'kwt', win); tx.textContent = w.text;
+    return { s, win, mk, at: ctx.T(w.at) };
   });
   // Two phrases never share the line: each one leaves as the next arrives, so the beat reads as a
   // handover instead of the second phrase printing over the first.
   spans.forEach((span, i) => { span.out = i + 1 < spans.length ? spans[i + 1].at : null; });
-  return { el: box, fitRow: true, update(u) { if (kick) kick.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3); spans.forEach(({ s, mk, at, out }) => {
+  return { el: box, fitRow: true, update(u) { if (kickEl) kickEl.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3); spans.forEach(({ s, win, mk, at, out }) => {
     const p = ramp(u, at - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26);
     const live = clamp(p * 2) * (1 - q); const beat = ramp(u, at + 0.5, 0.55);
     const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
-    s.style.opacity = live; s.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 - q * 14).toFixed(1) + 'px)'; s.style.filter = 'blur(' + ((1 - p) * 8 + q * 6).toFixed(2) + 'px)';
+    win.style.opacity = live; win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 8 + q * 6).toFixed(2) + 'px)';
     // The stroke is drawn on the accent word's own cue, 0.35s, and stops at the word's box edge.
     if (mk) mk.style.setProperty('--mk', eOut(ramp(u, at + 0.06, 0.35)).toFixed(3));
   }); } };
@@ -941,12 +956,12 @@ function seek(t) {
   }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
-const SAFE_X = 40, SAFE_W = W - 2 * SAFE_X;
+const SAFE_X = Math.round(W * 0.069), SAFE_W = W - 2 * SAFE_X;
 function fitAll() {
   scenes.forEach((s) => { s.sceneEl.style.display = 'flex'; s.sceneEl.style.opacity = 0;
     s.comps.forEach((c) => {
-      if (c.fitRow) { const box = c.el; const kids = [...box.children].filter((k) => k.classList.contains('kw')); let size = parseFloat(kids[0].style.fontSize); const min = 34;
-        const gap = 22; const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.floor(size * 0.94); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }
+      if (c.fitRow) { const box = c.el; const kids = [...box.children].filter((k) => k.classList.contains('kw')); let size = parseFloat(kids[0].style.fontSize); const min = Math.max(24, Math.round(34 * SCALE));
+        const gap = Math.round(22 * SCALE); const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.max(min, Math.floor(size * 0.94)); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }
         box.dataset.fitted = size; if (rowW() > SAFE_W + 1) { box.style.flexWrap = 'wrap'; box.style.whiteSpace = 'normal'; } }
       (c.fit || []).forEach((e) => { let fs = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth + 0.5 && fs > 20) { fs -= 2; e.style.fontSize = fs + 'px'; } });
     });
