@@ -38,6 +38,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,9 +49,16 @@ jobs:
         with:
           path: ${{ github.workspace }}/.align-model-cache
           key: align-model-medium-q8-v1
-      - name: Install and build
+      # The same install, build and draw prerequisites the render workflow uses, so what this
+      # measures is what the drain would do.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build
+        run: pnpm build
+      - name: Install ffmpeg, fonts and Chromium
         run: |
-          pnpm install --frozen-lockfile
-          pnpm run build
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-ui-core fonts-noto-color-emoji
+          pnpm exec playwright install --with-deps chromium
       - name: One real render, measured
         run: node scripts/align-e2e.mjs
