@@ -90,7 +90,7 @@ type DrawnOutput = { drawnWith?: 'motion' | 'scenes'; drawFallbackReason?: strin
 /**
  * What the joined video was drawn with, from what its chunks report. Any chunk that fell back to
  * the motion composition makes the video a motion video and keeps the first reason given. When the
- * chunks report nothing, a merge of scenes windows is a scenes video and anything else says nothing.
+ * chunks report nothing, a merge of scenes windows is a scenes video and anything else is motion.
  */
 export const mergedDrawnWith = (
     outputs: DrawnOutput[],
@@ -100,5 +100,7 @@ export const mergedDrawnWith = (
     if (fallen) return { drawnWith: 'motion', drawFallbackReason: fallen.drawFallbackReason };
     if (outputs.some((output) => output?.drawnWith === 'motion')) return { drawnWith: 'motion' };
     if (outputs.length > 0 && outputs.every((output) => output?.drawnWith === 'scenes')) return { drawnWith: 'scenes' };
-    return hasScenesWindows ? { drawnWith: 'scenes' } : {};
+    // Chunks that report nothing and carry no windows drew the motion composition: a chunk with no
+    // window always does. Returning nothing would leave the previous render's claim on the ad.
+    return { drawnWith: hasScenesWindows ? 'scenes' : 'motion' };
 };

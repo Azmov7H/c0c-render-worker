@@ -48,8 +48,8 @@ describe('what the merged video was drawn with', () => {
             mergedDrawnWith([{ drawnWith: 'scenes' }, { drawnWith: 'motion', drawFallbackReason: 'no usable scenes project' }], true)
         ).toEqual({ drawnWith: 'motion', drawFallbackReason: 'no usable scenes project' });
     });
-    it('says nothing when the chunks say nothing and there are no scenes windows', () => {
-        expect(mergedDrawnWith([undefined, undefined], false)).toEqual({});
+    it('is motion, never empty, when the chunks say nothing and carry no windows', () => {
+        expect(mergedDrawnWith([undefined, undefined], false)).toEqual({ drawnWith: 'motion' });
         expect(mergedDrawnWith([undefined], true)).toEqual({ drawnWith: 'scenes' });
     });
 });

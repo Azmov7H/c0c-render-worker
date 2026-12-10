@@ -808,10 +808,15 @@ export const executeRenderJob = async (
             motionTotalDurationSec: motion.totalDurationSec,
             introSec: identity && introEligible ? 2.4 : 0,
         });
-        if (chunk && !chunkScenes && job.config.videoStyle && job.config.videoStyle !== 'images') {
-            logger.warn(
-                `render job ${jobId}: chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad carries no scenes window of its own, so it draws the motion composition`
-            );
+        // A chunk forced onto the motion composition because it carries no window of its own is a
+        // fallback too: the choice above never sees it, so its reason is made here and reported with
+        // the render, or the ad asked for animation, got the composition and was told nothing.
+        const forcedMotionReason =
+            chunk && !chunkScenes && job.config.videoStyle && job.config.videoStyle !== 'images'
+                ? `chunk ${chunk.index + 1}/${chunk.count} of a ${job.config.videoStyle} ad carries no scenes window of its own`
+                : undefined;
+        if (forcedMotionReason) {
+            logger.warn(`render job ${jobId}: ${forcedMotionReason}, so it draws the motion composition`);
         }
         // The log comes from the same value that decides what is drawn, so the line and the pixels
         // can never disagree.
@@ -1156,7 +1161,9 @@ export const executeRenderJob = async (
                 posterPublicId: posterUpload?.publicId,
                 thumbnailCardUrl: cardUpload?.secureUrl,
                 drawnWith: renderDocument.kind,
-                ...(renderDocument.fallbackReason ? { drawFallbackReason: renderDocument.fallbackReason } : {}),
+                ...((renderDocument.fallbackReason ?? forcedMotionReason)
+                    ? { drawFallbackReason: (renderDocument.fallbackReason ?? forcedMotionReason) as string }
+                    : {}),
                 sizeBytes: videoBuffer.length,
                 durationSec: verified.durationSec,
                 width: verified.width,

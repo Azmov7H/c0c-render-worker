@@ -139,7 +139,7 @@ const setupUploads = () => {
     });
 };
 
-const createChunkJob = async (index: number, count: number) => {
+const createChunkJob = async (index: number, count: number, videoStyle?: 'animation') => {
     const userId = new mongoose.Types.ObjectId();
     const project = await Project.create({ title: 'Chunk Brand' });
     const ad = await AdvertisementProject.create({
@@ -169,8 +169,9 @@ const createChunkJob = async (index: number, count: number) => {
             aspectRatio: '16:9',
             width: 1280,
             height: 720,
-            compositionHash: compositionHash(motion),
+            compositionHash: videoStyle ? compositionHash(motion, videoStyle) : compositionHash(motion),
             watermark: true,
+            ...(videoStyle ? { videoStyle } : {}),
             chunk: { index, count, groupId: 'group-1' },
         },
         motionOverride: motion,
@@ -214,5 +215,15 @@ describe('chunk render jobs', () => {
         const updatedAd = await AdvertisementProject.findById(ad._id).lean();
         expect(updatedAd?.status).toBe('rendering');
         expect(updatedAd?.renderStale).toBe(true);
+    }, 180_000);
+
+    it('reports why an animation chunk with no window of its own drew the motion composition', async () => {
+        setupUploads();
+        const { job } = await createChunkJob(1, 2, 'animation');
+        await executeRenderJob(job);
+        const done = await AdvertisementRenderJob.findById(job._id).lean();
+        expect(done?.status).toBe('completed');
+        expect(done?.output?.drawnWith).toBe('motion');
+        expect(done?.output?.drawFallbackReason).toMatch(/no scenes window of its own/);
     }, 180_000);
 });
