@@ -382,6 +382,12 @@ export const scenesProjectSchema = z.object({
     // many the whole video has. Both absent, the project is whole and counts itself.
     sceneOffset: z.number().int().min(0).optional(),
     sceneTotal: z.number().int().min(1).optional(),
+    /**
+     * What the narration is about emotionally, read from its own words when the project is built.
+     * The engine draws at this energy: a mournful scene pushes and enters slowly, a bright one
+     * snaps. Optional, because a project built before the register existed must still draw.
+     */
+    register: z.enum(['mournful', 'tense', 'clinical', 'bright', 'neutral']).optional(),
 });
 
 export type ScenesProject = z.infer<typeof scenesProjectSchema>;

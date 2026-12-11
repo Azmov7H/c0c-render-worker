@@ -306,6 +306,11 @@ const openTitle = openNode ? openNode.querySelector('.o-title') : null;
 // so a project that prints anything drops it for the whole video rather than only under the sheet.
 if (PLAN.scenes.some((sc) => sc.components.some((c) => c.kind === 'paper'))) root.classList.add('paperish');
 const DIR = PLAN.direction === 'rtl' ? 1 : -1; // +1: things enter from the right (start side) in RTL
+/* The energy the project is drawn at, from what the narration is about. A mournful scene pushes and
+   enters slowly and lingers on its exits; a bright one snaps. One multiplier for the whole document,
+   so the boards, the push and the fade share a tempo instead of each kind inventing its own. */
+const ENERGY = { mournful: 0.55, tense: 0.8, clinical: 1, bright: 1.35, neutral: 1 };
+const E = ENERGY[PLAN.register] || 1;
 
 /* ---------- persistent chrome ---------- */
 const chrome = el('div', 'chrome', root);
@@ -994,6 +999,10 @@ bstyle.textContent = [
 ].join('');
 document.head.appendChild(bstyle);
 
+/* Board timing at the document's own tempo: a board lands in about a second at neutral and takes
+   longer the calmer the register is. */
+const bramp = (u, a, d) => ramp(u, a, d / E);
+
 const boardPlace = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
@@ -1018,20 +1027,20 @@ const boardPlace = (props, ctx) => {
   const RW = 96, RH = 48;
   const rx = clamp(mx - RW / 2, 0, 360 - RW), ry = clamp(my - RH / 2, 0, 180 - RH);
   return { el: wrap, update(u) {
-    const pf = ramp(u, 0, 0.5);
+    const pf = bramp(u, 0, 0.5);
     frame.style.opacity = pf; frame.style.transform = 'translateY(' + (1 - eOut(pf)) * 22 + 'px)';
-    const z = eInOut(ramp(u, t - 1.5, 1.5));
+    const z = eInOut(bramp(u, t - 1.5, 1.5));
     const vw = 360 + (RW - 360) * z, vh = 180 + (RH - 180) * z;
     const vx = 0 + (rx - 0) * z, vy = 0 + (ry - 0) * z;
     svg.setAttribute('viewBox', vx.toFixed(2) + ' ' + vy.toFixed(2) + ' ' + vw.toFixed(2) + ' ' + vh.toFixed(2));
     const k = vw / 360;
-    const pd = ramp(u, t - 0.1, 0.4);
+    const pd = bramp(u, t - 0.1, 0.4);
     dot.style.opacity = pd; dot.setAttribute('r', ((1.2 + 1.4 * eBack(pd)) * k).toFixed(3));
-    const r1 = ramp(u, t, 1.1); ring.setAttribute('r', ((3 + 22 * eOut(r1)) * k).toFixed(3)); ring.style.opacity = (0.85 * (1 - r1)).toFixed(3); ring.setAttribute('stroke-width', (0.9 * k).toFixed(3));
-    const r2 = ramp(u, t + 0.35, 1.1); ring2.setAttribute('r', ((3 + 22 * eOut(r2)) * k).toFixed(3)); ring2.style.opacity = (0.6 * (1 - r2)).toFixed(3); ring2.setAttribute('stroke-width', (0.6 * k).toFixed(3));
-    const pn = ramp(u, t + 0.3, 0.5);
+    const r1 = bramp(u, t, 1.1); ring.setAttribute('r', ((3 + 22 * eOut(r1)) * k).toFixed(3)); ring.style.opacity = (0.85 * (1 - r1)).toFixed(3); ring.setAttribute('stroke-width', (0.9 * k).toFixed(3));
+    const r2 = bramp(u, t + 0.35, 1.1); ring2.setAttribute('r', ((3 + 22 * eOut(r2)) * k).toFixed(3)); ring2.style.opacity = (0.6 * (1 - r2)).toFixed(3); ring2.setAttribute('stroke-width', (0.6 * k).toFixed(3));
+    const pn = bramp(u, t + 0.3, 0.5);
     name.style.opacity = pn; name.style.transform = 'translateY(' + (1 - eOut(pn)) * 14 + 'px)';
-    if (det) det.style.opacity = 0.8 * ramp(u, t + 0.7, 0.5);
+    if (det) det.style.opacity = 0.8 * bramp(u, t + 0.7, 0.5);
   } };
 };
 
@@ -1048,13 +1057,13 @@ const boardTime = (props, ctx) => {
   const mark = el('div', 'brd-mark', wrap); mark.textContent = props.date;
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const p = ramp(u, 0, 0.45);
+    const p = bramp(u, 0, 0.45);
     lab.style.opacity = 0.85 * p; track.style.opacity = p; t0.style.opacity = 0.7 * p; t1.style.opacity = 0.7 * p;
-    const g = eInOut(ramp(u, t - 0.3, 1.5));
+    const g = eInOut(bramp(u, t - 0.3, 1.5));
     fill.style.width = 78 * g + '%';
     cur.style.left = 78 * g + '%';
     cur.style.opacity = p;
-    const pm = ramp(u, t + 0.9, 0.5);
+    const pm = bramp(u, t + 0.9, 0.5);
     mark.style.opacity = pm; mark.style.transform = 'translateY(' + (1 - eOut(pm)) * 12 + 'px)';
   } };
 };
@@ -1068,12 +1077,12 @@ const boardQuantity = (props, ctx) => {
   const track = el('div', 'brd-bar', wrap); const fill = el('div', 'brd-bfill', track);
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const p = ramp(u, 0, 0.4);
+    const p = bramp(u, 0, 0.4);
     num.style.opacity = p; track.style.opacity = 0.9 * p;
-    const g = eOut(ramp(u, t, 1.4));
+    const g = eOut(bramp(u, t, 1.4));
     val.textContent = fmt(props.value * g);
     fill.style.width = 100 * g + '%';
-    const pn = ramp(u, t + 0.6, 0.5); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
+    const pn = bramp(u, t + 0.6, 0.5); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
   } };
 };
 
@@ -1085,17 +1094,17 @@ const boardChange = (props, ctx) => {
   const rule = el('div', 'brd-rule', split);
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const p = ramp(u, 0, 0.45);
+    const p = bramp(u, 0, 0.45);
     split.style.opacity = p; split.style.transform = 'translateY(' + (1 - eOut(p)) * 20 + 'px)';
-    const g = eInOut(ramp(u, t - 0.2, 1.2));
+    const g = eInOut(bramp(u, t - 0.2, 1.2));
     // The new side arrives over the old one, and the rule is its leading edge: a line that slides on
     // its own says nothing, a line that a new state is pushing across the frame says what changed.
     after.style.flex = '0 0 ' + 50 * g + '%';
     after.style.overflow = 'hidden';
     rule.style.left = 50 + 50 * g + '%';
     rule.style.opacity = g > 0 ? 1 : 0;
-    const pb = ramp(u, t - 0.6, 0.5); bt.style.opacity = pb;
-    const pa = ramp(u, t + 0.55, 0.5); at2.style.opacity = pa; at2.style.transform = 'scale(' + (0.92 + 0.08 * eBack(pa)) + ')';
+    const pb = bramp(u, t - 0.6, 0.5); bt.style.opacity = pb;
+    const pa = bramp(u, t + 0.55, 0.5); at2.style.opacity = pa; at2.style.transform = 'scale(' + (0.92 + 0.08 * eBack(pa)) + ')';
   } };
 };
 
@@ -1112,11 +1121,11 @@ const boardCause = (props, ctx) => {
   path.setAttribute('stroke-dashoffset', String(len));
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const pa = ramp(u, 0, 0.45);
+    const pa = bramp(u, 0, 0.45);
     a.style.opacity = pa; a.style.transform = 'translateX(' + (1 - eOut(pa)) * 20 * DIR + 'px)';
-    const pg = eInOut(ramp(u, t - 0.2, 0.9));
+    const pg = eInOut(bramp(u, t - 0.2, 0.9));
     path.setAttribute('stroke-dashoffset', String(len * (1 - pg)));
-    const pb = ramp(u, t + 0.75, 0.5);
+    const pb = bramp(u, t + 0.75, 0.5);
     b.style.opacity = pb; b.style.transform = 'scale(' + (0.9 + 0.1 * eBack(pb)) + ')';
   } };
 };
@@ -1148,7 +1157,7 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
-const EXIT = 0.4;
+const EXIT = 0.4 / E;
 
 function seek(t) {
   if (OPEN && OPEN.sec > 0 && openNode) {
@@ -1179,7 +1188,7 @@ function seek(t) {
 // sharp, large enough that the last second of a scene is visibly not its first.
     // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    // The push is an entrance, not a drift: it lands by sixty percent of the scene and holds, and the
     // motion from then on is the content's own (a cursor, a beat, a typing line).
-    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * eOut(Math.min(1, prog / 0.6))) / 1.12; s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
+    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * E * eOut(Math.min(1, prog / (0.6 / E)))) / (1 + 0.12 * E); s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   // A chunk draws part of a video, so the counter counts the whole video: the offset says how many
