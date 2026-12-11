@@ -57,10 +57,20 @@ describe('what the ad records about its alignment', () => {
         });
     });
 
-    it('does not invent a request when none was made', () => {
-        expect(alignmentProvenance({ model: 'medium' })).toEqual({
-            alignmentModel: 'medium',
-            alignmentModelReason: 'default model',
+    it('records no reason at all when the default model was the one asked for', () => {
+        // A reason on screen reads as a degradation. A job that requested nothing and got the
+        // default has nothing to explain, so the field is absent rather than filled with a label
+        // that says the model was a fallback when it was the intended one.
+        const provenance = alignmentProvenance({ model: 'medium' });
+        expect(provenance.alignmentModel).toBe('medium');
+        expect(provenance.alignmentModelReason).toBeUndefined();
+        expect(Object.keys(provenance)).toEqual(['alignmentModel']);
+    });
+
+    it('still records the reason when the model really was a fallback', () => {
+        expect(alignmentProvenance({ model: 'small', requested: 'medium', fallbackReason: 'medium: out of memory' })).toEqual({
+            alignmentModel: 'small',
+            alignmentModelReason: 'medium: out of memory',
         });
     });
 });

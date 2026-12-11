@@ -219,14 +219,21 @@ export interface AlignmentJobResult {
  */
 export interface AlignmentProvenance {
     alignmentModel: AlignmentModelId;
-    alignmentModelReason: string;
+    /**
+     * Why the model that drew the times is not the one asked for. Absent when it is: a job that
+     * asked for nothing and got the default has nothing to explain, and a label saying so reads on
+     * screen as a degradation that did not happen.
+     */
+    alignmentModelReason?: string;
 }
 
 export const alignmentProvenance = (
     result: Pick<AlignmentJobResult, 'model' | 'requested' | 'fallbackReason'>
 ): AlignmentProvenance => ({
     alignmentModel: result.model,
-    alignmentModelReason: result.fallbackReason ?? (result.requested ? `requested ${result.requested}` : 'default model'),
+    ...(result.fallbackReason ?? (result.requested ? `requested ${result.requested}` : undefined)
+        ? { alignmentModelReason: (result.fallbackReason ?? `requested ${result.requested}`) as string }
+        : {}),
 });
 
 /**
