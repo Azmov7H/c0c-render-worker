@@ -5,9 +5,10 @@ name: Alignment model bench
 # reports a warm cache, and twice more across runs (a later push or dispatch) to prove persistence.
 on:
   push:
-    # main too: the aligner lives there now, and a change to it is exactly when its cost should be
-    # measured on the runner rather than remembered from the branch it was written on.
-    branches: [main, feat/alignment-model]
+    # Not main. Every alignment commit touching src/modules/audio/** started a twenty-minute bench,
+    # and three were running at once before anyone read a number from the first. This is a
+    # measurement you ask for, not a tax on every change.
+    branches: [feat/alignment-model]
     # Only when the thing being measured changes. Every push used to start a 30-minute bench, and
     # six of them queued behind each other the night this was written, which measures the queue as
     # much as the model.
