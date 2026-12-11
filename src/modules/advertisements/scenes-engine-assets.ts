@@ -274,6 +274,11 @@ const SCENE_INSET_Y = Math.round(H * 0.2083), SCENE_INSET_X = Math.round(W * 0.0
 // same fraction of the frame at 720p, 1080p and the prototype. Ornament (hairlines, grain, curl,
 // shadows) stays in real px: it reads as print texture at any size.
 document.documentElement.style.setProperty('--ps', String(SCALE));
+// Boards are drawn in real px against a 720p design. A fixed 46px name inside a box that shrinks
+// with the frame is taller than its own box at 720p, so the board clipped its own labels while the
+// same board fitted at 1080p. Every board dimension resolves against this factor, taken from the
+// 720p delivery size so that size keeps the look it has.
+document.documentElement.style.setProperty('--bs', String(H / 720));
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ramp = (u, a, d) => clamp((u - a) / d);
 const eOut = (x) => 1 - Math.pow(1 - x, 3);
@@ -980,31 +985,31 @@ const bstyle = document.createElement('style');
 bstyle.textContent = [
 '.brd{width:100%;display:flex;flex-direction:column;align-items:center;gap:20px}',
 '.brd-lab{font-family:var(--font-display);color:var(--text);text-align:center;line-height:1.25}',
-'.brd-name{font-size:46px;font-weight:700}',
-'.brd-det{font-size:26px;color:var(--muted)}',
-'.brd-map{position:relative;width:100%;max-width:820px;border-radius:18px;overflow:hidden;background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-name{font-size:calc(46px * var(--bs));font-weight:700}',
+'.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
+'.brd-map{position:relative;width:100%;max-width:calc(820px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-map svg{display:block;width:100%;height:auto}',
-'.brd-time{position:relative;width:100%;max-width:900px;direction:ltr;padding:44px 0 10px}',
-'.brd-track{position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent)}',
+'.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
+'.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:color-mix(in srgb,var(--text) 14%,transparent)}',
 '.brd-fill{position:absolute;inset-block:0;left:0;border-radius:3px;background:var(--accent);width:0}',
-'.brd-cur{position:absolute;top:-15px;width:4px;height:36px;border-radius:2px;background:var(--accent);left:0;transform:translateX(-2px)}',
-'.brd-tick{position:absolute;top:18px;font-family:var(--font-mono);font-size:17px;color:var(--muted);transform:translateX(-50%)}',
-'.brd-mark{font-family:var(--font-display);font-size:40px;font-weight:700;color:var(--accent-text)}',
-'.brd-num{font-family:var(--font-mono);font-size:104px;font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:10px}',
-'.brd-unit{font-size:40px;color:var(--accent-text)}',
-'.brd-bar{position:relative;width:100%;max-width:760px;height:14px;border-radius:7px;background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
+'.brd-cur{position:absolute;top:calc(-15px * var(--bs));width:calc(4px * var(--bs));height:calc(36px * var(--bs));border-radius:calc(2px * var(--bs));background:var(--accent);left:0;transform:translateX(-2px)}',
+'.brd-tick{position:absolute;top:calc(18px * var(--bs));font-family:var(--font-mono);font-size:calc(17px * var(--bs));color:var(--muted);transform:translateX(-50%)}',
+'.brd-mark{font-family:var(--font-display);font-size:calc(40px * var(--bs));font-weight:700;color:var(--accent-text)}',
+'.brd-num{font-family:var(--font-mono);font-size:calc(104px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(10px * var(--bs))}',
+'.brd-unit{font-size:calc(40px * var(--bs));color:var(--accent-text)}',
+'.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
-'.brd-split{position:relative;display:flex;width:100%;max-width:900px;height:300px;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-split{position:relative;display:flex;width:100%;max-width:calc(900px * var(--bs));height:calc(300px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
 '.brd-before{background:var(--surface)}',
 '.brd-after{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}',
-'.brd-hl{font-family:var(--font-display);font-size:36px;font-weight:700;text-align:center;line-height:1.25;color:var(--text)}',
+'.brd-hl{font-family:var(--font-display);font-size:calc(36px * var(--bs));font-weight:700;text-align:center;line-height:1.25;color:var(--text)}',
 '.brd-after .brd-hl{color:var(--accent-text)}',
-'.brd-rule{position:absolute;top:0;bottom:0;width:4px;background:var(--accent);left:50%;transform:translateX(-2px)}',
-'.brd-chain{display:flex;align-items:center;justify-content:center;gap:26px;width:100%;max-width:940px}',
-'.brd-node{font-family:var(--font-display);font-size:34px;font-weight:700;color:var(--text);background:var(--surface);border-radius:16px;padding:22px 26px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
+'.brd-rule{position:absolute;top:0;bottom:0;width:calc(4px * var(--bs));background:var(--accent);left:50%;transform:translateX(-2px)}',
+'.brd-chain{display:flex;align-items:center;justify-content:center;gap:calc(26px * var(--bs));width:100%;max-width:calc(940px * var(--bs))}',
+'.brd-node{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text);background:var(--surface);border-radius:calc(16px * var(--bs));padding:calc(22px * var(--bs)) calc(26px * var(--bs));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
 '.brd-node.effect{background:color-mix(in srgb,var(--accent) 24%,var(--surface));color:var(--accent-text)}',
-'.brd-arrow{flex:0 0 auto;width:110px;height:44px}',
+'.brd-arrow{flex:0 0 auto;width:calc(110px * var(--bs));height:calc(44px * var(--bs))}',
 ].join('');
 document.head.appendChild(bstyle);
 
@@ -1538,8 +1543,13 @@ function fitScene(s) {
   const H = s.sceneEl.clientHeight;
   const W = s.sceneEl.clientWidth;
   if (!H || !W) return;
-  const blocks = s.comps.filter((c) => c.el && c.el.querySelector('.brd-map'));
-  const texts = s.comps.filter((c) => c.el && !c.el.querySelector('.brd-map'));
+  // A board is a drawing with its own labels, whether or not it happens to contain a map frame. The
+  // quantity and time boards have no map, and classifying them as "text" meant they were handed to
+  // the word fitter, which only knows how to shrink .kw spans - so their labels kept their size and
+  // were clipped by the board's own box.
+  const isBoard = (c) => !!(c.el && (c.el.classList.contains('brd') || c.el.querySelector('.brd-map')));
+  const blocks = s.comps.filter(isBoard);
+  const texts = s.comps.filter((c) => c.el && !isBoard(c));
   // The scene is a column of a fixed height, so its parts share that height instead of each asking
   // for what it would like. The drawing gets a height it can plan against and the words get the
   // rest, sized to fit it. Before this, a board asked for a 16:9 frame as wide as the scene and the
@@ -1555,26 +1565,46 @@ function fitScene(s) {
   const textInset = Math.max(4, Math.round(textPortion * 0.05));
   const textShare = texts.length ? Math.max(24, Math.floor(textPortion / texts.length) - textInset) : 0;
   blocks.forEach((c) => {
-    const frame = c.el.querySelector('.brd-map');
-    if (!frame) return;
-    // The frame's own aspect ratio would keep it as wide as the scene and letterbox a 2:1 map into a
-    // strip. With a height budget the width follows the height instead, and the drawing stays the
-    // shape it was drawn in.
-    frame.style.aspectRatio = 'auto';
-    frame.style.height = blockShare + 'px';
-    frame.style.maxHeight = blockShare + 'px';
-    frame.style.width = Math.min(W, Math.round((blockShare * 16) / 9)) + 'px';
-    frame.style.margin = '0 auto';
-    frame.style.overflow = 'hidden';
-    const art = frame.querySelector('svg');
-    if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
-    // The wrapper used to be allowed blockShare + 90, and that 90 was added on top of the column
-    // instead of coming out of the words' share. At 1280x720 the parts then summed to more than the
-    // scene box and the glyphs were sheared at the scene edge - the band moved out of the way and
-    // the clip simply moved up with it. The wrapper gets its share and no more; the words take what
-    // is left, and the sum is what the scene can hold.
-    c.el.style.maxHeight = blockShare + 'px';
-    c.el.style.overflow = 'hidden';
+    const wrap = c.el;
+    const frame = wrap.querySelector('.brd-map');
+    // The wrapper is the box that clips, so everything the board draws has to live inside it: the
+    // map frame, the name above it and the detail below it. Giving the frame the whole share and
+    // leaving the labels outside it is what cut the noun in half and left a sliver of the date.
+    wrap.style.height = blockShare + 'px';
+    wrap.style.maxHeight = blockShare + 'px';
+    wrap.style.overflow = 'hidden';
+    wrap.style.display = 'flex';
+    wrap.style.flexDirection = 'column';
+    wrap.style.alignItems = 'center';
+    wrap.style.justifyContent = 'center';
+    // A label resting exactly on the box that clips it is a label about to be cut: the descenders of
+    // the line below are enough to shear it. The box keeps a small inset at both ends so "inside"
+    // means a visible gap.
+    wrap.style.boxSizing = 'border-box';
+    wrap.style.paddingBlock = Math.round(6 * (H / 720)) + 'px';
+    if (frame) {
+      const labels = [...wrap.children].filter((k) => k !== frame);
+      const labelH = labels.reduce((n, k) => n + (k.getBoundingClientRect().height || 0), 0);
+      const room = Math.max(40, blockShare - labelH - Math.round(8 * (H / 720)));
+      frame.style.aspectRatio = 'auto';
+      frame.style.height = room + 'px';
+      frame.style.maxHeight = room + 'px';
+      frame.style.width = Math.min(W, Math.round((room * 16) / 9)) + 'px';
+      frame.style.margin = '0 auto';
+      frame.style.overflow = 'hidden';
+      const art = frame.querySelector('svg');
+      if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
+    }
+    // A board drawn without a map frame (a timeline, a bar, a chain) is one block of type and rules
+    // that has no height budget of its own. It is scaled as a whole to the share instead of being
+    // clipped: a smaller board is legible, a board with half a date is not.
+    const inner = [...wrap.children].find((k) => k !== frame) || null;
+    const tallest = inner ? Math.max(...[...wrap.children].map((k) => k.getBoundingClientRect().height)) : 0;
+    if (!frame && inner && tallest > blockShare - 2) {
+      const sc = Math.max(0.35, (blockShare - 2) / tallest);
+      [...wrap.children].forEach((k) => { k.style.transformOrigin = 'center center'; k.style.transform = 'scale(' + sc + ')'; });
+      wrap.style.height = blockShare + 'px';
+    }
   });
   texts.forEach((c) => {
     const box = c.el;
