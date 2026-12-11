@@ -30,8 +30,20 @@ export interface MotionRenderOptions {
     watermark: boolean;
     /** BCP-47 tag for the document; defaults to the composition language. */
     lang?: string;
-    /** Optional voice-synced captions; omitted keeps the output unchanged. */
-    captions?: CaptionChunk[];
+    /**
+     * Captions to burn in, from the narration's own word timings. Omitted keeps the output
+     * unchanged: the engine falls back to the sentences it lifted out of the scenes, which is how
+     * every caller that never asked about captions has always drawn them.
+     *
+     * `false` is not the same as omitted. It means the ad asked for no captions, and a caption band
+     * drawn anyway is a setting that does not do anything: no band, and no fallback either.
+     */
+    captions?: CaptionChunk[] | false;
+    /**
+     * Draw the narration as type over the picture. Off unless the ad asks for it: the caption band
+     * is where narration goes, and a sentence set at headline size is a text slide, not a video.
+     */
+    onVideoText?: boolean;
     /**
      * Optional brand identity. When present the document gains an animated
      * background, an intro card and a progress bar, and every scene and
@@ -223,8 +235,14 @@ const titleBox = (position: { x: number; y: number; width: number; height: numbe
  */
 export const liftSentenceLayers = (
     motion: MotionProject,
-    offsetSec = 0
+    offsetSec = 0,
+    options: { keepTitle?: boolean } = {}
 ): { motion: MotionProject; captions: CaptionChunk[] } => {
+    // A title cut from the sentence is the same words the caption band carries a moment later, and
+    // cut at a word boundary it reads as a broken sentence ("...fundamentally changed how we
+    // build"). It is only kept when the ad asked for its narration as type (`onVideoText`), which
+    // is the one case where the picture is meant to carry the words.
+    const keepTitle = options.keepTitle === true;
     const captions: CaptionChunk[] = [];
     let cursor = offsetSec;
     let changed = false;
@@ -248,7 +266,7 @@ export const liftSentenceLayers = (
             captions.push(...sceneCaptionChunks(text, spokenFrom, remaining));
             changed = true;
             sceneChanged = true;
-            if (titled) continue;
+            if (titled || !keepTitle) continue;
             titled = true;
             kept.push({ ...layer, role: 'headline', text: titleOf(text), position: titleBox(layer.position) });
         }
@@ -966,8 +984,8 @@ const identityCss = (identity: Identity, opening: OpeningStyle = 'card'): string
 };
 
 export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOptions): string => {
-    // Captions own the bottom band: when they are on, scene text is kept out of it.
-    captionBandActive = Boolean(options.captions && options.captions.length > 0);
+    // Captions own the bottom band: when they are on, scene text is kept out of it. Whether they
+    // are on is decided below, once the fallback is resolved, so the flag is set there.
     // A4-M — preview and worker share this seam. The persisted direction is
     // applied to the stored composition at render time without changing its
     // hash, so a queued render cannot silently ignore reviewer direction.
@@ -981,8 +999,19 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const introSec = identity ? clamp(safeNumber(options.introSec ?? 2.4, 2.4), 0.5, 6) : 0;
     // A paragraph of narration is not a composition element. It leaves the scene and becomes a
     // caption, so the frame shows footage with a caption on it instead of a text slide.
-    const lifted = liftSentenceLayers(directed, introSec);
+    const lifted = liftSentenceLayers(directed, introSec, { keepTitle: options.onVideoText === true });
     const directedScenes = lifted.motion;
+    // Word-synced captions from the narration audio win when they exist; the lifted sentences are
+    // the fallback for a caller that never asked about captions at all. `captions: false` is the ad
+    // turning captions off, and it draws no band - not the fallback, which is how a switched-off
+    // caption used to come back on the frame.
+    //
+    // Resolved before the scenes are serialized, because the band decides where scene text may sit:
+    // a band decided afterwards would leave the type drawn on top of it.
+    const captionsOff = options.captions === false;
+    const given = Array.isArray(options.captions) ? options.captions : [];
+    const captionSource = captionsOff ? [] : given.length ? given : lifted.captions;
+    captionBandActive = captionSource.length > 0;
     const scenes = serializeScenes(directedScenes, introSec);
     const serialized = JSON.stringify(scenes).replace(/</g, '\\u003c');
     const lang = options.lang ?? directedScenes.contentLanguage;
@@ -990,10 +1019,6 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
         ? `<div class="ad-watermark" aria-hidden="true">Avyra</div>`
         : '';
 
-    // Word-synced captions from the narration audio win when they exist; the lifted sentences are
-    // the fallback that keeps narration readable when captions were switched off. Either way the
-    // same words never appear twice.
-    const captionSource = options.captions && options.captions.length ? options.captions : lifted.captions;
     const shiftedCaptions = captionSource.map((chunk) => ({
         ...chunk,
         startSec: chunk.startSec + introSec,
