@@ -38,7 +38,12 @@ import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 import { renderService } from './render-queue';
 import { parseMotionProject, type MotionProject } from './motion.schema';
-import { compositionHashMatches, scenesCompositionHashMatches } from './composition-hash';
+import {
+    compositionHash,
+    compositionHashMatches,
+    scenesCompositionHash,
+    scenesCompositionHashMatches,
+} from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
 import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
@@ -764,12 +769,30 @@ export const executeRenderJob = async (
         // scenes digest over the chunk's own project, so comparing it with a motion digest fails
         // every chunk of an animation or hybrid render before it draws a frame.
         const scenesOverride = job.config.scenesOverride;
+        // A job that carries a drawn scenes override was queued by the app with the MOTION digest
+        // (compositionHash(motion, style)). scenesCompositionHash covers a different document with a
+        // different prefix, so comparing the scenes digest alone against it rejected every
+        // animation and hybrid job before it drew a frame, while images jobs (no override) passed.
+        // The scenes digest still counts: the chunk path queues jobs that do carry it.
         const matches = scenesOverride
-            ? scenesCompositionHashMatches(scenesOverride, job.config.compositionHash, job.config.videoStyle)
+            ? scenesCompositionHashMatches(scenesOverride, job.config.compositionHash, job.config.videoStyle) ||
+              compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle)
             : compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle);
         if (!matches) {
+            // Temporary: the rejection carries what it compared, so a failure names its own cause.
+            const scenes = (motion as unknown as { scenes?: Array<{ id?: unknown }> }).scenes ?? [];
+            const diag = [
+                `queued=${String(job.config.compositionHash).slice(0, 12)}`,
+                `motion=${compositionHash(motion, job.config.videoStyle ?? 'images').slice(0, 12)}`,
+                `override=${scenesOverride ? scenesCompositionHash(scenesOverride, job.config.videoStyle ?? 'images').slice(0, 12) : 'none'}`,
+                `style=${job.config.videoStyle ?? 'images'}`,
+                `scenes=${scenes.length}`,
+                `pid=${process.pid}`,
+            ].join(' ');
             throw Object.assign(
-                new Error('The composition changed after this render was queued; start a new render.'),
+                new Error(
+                    `The composition changed after this render was queued; start a new render. [${diag}]`
+                ),
                 { code: 'COMPOSITION_CHANGED', retryable: false }
             );
         }
