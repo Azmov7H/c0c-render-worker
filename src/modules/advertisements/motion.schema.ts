@@ -509,12 +509,18 @@ export const audioAnalysisSegmentSchema = z.object({
  * Where the analysis' word timings came from.
  *
  * `provider-words` are the boundaries the speech provider reported as it synthesized, `unit-offsets`
- * are arithmetic from the units the narration was built out of, and `estimate` is a spread that was
- * never measured. The distinction exists because an even 0.42s per word was read as a measurement by
+ * are arithmetic from the units the narration was built out of, `measured-alignment` is a speech
+ * model's own times for the narration that was uploaded, shifted by the calibration constant stored
+ * with its model and language, and `estimate` is a spread that was never measured. The distinction exists because an even 0.42s per word was read as a measurement by
  * everything downstream for a day, and a file went out with its picture three seconds behind the
  * voice while the numbers looked healthy.
  */
-export const WORD_TIMING_SOURCES = ['provider-words', 'unit-offsets', 'estimate'] as const;
+export const WORD_TIMING_SOURCES = [
+    'provider-words',
+    'unit-offsets',
+    'measured-alignment',
+    'estimate',
+] as const;
 export type WordTimingSource = (typeof WORD_TIMING_SOURCES)[number];
 
 export const audioAnalysisSchema = z.object({
@@ -536,6 +542,24 @@ export const audioAnalysisSchema = z.object({
      * spread, so an unlabelled analysis is an estimate and `wordTimingSourceOf` says so.
      */
     wordTimingSource: z.enum(WORD_TIMING_SOURCES).optional(),
+    /**
+     * How the alignment behind `wordTimings` was made, present only with `measured-alignment`. The
+     * applied calibration is copied here rather than looked up later, so a stored analysis always
+     * says which constant moved it and cannot be re-read against a table that has since changed.
+     */
+    alignment: z
+        .object({
+            model: z.string().min(1).max(64),
+            requestedModel: z.string().min(1).max(64).optional(),
+            fallbackReason: z.string().max(300).optional(),
+            coverage: z.number().min(0).max(1),
+            calibrationMs: z.number().min(-5000).max(5000).optional(),
+            calibrationId: z.string().min(1).max(80).optional(),
+            windows: z.number().int().min(0).optional(),
+            failedWindows: z.number().int().min(0).optional(),
+            measuredAt: z.string().min(1).max(40).optional(),
+        })
+        .optional(),
 });
 export type AudioAnalysis = z.infer<typeof audioAnalysisSchema>;
 
