@@ -41,6 +41,7 @@ import { parseMotionProject, type MotionProject } from './motion.schema';
 import {
     compositionHash,
     compositionHashMatches,
+    queuedCompositionMatches,
     scenesCompositionHash,
     scenesCompositionHashMatches,
 } from './composition-hash';
@@ -769,30 +770,22 @@ export const executeRenderJob = async (
         // scenes digest over the chunk's own project, so comparing it with a motion digest fails
         // every chunk of an animation or hybrid render before it draws a frame.
         const scenesOverride = job.config.scenesOverride;
-        // A job that carries a drawn scenes override was queued by the app with the MOTION digest
-        // (compositionHash(motion, style)). scenesCompositionHash covers a different document with a
-        // different prefix, so comparing the scenes digest alone against it rejected every
-        // animation and hybrid job before it drew a frame, while images jobs (no override) passed.
-        // The scenes digest still counts: the chunk path queues jobs that do carry it.
-        const matches = scenesOverride
-            ? scenesCompositionHashMatches(scenesOverride, job.config.compositionHash, job.config.videoStyle) ||
-              compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle)
-            : compositionHashMatches(motion, job.config.compositionHash, job.config.videoStyle);
-        if (!matches) {
-            // Temporary: the rejection carries what it compared, so a failure names its own cause.
-            const scenes = (motion as unknown as { scenes?: Array<{ id?: unknown }> }).scenes ?? [];
-            const diag = [
-                `queued=${String(job.config.compositionHash).slice(0, 12)}`,
-                `motion=${compositionHash(motion, job.config.videoStyle ?? 'images').slice(0, 12)}`,
-                `override=${scenesOverride ? scenesCompositionHash(scenesOverride, job.config.videoStyle ?? 'images').slice(0, 12) : 'none'}`,
-                `style=${job.config.videoStyle ?? 'images'}`,
-                `scenes=${scenes.length}`,
-                `pid=${process.pid}`,
-            ].join(' ');
+        if (!queuedCompositionMatches(motion, scenesOverride, job.config.compositionHash, job.config.videoStyle)) {
+            // The fingerprint belongs in the log, not in the sentence a person reads in the panel.
+            const scenes = (motion as unknown as { scenes?: unknown[] }).scenes ?? [];
+            logger.warn(
+                `render job ${jobId}: composition digest mismatch ` +
+                    `queued=${String(job.config.compositionHash).slice(0, 12)} ` +
+                    `motion=${compositionHash(motion, job.config.videoStyle ?? 'images').slice(0, 12)} ` +
+                    `override=${
+                        scenesOverride
+                            ? scenesCompositionHash(scenesOverride, job.config.videoStyle ?? 'images').slice(0, 12)
+                            : 'none'
+                    } ` +
+                    `style=${job.config.videoStyle ?? 'images'} scenes=${scenes.length} pid=${process.pid}`
+            );
             throw Object.assign(
-                new Error(
-                    `The composition changed after this render was queued; start a new render. [${diag}]`
-                ),
+                new Error('The composition changed after this render was queued; start a new render.'),
                 { code: 'COMPOSITION_CHANGED', retryable: false }
             );
         }

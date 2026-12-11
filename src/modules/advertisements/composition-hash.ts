@@ -40,6 +40,23 @@ export const compositionHashMatches = (
 export const scenesCompositionHash = (project: unknown, videoStyle: string = DEFAULT_AD_VIDEO_STYLE): string =>
     createHash('sha256').update(`scenes:${videoStyle}:${stableStringify(project)}`).digest('hex');
 
+/**
+ * Whether a queued job still matches the document it was queued from.
+ *
+ * The app queues every job with the motion digest, including jobs that carry a drawn scenes
+ * override, so the override's own digest is an additional way to match rather than a replacement
+ * for it. Comparing the scenes digest alone rejected every animation and hybrid job seconds after
+ * it queued, before it drew a frame, while images jobs carried no override and passed.
+ */
+export const queuedCompositionMatches = (
+    motion: MotionProject,
+    scenesOverride: unknown,
+    expected: string,
+    videoStyle?: string
+): boolean =>
+    compositionHashMatches(motion, expected, videoStyle) ||
+    (scenesOverride ? scenesCompositionHashMatches(scenesOverride, expected, videoStyle) : false);
+
 /** Whether a queued scenes job still matches the plan this worker would draw. */
 export const scenesCompositionHashMatches = (
     project: unknown,
