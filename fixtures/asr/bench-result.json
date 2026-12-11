@@ -1,0 +1,151 @@
+{
+  "generatedAt": "2026-12-10T20:50:00Z",
+  "note": "What one alignment costs on the real runner, measured through the same runAlignmentJob the render path calls. Read the coverage column carefully: 96.68% on medium is only reachable after origin/main's gap adoption (#66). The branch was cut before that merge, so every run before fb7d753 reported 91.3 to 92.4%, which is the eval's adopt=false arm, not what the model does. Do not quote 92% as medium's accuracy. Chunked renders still caption from the stored analysis: a chunk has no narration of its own, and aligning per chunk would pay the decode N times for one narration.",
+  "runner": "GitHub Actions ubuntu-latest, public repo: 4 CPU, 16 GB RAM",
+  "model": {
+    "requested": "Xenova/whisper-medium",
+    "dtype": "q8",
+    "fallback": "small"
+  },
+  "window": {
+    "windowSec": 30,
+    "overlapSec": 2
+  },
+  "cache": {
+    "key": "align-model-medium-q8-v1",
+    "sizeBytes": 489471467,
+    "sizeFp32Bytes": 1810162799,
+    "crossRunProof": "created 2026-12-10T19:02:04Z by run 48620611296, last accessed 2026-12-10T19:28:08Z by run 48628424506, restored in 7s"
+  },
+  "runs": [
+    {
+      "run": 48630978590,
+      "sha": "d5f8678",
+      "note": "merged aligner + FIR resampler + child boundary",
+      "passes": [
+        {
+          "file": "narration16k.wav",
+          "cache": "hit",
+          "loadMs": 2984,
+          "decodeMs": 429668,
+          "wallMs": 433306,
+          "peakRssMb": 10141,
+          "coverage": 96.68,
+          "gaps": 13,
+          "totalGapSec": 13.9,
+          "maxGapSec": 2.78
+        },
+        {
+          "file": "narration24k.wav",
+          "cache": "hit",
+          "loadMs": 2678,
+          "decodeMs": 429460,
+          "wallMs": 434598,
+          "peakRssMb": 10744,
+          "coverage": 96.99,
+          "gaps": 13,
+          "totalGapSec": 11.2,
+          "maxGapSec": 2.34
+        }
+      ],
+      "alignPeak": {
+        "childPeakRssMb": 10121,
+        "parentPeakRssMbDuringChild": 54,
+        "parentRssMbAfterExit": 55
+      }
+    },
+    {
+      "run": 48631009577,
+      "sha": "f32d688",
+      "note": "same code, faster runner",
+      "passes": [
+        {
+          "file": "narration16k.wav",
+          "cache": "hit",
+          "loadMs": 2294,
+          "decodeMs": 345856,
+          "wallMs": 348628,
+          "peakRssMb": 10170,
+          "coverage": 95.09,
+          "gaps": 18,
+          "totalGapSec": 17.7,
+          "maxGapSec": 2.76
+        },
+        {
+          "file": "narration24k.wav",
+          "cache": "hit",
+          "loadMs": 1992,
+          "decodeMs": 345355,
+          "wallMs": 349162,
+          "peakRssMb": 10940,
+          "coverage": 95.25,
+          "gaps": 17,
+          "totalGapSec": 18.1,
+          "maxGapSec": 2.52
+        }
+      ],
+      "alignPeak": {
+        "childPeakRssMb": 10148,
+        "parentPeakRssMbDuringChild": 54,
+        "parentRssMbAfterExit": 54
+      }
+    },
+    {
+      "run": 48620611296,
+      "sha": "fb66c54",
+      "note": "q8 before the merge: coverage is the adopt=false arm",
+      "passes": [
+        {
+          "file": "narration16k.wav",
+          "cache": "miss",
+          "loadMs": 10017,
+          "decodeMs": 379282,
+          "wallMs": 390130,
+          "peakRssMb": 10021,
+          "coverage": 92.41,
+          "gaps": 42,
+          "totalGapSec": 26.1,
+          "maxGapSec": 1.56
+        }
+      ]
+    },
+    {
+      "run": 48616773263,
+      "sha": "1fc1025",
+      "note": "fp32 by mistake: the job did not pass dtype q8",
+      "passes": [
+        {
+          "file": "narration16k.wav",
+          "cache": "miss",
+          "loadMs": 15319,
+          "decodeMs": 524432,
+          "wallMs": 540626,
+          "peakRssMb": 13234,
+          "coverage": 91.77,
+          "gaps": 40,
+          "totalGapSec": 29,
+          "maxGapSec": 2.76
+        }
+      ]
+    }
+  ],
+  "minutesPerRender": {
+    "measured": [
+      5.8,
+      7.25
+    ],
+    "billed": [
+      6,
+      7.5
+    ],
+    "split": {
+      "downloadAndLoad": "0.03-0.17 min",
+      "decode": "5.75-7.16 min",
+      "everythingElse": "under 2 s"
+    }
+  },
+  "memory": {
+    "headroomOnRunnerGb": 5.4,
+    "note": "16 GB box, 10.1-10.9 GB peak; the alignment model lives in a child process that exits before the draw, so the render parent stays at ~54 MB"
+  }
+}
