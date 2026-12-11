@@ -26,7 +26,12 @@ const main = async (): Promise<void> => {
         return;
     }
     try {
-        const result = await runAlignmentJob(request);
+        const result = await runAlignmentJob({
+            ...request,
+            // One line per window on stdout, before the single result line. The parent reads
+            // line-delimited JSON: a `progress` line is the work happening, the last line is the answer.
+            onProgress: (progress) => process.stdout.write(`${JSON.stringify({ progress })}\n`),
+        });
         process.stdout.write(JSON.stringify({ ok: true, result }));
     } catch (error) {
         process.stdout.write(

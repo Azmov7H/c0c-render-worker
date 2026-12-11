@@ -283,3 +283,21 @@ describe('the window loop and its deadline', () => {
         expect(got.words).toHaveLength(60);
     });
 });
+
+describe('progress follows the windows, not a model of them', () => {
+    it('reports one step per decoded window with the real count', async () => {
+        const seen: { done: number; windows: number; failedWindows: number }[] = [];
+        const counters = { windows: 0, failedWindows: 0, decodeMs: 0, attempts: 0 } as unknown as Parameters<typeof decodeWindows>[0]['counters'];
+        await decodeWindows({
+            durationSec: 90,
+            ratePerSec: 2,
+            deadlineAt: Date.now() + 60_000,
+            counters,
+            decodeWindow: async () => [{ text: 'one', startSec: 0, endSec: 1 }],
+            onWindow: (progress) => seen.push({ done: progress.done, windows: progress.windows, failedWindows: progress.failedWindows }),
+        });
+        // 90 s in 28 s steps is four windows, the last one short.
+        expect(seen.map((p) => p.done)).toEqual([1, 2, 3, 4]);
+        expect(seen.every((p) => p.windows === 4)).toBe(true);
+    });
+});

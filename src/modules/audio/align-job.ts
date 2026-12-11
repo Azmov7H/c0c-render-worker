@@ -238,6 +238,17 @@ export const alignmentProvenance = (
  * Counters travel on the error as well as in the result. The row that exists to show a medium attempt
  * that decoded most of a file and then lost its budget is worthless if it reports zeros.
  */
+export interface AlignmentProgress {
+    /** Windows decoded so far, and how many there are in total. */
+    done: number;
+    windows: number;
+    /** Milliseconds since this attempt started decoding, so an estimate can be checked against it. */
+    elapsedMs: number;
+    /** The narration's length: a caller turns the rate and this into a remaining time. */
+    audioSec: number;
+    failedWindows: number;
+}
+
 export const decodeWindows = async (options: {
     durationSec: number;
     ratePerSec: number;
@@ -245,11 +256,15 @@ export const decodeWindows = async (options: {
     counters: TranscriptionCounters;
     now?: () => number;
     decodeWindow: (fromSec: number, durSec: number) => Promise<TranscriptWord[]>;
+    /** Called after every window: this is what makes a progress bar follow the work, not a model of it. */
+    onWindow?: (progress: AlignmentProgress) => void;
 }): Promise<{ words: TranscriptWord[]; counters: TranscriptionCounters }> => {
     const now = options.now ?? Date.now;
     const counters = options.counters;
     const kept: TranscriptWord[] = [];
     const step = WINDOW_SEC - OVERLAP_SEC;
+    const total = Math.max(1, Math.ceil(options.durationSec / step));
+    const startedAt = now();
     for (let start = 0; start < options.durationSec; start += step) {
         // The budget is checked here, between windows, because this is the only point where the
         // decode can stop cleanly: an abandoned attempt stops within one window instead of decoding
@@ -267,10 +282,16 @@ export const decodeWindows = async (options: {
         // A window whose word count is nowhere near the script's own rate is a decode failure, not a
         // fast speaker: it is counted and dropped rather than aligned against.
         const expected = options.ratePerSec * dur;
-        if (heard.length < expected * 0.35 || heard.length > expected * 2.2) {
-            counters.failedWindows += 1;
-            continue;
-        }
+        const failed = heard.length < expected * 0.35 || heard.length > expected * 2.2;
+        if (failed) counters.failedWindows += 1;
+        options.onWindow?.({
+            done: counters.windows,
+            windows: total,
+            elapsedMs: now() - startedAt,
+            audioSec: options.durationSec,
+            failedWindows: counters.failedWindows,
+        });
+        if (failed) continue;
         kept.push(...heard);
     }
     kept.sort((a, b) => a.startSec - b.startSec);
@@ -296,6 +317,8 @@ export const runAlignmentJob = async (options: {
     cacheDir: string;
     model?: AlignmentModelId;
     budgetMs: number;
+    /** One call per decoded window, so a caller can show the work rather than a guess at it. */
+    onProgress?: (progress: AlignmentProgress) => void;
 }): Promise<AlignmentJobResult> => {
     const started = Date.now();
     const requested = options.model ?? 'medium';
@@ -347,7 +370,14 @@ export const runAlignmentJob = async (options: {
             }));
         };
 
-        return decodeWindows({ durationSec, ratePerSec, deadlineAt: request.deadlineAt, counters, decodeWindow });
+        return decodeWindows({
+            durationSec,
+            ratePerSec,
+            deadlineAt: request.deadlineAt,
+            counters,
+            decodeWindow,
+            onWindow: options.onProgress,
+        });
     };
 
     const transcription = await transcribeForAlignment({

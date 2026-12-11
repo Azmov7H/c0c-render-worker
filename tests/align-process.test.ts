@@ -32,6 +32,35 @@ const result = {
 };
 
 describe('alignment in its own process', () => {
+    it('forwards every progress line and still returns the answer that follows them', async () => {
+        const progress = [
+            { done: 1, windows: 3, elapsedMs: 400, audioSec: 90, failedWindows: 0 },
+            { done: 2, windows: 3, elapsedMs: 900, audioSec: 90, failedWindows: 1 },
+        ];
+        const scriptPath = stub(
+            `process.stdin.resume();process.stdin.on('end',()=>{` +
+                `process.stdout.write(${JSON.stringify(`${JSON.stringify({ progress: progress[0] })}\n`)});` +
+                `process.stdout.write(${JSON.stringify(`${JSON.stringify({ progress: progress[1] })}\n`)});` +
+                `process.stdout.write(${JSON.stringify(JSON.stringify({ ok: true, result }))});});`
+        );
+        const seen: unknown[] = [];
+        const got = await runAlignmentInOwnProcess(request, { timeoutMs: 5000, scriptPath, onProgress: (p) => seen.push(p) });
+        expect(seen).toEqual(progress);
+        expect(got.model).toBe('small');
+    });
+
+    it('reads a failure that follows progress lines, not the last progress line', async () => {
+        const scriptPath = stub(
+            `process.stdin.resume();process.stdin.on('end',()=>{` +
+                `process.stdout.write(${JSON.stringify(`${JSON.stringify({ progress: { done: 1, windows: 3, elapsedMs: 400, audioSec: 90, failedWindows: 0 } })}\n`)});` +
+                `process.stdout.write(${JSON.stringify(JSON.stringify({ ok: false, failure: 'budget', message: 'ran past the budget' }))});` +
+                `process.exitCode=1;});`
+        );
+        await expect(runAlignmentInOwnProcess(request, { timeoutMs: 5000, scriptPath })).rejects.toMatchObject({
+            failure: 'budget',
+        });
+    });
+
     it('returns the result the child printed', async () => {
         const scriptPath = stub(`process.stdin.resume();process.stdin.on('end',()=>process.stdout.write(${JSON.stringify(JSON.stringify({ ok: true, result }))}));`);
         const got = await runAlignmentInOwnProcess(request, { timeoutMs: 5000, scriptPath });

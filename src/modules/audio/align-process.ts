@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
-import type { AlignmentJobResult } from './align-job';
+import type { AlignmentJobResult, AlignmentProgress } from './align-job';
 import { TranscriptionUnavailable, classifyTranscriptionFailure, type TranscriptionFailure } from './transcribe';
 
 export interface AlignmentChildRequest {
@@ -31,6 +31,8 @@ interface ChildMessage {
 export interface AlignmentChildOptions {
     /** Wall-clock ceiling for the whole child, including its load and decode. */
     timeoutMs: number;
+    /** One call per progress line the child prints, so the caller can show real windows. */
+    onProgress?: (progress: AlignmentProgress) => void;
     /** Overridden by tests to run a stub instead of the real child. */
     scriptPath?: string;
     nodePath?: string;
@@ -43,14 +45,32 @@ export const alignmentChildPath = (): string => process.env.ALIGN_CHILD_PATH ?? 
  * got far enough to say anything else, and the caller's response is the same as a model that would
  * not load.
  */
-const parseChildOutput = (stdout: string): ChildMessage => {
-    const trimmed = stdout.trim();
-    if (!trimmed) return { ok: false, failure: 'load', message: 'the alignment process printed nothing' };
-    try {
-        return JSON.parse(trimmed) as ChildMessage;
-    } catch {
-        return { ok: false, failure: 'load', message: 'the alignment process printed something that was not JSON' };
+const parseChildOutput = (stdout: string, onProgress?: (progress: AlignmentProgress) => void): ChildMessage => {
+    const lines = stdout
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+    if (!lines.length) return { ok: false, failure: 'load', message: 'the alignment process printed nothing' };
+    // Line-delimited: every line but the last is a progress report, the last is the answer. A line
+    // that will not parse is not fatal on its own - the answer line is what decides the outcome.
+    let answer: ChildMessage | null = null;
+    for (const line of lines) {
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(line);
+        } catch {
+            continue;
+        }
+        const progress = (parsed as { progress?: AlignmentProgress }).progress;
+        if (progress && onProgress) {
+            onProgress(progress);
+            continue;
+        }
+        if (progress) continue;
+        answer = parsed as ChildMessage;
     }
+    if (answer) return answer;
+    return { ok: false, failure: 'load', message: 'the alignment process printed something that was not JSON' };
 };
 
 export const runAlignmentInOwnProcess = (
@@ -82,7 +102,7 @@ export const runAlignmentInOwnProcess = (
             finish(() => reject(new TranscriptionUnavailable('load', `the alignment process could not start: ${error.message}`)));
         });
         child.on('close', (code) => {
-            const message = parseChildOutput(Buffer.concat(out).toString('utf8'));
+            const message = parseChildOutput(Buffer.concat(out).toString('utf8'), options.onProgress);
             const result = message.result;
             if (message.ok && result) {
                 finish(() => resolve(result));
