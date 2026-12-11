@@ -18,6 +18,7 @@ export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 
 export const SCENE_COMPONENT_KINDS = [
     'board',
+    'process',
     'kinetic',
     'table',
     'tree',
@@ -300,11 +301,36 @@ const boardProps = z.discriminatedUnion('relation', [
     }),
 ]);
 
+/**
+ * The process: a mechanism the sentence names, drawn as the mechanism rather than as a symbol.
+ *
+ * A board says what shape a sentence has; a process says how the thing works. Fission drawn as a
+ * nucleus splitting and its neutrons starting the next split is convincing because it is correct,
+ * and it needs no caption to be read. The planner names the process and the narration's own word
+ * for it; what a chain reaction looks like is the platform's decision.
+ */
+const processProps = z.discriminatedUnion('relation', [
+    z.object({
+        relation: z.literal('fission'),
+        at,
+        /** The narration's own word for it. */
+        label: txt(40),
+        /** How many generations split. Three is a chain; two is a single split. */
+        generations: z.number().int().min(2).max(3).default(3),
+    }),
+    z.object({
+        relation: z.literal('explosion'),
+        at,
+        label: txt(40),
+    }),
+]);
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('board', boardProps),
+    component('process', processProps),
     component('kinetic', kineticProps),
     component('table', tableProps),
     component('tree', treeProps),

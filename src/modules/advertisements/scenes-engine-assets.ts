@@ -1138,6 +1138,141 @@ C.board = (props, ctx) => {
   return boardCause(props, ctx);
 };
 
+/* ---------- processes: a mechanism the sentence names, drawn as the mechanism ---------- */
+/* A board answers "what shape is this sentence"; a process answers "how does it work". Fission
+   drawn as a chain of nuclei splitting is convincing because it is correct: the neutrons are the
+   thing that makes it a chain, and the eye reads the causality without a caption. Colour comes from
+   the theme like everything else, so a channel's explosion is drawn in its own accent. */
+const PFX = 'var(--accent)';
+const processLabel = (props) => (props && typeof props.label === 'string' ? props.label : '');
+
+const processFission = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  const svg = bsvg('svg', { viewBox: '45 8 270 164', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  const label = el('div', 'brd-lab brd-det', wrap); label.textContent = processLabel(props);
+  const gens = Math.min(3, Math.max(2, Number(props.generations) || 3));
+  // A fixed tree, so the drawing is the same every render: three generations fanning out from one
+  // nucleus. Two neutrons leave each split, which is why a chain reaction is a chain.
+  const TREE = [[[180, 95]], [[115, 58], [245, 132]], [[58, 26], [168, 84], [198, 112], [302, 166]]];
+  const nuclei = [];
+  for (let g = 0; g < gens; g++) TREE[g].forEach(([x, y]) => nuclei.push({ g, x, y }));
+  const drawNucleus = (n) => {
+    const grp = bsvg('g', {}, svg);
+    const halo = bsvg('circle', { cx: n.x, cy: n.y, r: 13, fill: 'none', stroke: PFX, 'stroke-width': '0.9' }, grp);
+    halo.style.opacity = '0';
+    const frag = [];
+    for (const dx of [-1, 1]) {
+      const c = bsvg('circle', { cx: n.x, cy: n.y, r: 8.5, fill: 'color-mix(in srgb, var(--accent) 34%, transparent)', stroke: PFX, 'stroke-width': '1.1' }, grp);
+      frag.push({ c, dx });
+    }
+    const protons = [];
+    for (let i = 0; i < 3; i++) {
+      const p = bsvg('circle', { cx: n.x + Math.cos((i / 3) * 6.28) * 4, cy: n.y + Math.sin((i / 3) * 6.28) * 4, r: 1.5, fill: PFX }, grp);
+      protons.push(p);
+    }
+    return { n, grp, halo, frag, protons };
+  };
+  const drawn = nuclei.map(drawNucleus);
+  const neutrons = [];
+  const childrenOf = (g, i) => (g + 1 < gens ? [TREE[g + 1][i * 2], TREE[g + 1][i * 2 + 1]] : []);
+  const t0 = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const pf = bramp(u, 0, 0.35);
+    frame.style.opacity = pf; frame.style.transform = 'translateY(' + (1 - eOut(pf)) * 18 + 'px) scale(' + (1 + 0.02 * clamp(u / 7)).toFixed(4) + ')';
+    label.style.opacity = 0.8 * bramp(u, t0 + 0.4, 0.5);
+    // Each generation is its own beat, a little after the one before it.
+    drawn.forEach((d) => {
+      const start = t0 + d.n.g * 0.85;
+      const appear = bramp(u, start - 0.45, 0.35);
+      const split = eInOut(bramp(u, start, 0.45));
+      d.grp.style.opacity = appear > 0 ? 1 : 0;
+      d.frag.forEach((f) => {
+        f.c.setAttribute('cx', (d.n.x + f.dx * 7 * split).toFixed(2));
+        f.c.setAttribute('cy', (d.n.y - 2 * split).toFixed(2));
+        f.c.setAttribute('r', (8.5 - 1.5 * split).toFixed(2));
+      });
+      d.protons.forEach((p) => { p.style.opacity = String(Math.max(0, 1 - split * 1.6)); });
+      const ring = bramp(u, start + 0.1, 0.6);
+      d.halo.setAttribute('r', (10 + 16 * eOut(ring)).toFixed(2));
+      d.halo.style.opacity = String(ring > 0 && ring < 1 ? 0.75 * (1 - ring) : 0);
+    });
+    // The neutrons that make it a chain: they leave the split and travel to the next generation.
+    if (!neutrons.length) {
+      drawn.forEach((d) => {
+        childrenOf(d.n.g, TREE[d.n.g].findIndex(([x, y]) => x === d.n.x && y === d.n.y)).forEach((child, k) => {
+          const dot = bsvg('circle', { cx: d.n.x, cy: d.n.y, r: 1.9, fill: PFX }, svg);
+          dot.style.opacity = '0';
+          neutrons.push({ dot, from: d.n, to: { x: child[0], y: child[1] }, k, g: d.n.g });
+        });
+      });
+    }
+    neutrons.forEach((nt) => {
+      const start = t0 + nt.g * 0.85 + 0.42;
+      const p = bramp(u, start, 0.4);
+      const on = p > 0 && p < 1;
+      nt.dot.style.opacity = on ? '1' : '0';
+      const bow = nt.k === 0 ? -1 : 1;
+      const mx = (nt.from.x + nt.to.x) / 2 + bow * 10;
+      const my = (nt.from.y + nt.to.y) / 2 - 12;
+      const x = (1 - p) * (1 - p) * nt.from.x + 2 * (1 - p) * p * mx + p * p * nt.to.x;
+      const y = (1 - p) * (1 - p) * nt.from.y + 2 * (1 - p) * p * my + p * p * nt.to.y;
+      nt.dot.setAttribute('cx', x.toFixed(2));
+      nt.dot.setAttribute('cy', y.toFixed(2));
+    });
+  } };
+};
+
+const processExplosion = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  const svg = bsvg('svg', { viewBox: '0 0 360 180', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  // The city is a silhouette, drawn from a fixed pattern so the frame is the same every render: a
+  // skyline is what makes the scale of the thing legible, and it is not a sticker.
+  const sky = bsvg('g', {}, svg);
+  const heights = [10, 16, 8, 22, 12, 26, 14, 9, 18, 11, 20, 13, 7, 24, 15, 10];
+  heights.forEach((h, i) => {
+    const w = 22;
+    bsvg('rect', { x: 2 + i * w, y: 172 - h, width: w - 3, height: h, fill: 'color-mix(in srgb, var(--text) 22%, transparent)' }, sky);
+  });
+  const ground = bsvg('rect', { x: 0, y: 172, width: 360, height: 8, fill: 'color-mix(in srgb, var(--text) 14%, transparent)' }, svg);
+  const flash = bsvg('circle', { cx: 180, cy: 74, r: 1, fill: PFX }, svg);
+  const ball = bsvg('circle', { cx: 180, cy: 74, r: 1, fill: 'color-mix(in srgb, var(--accent) 70%, white)', opacity: '0.95' }, svg);
+  const stem = bsvg('path', { d: 'M172 172 C166 140 164 112 172 92 L188 92 C196 112 194 140 188 172 Z', fill: 'color-mix(in srgb, var(--accent) 40%, var(--surface))' }, svg);
+  const cap = bsvg('ellipse', { cx: 180, cy: 80, rx: 1, ry: 1, fill: 'color-mix(in srgb, var(--accent) 46%, var(--surface))' }, svg);
+  const capTop = bsvg('ellipse', { cx: 180, cy: 66, rx: 1, ry: 1, fill: 'color-mix(in srgb, var(--accent) 60%, var(--surface))' }, svg);
+  const ring = bsvg('circle', { cx: 180, cy: 74, r: 1, fill: 'none', stroke: PFX, 'stroke-width': '1.4' }, svg);
+  const label = el('div', 'brd-lab brd-det', wrap); label.textContent = processLabel(props);
+  const t0 = ctx.T(props.at);
+  const soft = 1;
+  return { el: wrap, update(u) {
+    const pf = bramp(u, 0, 0.5);
+    frame.style.opacity = pf;
+    sky.style.opacity = String(0.9 * pf);
+    ground.style.opacity = String(pf);
+    const fl = bramp(u, t0, 0.22);
+    flash.setAttribute('r', (2 + 46 * eOut(fl)).toFixed(2));
+    flash.style.opacity = String(fl > 0 ? Math.max(0, 1 - fl * 1.4) : 0);
+    const fb = eOut(bramp(u, t0 + 0.05, 0.7));
+    ball.setAttribute('r', (1 + 26 * fb).toFixed(2));
+    ball.style.opacity = String(fb > 0 ? Math.max(0, 0.95 - 0.45 * bramp(u, t0 + 0.8, 1.2)) : 0);
+    const st = eInOut(bramp(u, t0 + 0.25, 1.1));
+    stem.style.opacity = String(st > 0 ? 0.9 : 0);
+    stem.setAttribute('transform', 'translate(180 172) scale(1 ' + (0.02 + 0.98 * st).toFixed(3) + ') translate(-180 -172)');
+    const cp = eOut(bramp(u, t0 + 0.5, 1.0)) * (1 + 0.06 * clamp((u - t0 - 1.5) / 4));
+    cap.setAttribute('rx', (1 + 44 * cp).toFixed(2)); cap.setAttribute('ry', (1 + 15 * cp).toFixed(2));
+    cap.style.opacity = String(cp > 0 ? 0.92 : 0);
+    capTop.setAttribute('rx', (1 + 30 * cp).toFixed(2)); capTop.setAttribute('ry', (1 + 13 * cp).toFixed(2));
+    capTop.style.opacity = String(cp > 0 ? 0.8 : 0);
+    const rg = bramp(u, t0 + 0.18, 2.0);
+    ring.setAttribute('r', (2 + 150 * eOut(rg)).toFixed(2));
+    ring.style.opacity = String(rg > 0 && rg < 1 ? 0.55 * (1 - rg) : 0);
+    label.style.opacity = 0.8 * bramp(u, t0 + 1.1, 0.5);
+  } };
+};
+
+C.process = (props, ctx) => (props.relation === 'fission' ? processFission(props, ctx) : processExplosion(props, ctx));
+
 const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
