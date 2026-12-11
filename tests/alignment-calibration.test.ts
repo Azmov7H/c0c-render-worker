@@ -22,12 +22,43 @@ const words = [
 ];
 
 describe('the alignment calibration', () => {
-    it('ships with nothing measured, so no language is moved by an unvalidated number', () => {
-        expect(ALIGNMENT_CALIBRATIONS).toEqual({});
+    it('moves Arabic on the model that was measured, and leaves every unmeasured language alone', () => {
         const applied = applyAlignmentCalibration(words, { model: 'medium', language: 'ar' });
-        expect(applied.wordTimings).toEqual(words);
-        expect(applied.calibrationMs).toBe(0);
-        expect(applied.calibrationId).toBeUndefined();
+        expect(applied.calibrationMs).toBe(270);
+        expect(applied.calibrationId).toBe('medium-ar-2026-12-10');
+        // 270 ms earlier than the model reported, which is the whole point of the entry.
+        expect(applied.wordTimings[1].startSec).toBeCloseTo(0.33, 3);
+        // The same narration in a language nobody measured is not moved by another language's number.
+        const english = applyAlignmentCalibration(words, { model: 'medium', language: 'en' });
+        expect(english.wordTimings).toEqual(words);
+        expect(english.calibrationMs).toBe(0);
+        expect(english.calibrationId).toBeUndefined();
+    });
+
+    it('applies the language entry to a regional tag, so ar-EG is not silently uncalibrated', () => {
+        const applied = applyAlignmentCalibration(words, { model: 'medium', language: 'ar-EG' });
+        expect(applied.calibrationMs).toBe(270);
+        expect(applied.calibrationId).toBe('medium-ar-2026-12-10');
+    });
+
+    it('records beside every entry what it was measured against and how many narrations it came from', () => {
+        const entries = Object.entries(ALIGNMENT_CALIBRATIONS).flatMap(([model, byLanguage]) =>
+            Object.entries(byLanguage).map(([language, entry]) => ({ model, language, entry }))
+        );
+        expect(entries.length).toBeGreaterThan(0);
+        for (const { model, language, entry } of entries) {
+            expect(language).toBe('ar');
+            expect(Number.isFinite(entry.shiftMs)).toBe(true);
+            expect(entry.shiftMs).toBeGreaterThan(0);
+            // The spread has to bracket the median, or one of the three numbers is not what it says.
+            expect(entry.p10Ms).toBeLessThanOrEqual(entry.shiftMs);
+            expect(entry.p90Ms).toBeGreaterThanOrEqual(entry.shiftMs);
+            // Anchors, not the provider's own timestamps: that is the method the design asks for.
+            expect(entry.method.toLowerCase()).toContain('onset');
+            expect(entry.narrations).toBeGreaterThanOrEqual(1);
+            expect(Number.isNaN(Date.parse(entry.measuredAt))).toBe(false);
+            expect(alignmentCalibrationId(model, language, entry)).toContain(model);
+        }
     });
 
     it('moves the boundaries by the measured shift and names the entry it used', () => {

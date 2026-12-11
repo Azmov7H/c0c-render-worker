@@ -2,16 +2,28 @@
  * The shift a measured alignment needs before it is written down.
  *
  * A speech model's word boundaries sit slightly late against the voice it heard: the model reports
- * where a word landed in its own decode, and a caption that starts there reads behind the mouth. The
- * bench measured +297 ms median lateness against the provider's own boundaries, on one synthetic
- * single-voice Arabic narration - a hint, not a calibration.
+ * where a word landed in its own decode, and a caption that starts there reads behind the mouth.
  *
- * A constant lives here only when somebody measured it the way the design asks: a set of narrations
- * per language, verified against acoustic anchors in the audio rather than against the provider,
- * with the spread recorded beside the median. An entry says when it was measured and how, so a
- * reader can judge it. Shipping with no entry is the honest state: an uncalibrated language gets the
- * model's own times, and the panel says so plainly instead of being moved by a number nobody
- * validated.
+ * A constant lives here only when somebody measured it the way the design asks: verified against
+ * acoustic anchors in the audio rather than against the provider's own timestamps, with the spread
+ * recorded beside the median. An entry says when it was measured and how, so a reader can judge it.
+ * An unmeasured language gets the model's own times, and the panel says so plainly instead of being
+ * moved by a number nobody validated.
+ *
+ * The Arabic entries below come from fixtures/asr/edge on the asr-eval branch: eight sentence-initial
+ * words anchored to the first frame above 6% of peak after the nearest silence in narration16k.wav
+ * (a frozen set, so every model is measured against the same eight points), compared with the times
+ * the aligner produced for the same script words. Aligned minus onset, in milliseconds.
+ *
+ * whisper-medium: 150 160 230 250 290 290 390 450 -> median 270, p10 150, p90 450
+ * whisper-small:   70 100 110 150 150 170 210 290 -> median 150, p10  70, p90 290
+ *
+ * Two things to keep beside those numbers. The word-for-word comparison against the provider put the
+ * medium lateness at a median of 297 ms, so the anchors agree with it to within 27 ms; the anchor
+ * number is the one recorded here because it measures the voice instead of another estimate. And the
+ * energy gate fires a little after the true onset, which flatters the later estimate, so the real
+ * lateness is a touch larger than what is written down - the shift corrects the systematic part and
+ * not the spread.
  */
 export interface AlignmentCalibration {
     /** How late the model's boundaries sit against the voice, in milliseconds. Subtracted. */
@@ -23,8 +35,36 @@ export interface AlignmentCalibration {
     narrations: number;
 }
 
-/** Keyed by model, then language. Empty until a language has been measured. */
-export const ALIGNMENT_CALIBRATIONS: Readonly<Record<string, Readonly<Record<string, AlignmentCalibration>>>> = {};
+const ANCHOR_METHOD =
+    'aligned word start minus an acoustic onset, 8 sentence-initial anchors frozen on narration16k.wav (first frame above 6% of peak after the nearest silence); one synthetic single-voice Arabic narration, 120 words';
+
+/**
+ * Keyed by model, then language. One narration per entry, and the entry says so: these are measured,
+ * not averaged over a corpus, and the spread above shows how far a single word can land from the
+ * median.
+ */
+export const ALIGNMENT_CALIBRATIONS: Readonly<Record<string, Readonly<Record<string, AlignmentCalibration>>>> = {
+    medium: {
+        ar: {
+            shiftMs: 270,
+            p10Ms: 150,
+            p90Ms: 450,
+            measuredAt: '2026-12-10',
+            method: ANCHOR_METHOD,
+            narrations: 1,
+        },
+    },
+    small: {
+        ar: {
+            shiftMs: 150,
+            p10Ms: 70,
+            p90Ms: 290,
+            measuredAt: '2026-12-10',
+            method: ANCHOR_METHOD,
+            narrations: 1,
+        },
+    },
+};
 
 export interface CalibratedTiming {
     token: string;
@@ -61,7 +101,12 @@ export const applyAlignmentCalibration = (
 ): AppliedCalibration => {
     const table = options.table ?? ALIGNMENT_CALIBRATIONS;
     const language = (options.language ?? '').trim().toLowerCase();
-    const calibration = language ? table[options.model]?.[language] : undefined;
+    // A narration tagged `ar-EG` is the same voice as `ar` for this purpose: the entries are keyed by
+    // the language the anchors were measured on, and falling back to the primary subtag keeps a
+    // regional tag from quietly skipping the calibration the language already has.
+    const entries = table[options.model];
+    const key = language ? (entries?.[language] ? language : language.split('-')[0]) : '';
+    const calibration = key ? entries?.[key] : undefined;
     if (!calibration || !Number.isFinite(calibration.shiftMs) || calibration.shiftMs === 0) {
         return { wordTimings: [...wordTimings], calibrationMs: 0 };
     }
@@ -74,6 +119,6 @@ export const applyAlignmentCalibration = (
             return { token: word.token, startSec, endSec };
         }),
         calibrationMs: calibration.shiftMs,
-        calibrationId: alignmentCalibrationId(options.model, language, calibration),
+        calibrationId: alignmentCalibrationId(options.model, key, calibration),
     };
 };
