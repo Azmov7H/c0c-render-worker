@@ -58,6 +58,17 @@ export const windowCaptions = (
 };
 
 /**
+ * What the engine is told about captions for one render.
+ *
+ * `false` is the ad switching captions off, and it means the band draws nothing. An empty list is
+ * not the same thing: the engine reads it as a caller that never asked, and falls back to the
+ * sentences it lifted off the frame - so a switched-off caption came back as narration on the
+ * picture, which is the defect this pins.
+ */
+export const captionsForRender = <T>(captionsEnabled: boolean, chunks: T[]): T[] | false =>
+    captionsEnabled ? chunks : false;
+
+/**
  * Drop the words that are about to be drawn as a caption from the frame itself.
  *
  * A composition can carry a scene's spoken sentence as on-image text. With the caption band on,

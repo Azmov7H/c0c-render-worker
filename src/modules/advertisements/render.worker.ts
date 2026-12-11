@@ -48,7 +48,7 @@ import { scenesVersionMismatch } from './scenes-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
 import { assertDistinctChunkIndexes, mergedDrawnWith, scenesMergePlan } from './merge-window';
-import { chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
+import { captionsForRender, chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -856,16 +856,16 @@ export const executeRenderJob = async (
             (ad as unknown as { scenesProject?: { scenes?: unknown[] } }).scenesProject) as
             | { scenes?: unknown[] }
             | undefined;
-        const captionChunks =
-            job.config.captions === false
-                ? []
-                : windowCaptions(
+        const captionsEnabled = job.config.captions !== false;
+        const captionChunks = captionsEnabled
+            ? windowCaptions(
                       drawnScenes?.scenes?.length
                           ? buildCaptionChunksFromPlan(drawnScenes.scenes as { words?: unknown }[])
                           : buildCaptionChunks(narrationSegments, narration?.wordTimings),
                       chunkFromSec,
                       chunkFromSec + motion.totalDurationSec
-                  );
+                  )
+            : [];
         // With a caption band on the frame, the spoken sentence leaves the frame: it is written in
         // the band, and leaving it on the photograph as well reads as the same line twice.
         const captioned =
@@ -887,7 +887,9 @@ export const executeRenderJob = async (
                     identity,
                     opening: openingFor(identity),
                     introSec,
-                    captions: captionChunks,
+                    // `false`, not an empty list: the ad switched captions off, and the engine
+                    // must draw no band rather than fall back to the sentences it lifted.
+                    captions: captionsForRender(captionsEnabled, captionChunks),
                 }),
             scenesHtml: (scenes) =>
                 renderScenesHtml(scenes, {

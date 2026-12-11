@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+    captionsForRender,
     chunkStartSec,
     stripSpokenSentences,
     windowCaptions,
@@ -105,5 +106,21 @@ describe('spoken sentences leave the frame when the band carries them', () => {
         const stripped = stripSpokenSentences(original, isSentence);
         expect(stripped.removed).toBe(0);
         expect(stripped.motion).toBe(original);
+    });
+});
+
+describe('what the engine is told when the ad switched captions off', () => {
+    it('passes false, not an empty list, so no band is drawn and nothing falls back', () => {
+        // An empty list is read by the engine as "the caller never asked", and it then draws the
+        // sentences it lifted off the frame - which is how a switched-off caption came back as
+        // narration on the picture.
+        expect(captionsForRender(false, [{ startSec: 0, endSec: 2, text: 'a line' }])).toBe(false);
+        expect(captionsForRender(false, [])).toBe(false);
+    });
+
+    it('passes the chunks through when captions are on', () => {
+        const chunks = [{ startSec: 0, endSec: 2, text: 'a line' }];
+        expect(captionsForRender(true, chunks)).toBe(chunks);
+        expect(captionsForRender(true, [])).toEqual([]);
     });
 });
