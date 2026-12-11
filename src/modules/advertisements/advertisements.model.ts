@@ -161,6 +161,12 @@ export interface IAdvertisementRenderJob extends Document {
         /** The scenes engine version this job was queued with; a worker on a different one refuses it. */
         scenesVersion?: string;
         /**
+         * The motion engine version this job was queued with; a worker on a different one refuses it.
+         * Named for the engine, not `motionVersion`: the advertisement has its own motionVersion
+         * counter, and two fields with one name is how the wrong one gets read.
+         */
+        motionEngineVersion?: string;
+        /**
          * How the video is drawn, written by the app when it queues the job. Absent on jobs queued
          * before the field existed: those were all images, so every reader defaults to it.
          */
@@ -255,6 +261,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             height: { type: Number, required: true, min: 1 },
             compositionHash: { type: String, required: true },
             scenesVersion: { type: String, trim: true },
+            motionEngineVersion: { type: String, trim: true },
             videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
             backdrops: { type: Schema.Types.Mixed },
             scenesOverride: { type: Schema.Types.Mixed },
