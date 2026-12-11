@@ -1,0 +1,39 @@
+name: Dump one advertisement's composition
+
+# Read-only: prints the stored composition of one advertisement so a wrong frame can be traced to the
+# layer that drew it. Runs only when the push subject starts with "dump:".
+on:
+  push:
+    branches: [feat/alignment-model]
+
+permissions: {}
+
+jobs:
+  dump:
+    if: startsWith(github.event.head_commit.message, 'dump:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      NODE_ENV: production
+      MONGODB_URI: ${{ secrets.MONGODB_URI }}
+      DUMP_PROJECT_TITLE: 'Next js'
+      DUMP_AD_ID: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build
+        run: pnpm build
+      - name: Dump the composition
+        run: node scripts/dump-ad-composition.mjs
