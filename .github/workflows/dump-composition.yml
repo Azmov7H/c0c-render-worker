@@ -37,3 +37,9 @@ jobs:
         run: pnpm build
       - name: Dump the composition
         run: node scripts/dump-ad-composition.mjs
+      - name: Keep the composition
+        uses: actions/upload-artifact@v4
+        with:
+          name: ad-composition
+          path: /tmp/ad-composition.json
+          if-no-files-found: error
