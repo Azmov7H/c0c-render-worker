@@ -15,8 +15,8 @@
  * (a frozen set, so every model is measured against the same eight points), compared with the times
  * the aligner produced for the same script words. Aligned minus onset, in milliseconds.
  *
- * whisper-medium: 150 160 230 250 290 290 390 450 -> median 270, p10 150, p90 450
- * whisper-small:   70 100 110 150 150 170 210 290 -> median 150, p10  70, p90 290
+ * whisper-medium: 150 160 230 250 290 290 390 450 -> median 270, min 150, max 450
+ * whisper-small:   70 100 110 150 150 170 210 290 -> median 150, min  70, max 290
  *
  * Two things to keep beside those numbers. The word-for-word comparison against the provider put the
  * medium lateness at a median of 297 ms, so the anchors agree with it to within 27 ms; the anchor
@@ -28,8 +28,13 @@
 export interface AlignmentCalibration {
     /** How late the model's boundaries sit against the voice, in milliseconds. Subtracted. */
     shiftMs: number;
-    p10Ms: number;
-    p90Ms: number;
+    /**
+     * The smallest and largest offset in the same measurement - the range the anchors actually
+     * spanned, not a percentile. With one narration per entry a percentile would be a fiction dressed
+     * as a statistic; a minimum and a maximum are what was observed.
+     */
+    minMs: number;
+    maxMs: number;
     measuredAt: string;
     method: string;
     narrations: number;
@@ -40,15 +45,15 @@ const ANCHOR_METHOD =
 
 /**
  * Keyed by model, then language. One narration per entry, and the entry says so: these are measured,
- * not averaged over a corpus, and the spread above shows how far a single word can land from the
- * median.
+ * not averaged over a corpus, and the range beside the median shows how far a single word can land
+ * from it.
  */
 export const ALIGNMENT_CALIBRATIONS: Readonly<Record<string, Readonly<Record<string, AlignmentCalibration>>>> = {
     medium: {
         ar: {
             shiftMs: 270,
-            p10Ms: 150,
-            p90Ms: 450,
+            minMs: 150,
+            maxMs: 450,
             measuredAt: '2026-12-10',
             method: ANCHOR_METHOD,
             narrations: 1,
@@ -57,8 +62,8 @@ export const ALIGNMENT_CALIBRATIONS: Readonly<Record<string, Readonly<Record<str
     small: {
         ar: {
             shiftMs: 150,
-            p10Ms: 70,
-            p90Ms: 290,
+            minMs: 70,
+            maxMs: 290,
             measuredAt: '2026-12-10',
             method: ANCHOR_METHOD,
             narrations: 1,

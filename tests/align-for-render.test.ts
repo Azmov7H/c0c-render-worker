@@ -62,8 +62,8 @@ describe('alignment ahead of a render', () => {
                     medium: {
                         ar: {
                             shiftMs: 297,
-                            p10Ms: 250,
-                            p90Ms: 340,
+                            minMs: 250,
+                            maxMs: 340,
                             measuredAt: '2026-12-11T06:00:00.000Z',
                             method: 'energy onsets in the narration, five narrations',
                             narrations: 5,

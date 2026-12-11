@@ -9,8 +9,8 @@ import {
 
 const measured: AlignmentCalibration = {
     shiftMs: 297,
-    p10Ms: 250,
-    p90Ms: 340,
+    minMs: 250,
+    maxMs: 340,
     measuredAt: '2026-12-11T06:00:00.000Z',
     method: 'energy onsets in the narration, five narrations',
     narrations: 5,
@@ -51,8 +51,8 @@ describe('the alignment calibration', () => {
             expect(Number.isFinite(entry.shiftMs)).toBe(true);
             expect(entry.shiftMs).toBeGreaterThan(0);
             // The spread has to bracket the median, or one of the three numbers is not what it says.
-            expect(entry.p10Ms).toBeLessThanOrEqual(entry.shiftMs);
-            expect(entry.p90Ms).toBeGreaterThanOrEqual(entry.shiftMs);
+            expect(entry.minMs).toBeLessThanOrEqual(entry.shiftMs);
+            expect(entry.maxMs).toBeGreaterThanOrEqual(entry.shiftMs);
             // Anchors, not the provider's own timestamps: that is the method the design asks for.
             expect(entry.method.toLowerCase()).toContain('onset');
             expect(entry.narrations).toBeGreaterThanOrEqual(1);
