@@ -78,12 +78,35 @@ jobs:
           echo "$out"
           n=${out#pending=}
           if [ "${n:-0}" -gt 0 ]; then echo "work=true" >> "$GITHUB_OUTPUT"; else echo "work=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Any narrations to measure?
+        id: align
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          out=$(node dist/modules/audio/align.once.js --peek | grep '^queued=' | tail -1)
+          echo "$out"
+          n=${out#queued=}
+          if [ "${n:-0}" -gt 0 ]; then echo "align=true" >> "$GITHUB_OUTPUT"; else echo "align=false" >> "$GITHUB_OUTPUT"; fi
       - name: Install ffmpeg, fonts and Chromium
-        if: steps.peek.outputs.work == 'true'
+        # The alignment drain needs ffmpeg and nothing else; a render needs the lot. Either one
+        # pending means the tooling has to be installed before the drain runs.
+        if: steps.peek.outputs.work == 'true' || steps.align.outputs.align == 'true'
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-ui-core fonts-noto-color-emoji
           pnpm exec playwright install --with-deps chromium
+      - name: Restore the alignment model cache
+        if: steps.align.outputs.align == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.model-cache
+          key: align-model-medium-q8-v1
+      - name: Measure the narrations that are waiting
+        if: steps.align.outputs.align == 'true'
+        env:
+          ALIGN_MODEL_CACHE: ${{ github.workspace }}/.model-cache
+        # Before the render drain, in its own process: the model peaks above 10 GB and has to be gone
+        # before Chromium starts drawing in the same runner.
+        run: node dist/modules/audio/align.once.js
       - name: Drain render queue
         if: steps.peek.outputs.work == 'true'
         run: node dist/modules/advertisements/render.once.js

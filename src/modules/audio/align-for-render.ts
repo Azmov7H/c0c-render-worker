@@ -50,6 +50,8 @@ export const alignNarrationForRender = async (
         language?: string | null;
         /** The narration's own length, when the caller knows it: a narration too long to align is refused before a child is spawned. */
         audioSec?: number;
+        /** One call per decoded window, so a drain can write real progress onto the job. */
+        onProgress?: (progress: import('./align-job').AlignmentProgress) => void;
         /** The calibration table, injectable so a test can prove a shift is applied and not only declared. */
         calibrations?: Readonly<Record<string, Readonly<Record<string, import('./alignment-calibration').AlignmentCalibration>>>>;
     },
@@ -80,7 +82,7 @@ export const alignNarrationForRender = async (
             model: options.model ?? 'medium',
             budgetMs: options.budgetMs,
         },
-        { timeoutMs: options.budgetMs }
+        { timeoutMs: options.budgetMs, onProgress: options.onProgress }
     );
     const wordTimings = result.alignment.words
         .filter((word) => word.source !== 'interpolated')
