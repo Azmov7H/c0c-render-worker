@@ -75,7 +75,9 @@ if (!ad) {
     process.exit(1);
 }
 
-const project = await Project.findById(ad.projectId).select('title').lean();
+const project = await Project.findById(ad.projectId)
+    .select('title language dialect platform contentFormat tone durationSeconds idea description topic')
+    .lean();
 const audio = ad.audioAssetId
     ? await AudioSuggestion.findById(ad.audioAssetId).lean()
     : await AudioSuggestion.findOne({ projectId: ad.projectId, isDeleted: false }).sort({ createdAt: -1 }).lean();
@@ -116,6 +118,13 @@ if (DIAGNOSE_ONLY) {
                 adId: String(ad._id),
                 projectId: String(ad.projectId),
                 projectTitle: project?.title ?? null,
+                projectLanguage: project?.language ?? null,
+                projectDialect: project?.dialect ?? null,
+                projectPlatform: project?.platform ?? null,
+                projectFormat: project?.contentFormat ?? null,
+                projectTone: project?.tone ?? null,
+                ideaHead: String(project?.idea ?? '').slice(0, 120),
+                descriptionHead: String(project?.description ?? '').slice(0, 120),
                 status: ad.status,
                 voiceSource: ad.voiceSource,
                 audioAssetId: ad.audioAssetId ? String(ad.audioAssetId) : null,

@@ -29,7 +29,8 @@ jobs:
       ALIGN_WRITE: '0'
       ALIGN_DIAGNOSE_ONLY: '0'
       # Set to "generated" to correct an advertisement whose narration row is the app's own voice.
-      ALIGN_SET_VOICESOURCE: 'generated'
+      ALIGN_SET_VOICESOURCE: ''
+      ALIGN_DIAGNOSE_ONLY: '1'
     steps:
       - uses: actions/checkout@v4
         with:
