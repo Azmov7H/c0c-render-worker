@@ -267,6 +267,9 @@ const PLAN = window.__PLAN__;
 const STAGE_EL = document.getElementById('stage');
 const W = (STAGE_EL && STAGE_EL.clientWidth) || 576, H = (STAGE_EL && STAGE_EL.clientHeight) || 1024;
 const SCALE = W / 576;
+// Vertical rhythm is a fraction of the frame height, taken from the 720p delivery size so the look
+// at the size these videos are actually delivered is unchanged.
+const SCENE_INSET_Y = Math.round(H * 0.2083), SCENE_INSET_X = Math.round(W * 0.025);
 // Every measurement the paper device carries in px is multiplied by this, so the quote sheet is the
 // same fraction of the frame at 720p, 1080p and the prototype. Ornament (hairlines, grain, curl,
 // shadows) stays in real px: it reads as print texture at any size.
@@ -321,8 +324,14 @@ const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
+// The band is measured in the same units as the rest of the frame. It used to be a fixed 34px type
+// on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
+// a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
+// every size derived from that column came out non-proportional between the two.
+const CAP_FS = Math.max(14, Math.round(H * 0.047)), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = Math.max(12, Math.round(H * 0.030));
+caps.style.fontSize = CAP_FS + 'px'; caps.style.bottom = CAP_BOTTOM + 'px';
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
-function fitCaps() { const avail = (root.clientWidth || W) - 2 * 40 - 2 * 30; let fs = 34; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > 22 && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
+function fitCaps() { const avail = (root.clientWidth || W) - 2 * Math.round(40 * SCALE) - 2 * Math.round(30 * SCALE); let fs = CAP_FS; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > CAP_MIN && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
 /* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
@@ -1425,6 +1434,11 @@ C.figure = (props, ctx) => figurePart(props, ctx);
 const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
+  // The scene box used to sit on fixed 150px insets, so a 720p frame gave it 420px and a 1080p frame
+  // 780px: not the same fraction, which is why every size derived from that box came out
+  // non-proportional between the two. The insets are a fraction of the frame now.
+  sceneEl.style.top = SCENE_INSET_Y + 'px'; sceneEl.style.bottom = SCENE_INSET_Y + 'px';
+  sceneEl.style.left = SCENE_INSET_X + 'px'; sceneEl.style.right = SCENE_INSET_X + 'px';
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
@@ -1531,8 +1545,15 @@ function fitScene(s) {
   // rest, sized to fit it. Before this, a board asked for a 16:9 frame as wide as the scene and the
   // kinetic under it was drawn at a size that ran under the caption band and was clipped.
   const shares = sceneShares(H, s.comps.length, blocks.length > 0, texts.length > 0);
-  const blockShare = shares.blockShare;
-  const textShare = texts.length ? shares.textShare : 0;
+  // Every part gets a slice of its own portion. A scene with two drawings and a line of words used
+  // to hand the whole drawing portion to each drawing, so the parts summed to more than the scene
+  // and the last one was clipped at the edge. The portions are split, not repeated.
+  const blockShare = blocks.length ? Math.floor(shares.blockShare / blocks.length) : 0;
+  const textPortion = texts.length ? shares.textShare : 0;
+  // Ink that touches the scene edge is ink that has been cut. The words keep a hair of clearance
+  // from the bottom of the column so "fits" means a visible gap, not a glyph resting on the clip.
+  const textInset = Math.max(4, Math.round(textPortion * 0.05));
+  const textShare = texts.length ? Math.max(24, Math.floor(textPortion / texts.length) - textInset) : 0;
   blocks.forEach((c) => {
     const frame = c.el.querySelector('.brd-map');
     if (!frame) return;
@@ -1547,23 +1568,69 @@ function fitScene(s) {
     frame.style.overflow = 'hidden';
     const art = frame.querySelector('svg');
     if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
-    c.el.style.maxHeight = (blockShare + 90) + 'px';
+    // The wrapper used to be allowed blockShare + 90, and that 90 was added on top of the column
+    // instead of coming out of the words' share. At 1280x720 the parts then summed to more than the
+    // scene box and the glyphs were sheared at the scene edge - the band moved out of the way and
+    // the clip simply moved up with it. The wrapper gets its share and no more; the words take what
+    // is left, and the sum is what the scene can hold.
+    c.el.style.maxHeight = blockShare + 'px';
     c.el.style.overflow = 'hidden';
   });
   texts.forEach((c) => {
     const box = c.el;
     const words = [...box.querySelectorAll('.kw')];
-    const current = words.length ? parseFloat(getComputedStyle(words[0]).fontSize) : parseFloat(getComputedStyle(box).fontSize) || 60;
-    let fs = current;
-    const fits = () => box.scrollHeight <= textShare + 1 && box.scrollWidth <= W + 1;
-    let guard = 0;
-    while (!fits() && fs > 18 && guard++ < 40) {
-      fs = Math.floor(fs * 0.92);
-      if (words.length) words.forEach((word) => { word.style.fontSize = fs + 'px'; });
-      else box.style.fontSize = fs + 'px';
-    }
+    const base = words.length ? parseFloat(getComputedStyle(words[0]).fontSize) : parseFloat(getComputedStyle(box).fontSize) || 60;
+    const setSize = (px) => {
+      if (words.length) words.forEach((word) => { word.style.fontSize = px + 'px'; });
+      else box.style.fontSize = px + 'px';
+    };
+    // The budget has to be on the box before it is measured. With maxHeight written after the loop,
+    // scrollHeight always equalled clientHeight, so the loop believed every box fitted, the first
+    // box that was genuinely too tall was clipped by overflow:hidden, and the word lost the bottom
+    // of its letters.
     box.style.maxHeight = textShare + 'px';
     box.style.overflow = 'hidden';
+    // The words themselves are what the reader sees, so the spans are what the budget is measured
+    // on. The kicker above a kinetic is absolutely positioned outside the box and would otherwise
+    // count as overflow forever.
+    const inner = words.length ? words : [...box.children];
+    const measure = () => {
+      const b = box.getBoundingClientRect();
+      let bottom = -Infinity, top = Infinity, right = -Infinity, left = Infinity;
+      inner.forEach((k) => {
+        const r = k.getBoundingClientRect();
+        if (!r.width && !r.height) return;
+        bottom = Math.max(bottom, r.bottom); top = Math.min(top, r.top);
+        right = Math.max(right, r.right); left = Math.min(left, r.left);
+      });
+      if (bottom === -Infinity) return null;
+      return { b, h: bottom - top, w: right - left, bottom, top, right, left };
+    };
+    const overflows = () => {
+      const m = measure();
+      if (!m) return false;
+      return m.bottom > m.b.bottom + 1 || m.top < m.b.top - 1 || m.right > m.b.right + 1 || m.left < m.b.left - 1;
+    };
+    // Solve for the size instead of stepping towards it. Stepping made the two frame sizes
+    // disagree: the same word landed at a different fraction of the frame at 720p and 1080p
+    // because the number of 0.94 steps it took to fit depended on the frame. One ratio, taken from
+    // the measured ink and the box it has to live in, scales the type with the frame.
+    const m0 = measure();
+    if (m0 && (m0.h > 0 || m0.w > 0)) {
+      const availH = m0.b.height;
+      const availW = m0.b.width;
+      const ratio = Math.min(1, availH / (m0.h || availH), availW / (m0.w || availW));
+      if (ratio < 1) setSize(Math.max(8, Math.floor(base * ratio * 0.98)));
+    }
+    // The ratio is exact arithmetic on a measured box; this only takes up the rounding and the
+    // difference a reflow makes after the first write.
+    const floor = Math.max(12, Math.round(H * 0.016));
+    let guard = 0;
+    let fs = words.length ? parseFloat(getComputedStyle(words[0]).fontSize) : parseFloat(getComputedStyle(box).fontSize);
+    while (overflows() && fs > floor && guard++ < 24) {
+      fs = Math.floor(fs * 0.97);
+      setSize(fs);
+    }
   });
   const worst = () => {
     const box = s.sceneEl.getBoundingClientRect();
