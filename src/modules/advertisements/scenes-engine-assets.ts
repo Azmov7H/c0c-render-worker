@@ -1273,6 +1273,155 @@ const processExplosion = (props, ctx) => {
 
 C.process = (props, ctx) => (props.relation === 'fission' ? processFission(props, ctx) : processExplosion(props, ctx));
 
+/* ---------- parts: the reusable drawings a figure is composed from ---------- */
+/* Each part is drawn in its own 0-100 box and placed by the figure, so a part is written once and
+   used by every sentence that names it. Colour comes from the tone the figure asks for, which is a
+   role, never a hex: the identity still decides what the frame looks like. */
+const PART_TONE = { accent: 'var(--accent)', text: 'var(--text)', muted: 'var(--muted)', surface: 'var(--surface)' };
+const FLAGS = {
+  jp: [['rect', { x: 0, y: 0, width: 100, height: 66, fill: 'var(--text)' }], ['circle', { cx: 50, cy: 33, r: 18, fill: '#B02418' }]],
+  eg: [['rect', { x: 0, y: 0, width: 100, height: 22, fill: '#B02418' }], ['rect', { x: 0, y: 22, width: 100, height: 22, fill: 'var(--text)' }], ['rect', { x: 0, y: 44, width: 100, height: 22, fill: '#111' }], ['circle', { cx: 50, cy: 33, r: 5, fill: '#C9A227' }]],
+  us: [['rect', { x: 0, y: 0, width: 100, height: 66, fill: 'var(--text)' }], ['rect', { x: 0, y: 0, width: 42, height: 36, fill: '#1B2E6B' }], ['rect', { x: 0, y: 8, width: 100, height: 6, fill: '#B02418' }], ['rect', { x: 0, y: 22, width: 100, height: 6, fill: '#B02418' }], ['rect', { x: 0, y: 36, width: 100, height: 6, fill: '#B02418' }], ['rect', { x: 0, y: 50, width: 100, height: 6, fill: '#B02418' }]],
+  sa: [['rect', { x: 0, y: 0, width: 100, height: 66, fill: '#0B6B3A' }], ['rect', { x: 18, y: 26, width: 64, height: 4, fill: 'var(--text)' }], ['rect', { x: 26, y: 38, width: 48, height: 3, fill: 'var(--text)' }]],
+  fr: [['rect', { x: 0, y: 0, width: 34, height: 66, fill: '#1B2E6B' }], ['rect', { x: 34, y: 0, width: 33, height: 66, fill: 'var(--text)' }], ['rect', { x: 67, y: 0, width: 33, height: 66, fill: '#B02418' }]],
+  gb: [['rect', { x: 0, y: 0, width: 100, height: 66, fill: '#1B2E6B' }], ['rect', { x: 0, y: 27, width: 100, height: 12, fill: 'var(--text)' }], ['rect', { x: 44, y: 0, width: 12, height: 66, fill: 'var(--text)' }], ['rect', { x: 0, y: 30, width: 100, height: 6, fill: '#B02418' }], ['rect', { x: 47, y: 0, width: 6, height: 66, fill: '#B02418' }]],
+  de: [['rect', { x: 0, y: 0, width: 100, height: 22, fill: '#111' }], ['rect', { x: 0, y: 22, width: 100, height: 22, fill: '#B02418' }], ['rect', { x: 0, y: 44, width: 100, height: 22, fill: '#C9A227' }]],
+};
+const PARTS = {
+  flag: (tone, opts) => {
+    const code = String((opts && opts.country) || '').toLowerCase();
+    const flag = FLAGS[code];
+    if (flag) return flag.map(([tag, attrs]) => [tag, attrs]);
+    // No country given or one we do not hold: a plain banner, never a guess at a nation's flag.
+    return [['rect', { x: 0, y: 0, width: 100, height: 66, fill: tone }], ['rect', { x: 0, y: 22, width: 100, height: 10, fill: 'var(--bg)', opacity: '0.5' }]];
+  },
+  person: (tone) => [
+    ['circle', { cx: 50, cy: 26, r: 15, fill: tone }],
+    ['path', { d: 'M22 92 C22 62 34 50 50 50 C66 50 78 62 78 92 Z', fill: tone }],
+  ],
+  city: (tone) => {
+    // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
+    // ground line. Evenly spaced bars of one width read as data, which is a different sentence.
+    const out = [['rect', { x: 2, y: 88, width: 96, height: 3, fill: tone, opacity: '0.55' }]];
+    const blocks = [[4, 20, 46], [24, 14, 30], [38, 18, 62], [56, 12, 38], [68, 20, 54], [88, 10, 34]];
+    blocks.forEach(([x, w, h], i) => {
+      out.push(['rect', { x, y: 88 - h, width: w, height: h, fill: tone, opacity: i % 2 ? '0.8' : '1' }]);
+      for (let wy = 88 - h + 6; wy < 82; wy += 9) {
+        for (let wx = x + 3; wx < x + w - 3; wx += 7) {
+          out.push(['rect', { x: wx, y: wy, width: 2.6, height: 3.2, fill: 'var(--bg)', opacity: '0.65' }]);
+        }
+      }
+    });
+    return out;
+  },
+  atom: (tone) => [
+    ['circle', { cx: 50, cy: 50, r: 8, fill: tone }],
+    ['ellipse', { cx: 50, cy: 50, rx: 42, ry: 16, fill: 'none', stroke: tone, 'stroke-width': '2', transform: 'rotate(0 50 50)' }],
+    ['ellipse', { cx: 50, cy: 50, rx: 42, ry: 16, fill: 'none', stroke: tone, 'stroke-width': '2', transform: 'rotate(60 50 50)' }],
+    ['ellipse', { cx: 50, cy: 50, rx: 42, ry: 16, fill: 'none', stroke: tone, 'stroke-width': '2', transform: 'rotate(120 50 50)' }],
+  ],
+  mushroom: (tone) => [
+    ['path', { d: 'M42 92 C40 70 40 56 45 44 L55 44 C60 56 60 70 58 92 Z', fill: tone, opacity: '0.85' }],
+    ['ellipse', { cx: 50, cy: 40, rx: 30, ry: 14, fill: tone }],
+    ['ellipse', { cx: 50, cy: 30, rx: 20, ry: 11, fill: tone, opacity: '0.8' }],
+  ],
+  reactor: (tone) => [
+    ['path', { d: 'M34 92 C34 62 40 44 50 36 C60 44 66 62 66 92 Z', fill: tone }],
+    ['rect', { x: 16, y: 76, width: 24, height: 16, fill: tone, opacity: '0.7' }],
+    ['rect', { x: 62, y: 70, width: 22, height: 22, fill: tone, opacity: '0.7' }],
+  ],
+  planet: (tone) => [
+    ['circle', { cx: 50, cy: 50, r: 26, fill: tone }],
+    ['ellipse', { cx: 50, cy: 52, rx: 44, ry: 10, fill: 'none', stroke: tone, 'stroke-width': '2.5', opacity: '0.75' }],
+  ],
+  stars: (tone) => {
+    const out = [['circle', { cx: 50, cy: 50, r: 34, fill: tone, opacity: '0.18' }]];
+    const pts = [[20, 22], [34, 44], [58, 18], [72, 38], [80, 62], [26, 66], [46, 78], [64, 72], [88, 30], [14, 48]];
+    pts.forEach(([x, y], i) => out.push(['circle', { cx: x, cy: y, r: i % 3 === 0 ? 2.4 : 1.4, fill: tone }]));
+    return out;
+  },
+  book: (tone) => [
+    ['path', { d: 'M50 24 C40 18 26 18 14 22 L14 78 C26 74 40 74 50 80 Z', fill: tone, opacity: '0.9' }],
+    ['path', { d: 'M50 24 C60 18 74 18 86 22 L86 78 C74 74 60 74 50 80 Z', fill: tone, opacity: '0.7' }],
+  ],
+  pin: (tone) => [
+    ['path', { d: 'M50 92 C50 92 24 62 24 44 A26 26 0 0 1 76 44 C76 62 50 92 50 92 Z', fill: tone }],
+    ['circle', { cx: 50, cy: 44, r: 9, fill: 'var(--bg)' }],
+  ],
+  chart: (tone) => [
+    ['rect', { x: 14, y: 78, width: 72, height: 3, fill: tone }],
+    ['rect', { x: 14, y: 20, width: 3, height: 61, fill: tone }],
+    ['rect', { x: 26, y: 58, width: 12, height: 20, fill: tone, opacity: '0.85' }],
+    ['rect', { x: 44, y: 44, width: 12, height: 34, fill: tone, opacity: '0.85' }],
+    ['rect', { x: 62, y: 28, width: 12, height: 50, fill: tone }],
+  ],
+  arrow: (tone) => [
+    ['path', { d: 'M8 50 H70 M54 34 L72 50 L54 66', fill: 'none', stroke: tone, 'stroke-width': '6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }],
+  ],
+};
+
+const drawPart = (parent, name, tone, opts) => {
+  const build = PARTS[name];
+  const grp = bsvg('g', {}, parent);
+  if (!build) return grp;
+  build(tone, opts).forEach(([tag, attrs]) => bsvg(tag, attrs, grp));
+  return grp;
+};
+
+const figurePart = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  // A figure lives in a 16:9 stage, not a square one: the parts are drawn in a 0-100 box and the
+  // frame letterboxes them, so a wide frame stays wide and the labels keep their room underneath.
+  frame.style.aspectRatio = '16 / 9';
+  frame.style.maxHeight = '58%';
+  const svg = bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
+  // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.
+  svg.style.width = '100%';
+  svg.style.height = '100%';
+  svg.style.display = 'block';
+  const parts = Array.isArray(props.parts) ? props.parts : [];
+  const labelRow = el('div', '', wrap);
+  labelRow.style.display = 'flex';
+  labelRow.style.gap = '18px';
+  labelRow.style.flexWrap = 'wrap';
+  labelRow.style.justifyContent = 'center';
+  const drawn = parts.map((p) => {
+    const tone = PART_TONE[p.tone || 'accent'];
+    const box = 100 / Math.max(1, parts.length);
+    const x = typeof p.x === 'number' ? p.x : (100 / parts.length) * parts.indexOf(p) + 2;
+    const scale = typeof p.scale === 'number' ? p.scale : 0.8;
+    const grp = bsvg('g', {}, svg);
+    // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
+    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (0.45 * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
+    drawPart(inner, p.part, tone, p);
+    const label = el('div', 'brd-lab brd-det', labelRow);
+    label.textContent = p.label || '';
+    label.style.fontSize = '22px';
+    return { p, grp, label, at: ctx.T(typeof p.at === 'number' ? p.at : 0) };
+  });
+  const caption = props.caption ? el('div', 'brd-lab brd-name', null) : null;
+  if (caption) {
+    caption.textContent = props.caption;
+    caption.style.fontSize = '32px';
+    wrap.insertBefore(caption, frame);
+  }
+  return { el: wrap, update(u) {
+    const pf = bramp(u, 0, 0.4);
+    frame.style.opacity = pf;
+    drawn.forEach((d) => {
+      const p = eOut(bramp(u, d.at, 0.55));
+      d.grp.style.opacity = String(p);
+      d.grp.setAttribute('transform', 'translate(0 ' + ((1 - p) * 8).toFixed(2) + ')');
+      d.label.style.opacity = String(0.85 * bramp(u, d.at + 0.25, 0.45));
+    });
+    if (caption) caption.style.opacity = String(0.9 * bramp(u, (drawn[0] ? drawn[0].at : 0) + 0.5, 0.5));
+  } };
+};
+
+C.figure = (props, ctx) => figurePart(props, ctx);
+
 const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
@@ -1363,8 +1512,75 @@ function seek(t) {
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
 const SAFE_X = Math.round(W * 0.069), SAFE_W = W - 2 * SAFE_X;
+/**
+ * How much a scene may be squeezed before it is a different design rather than a smaller one.
+ * The scene's own box already ends above the caption band; this is the second line of defence for
+ * the case where its contents are taller than that box, which is what a board plus a kinetic
+ * produces: two blocks in a column, centred, and the lower one spilling into the band.
+ */
+const SCENE_ZOOM_FLOOR = 0.55;
+
+function fitScene(s) {
+  const H = s.sceneEl.clientHeight;
+  const W = s.sceneEl.clientWidth;
+  if (!H || !W) return;
+  const blocks = s.comps.filter((c) => c.el && c.el.querySelector('.brd-map'));
+  const texts = s.comps.filter((c) => c.el && !c.el.querySelector('.brd-map'));
+  // The scene is a column of a fixed height, so its parts share that height instead of each asking
+  // for what it would like. The drawing gets a height it can plan against and the words get the
+  // rest, sized to fit it. Before this, a board asked for a 16:9 frame as wide as the scene and the
+  // kinetic under it was drawn at a size that ran under the caption band and was clipped.
+  const shares = sceneShares(H, s.comps.length, blocks.length > 0, texts.length > 0);
+  const blockShare = shares.blockShare;
+  const textShare = texts.length ? shares.textShare : 0;
+  blocks.forEach((c) => {
+    const frame = c.el.querySelector('.brd-map');
+    if (!frame) return;
+    // The frame's own aspect ratio would keep it as wide as the scene and letterbox a 2:1 map into a
+    // strip. With a height budget the width follows the height instead, and the drawing stays the
+    // shape it was drawn in.
+    frame.style.aspectRatio = 'auto';
+    frame.style.height = blockShare + 'px';
+    frame.style.maxHeight = blockShare + 'px';
+    frame.style.width = Math.min(W, Math.round((blockShare * 16) / 9)) + 'px';
+    frame.style.margin = '0 auto';
+    frame.style.overflow = 'hidden';
+    const art = frame.querySelector('svg');
+    if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
+    c.el.style.maxHeight = (blockShare + 90) + 'px';
+    c.el.style.overflow = 'hidden';
+  });
+  texts.forEach((c) => {
+    const box = c.el;
+    const words = [...box.querySelectorAll('.kw')];
+    const current = words.length ? parseFloat(getComputedStyle(words[0]).fontSize) : parseFloat(getComputedStyle(box).fontSize) || 60;
+    let fs = current;
+    const fits = () => box.scrollHeight <= textShare + 1 && box.scrollWidth <= W + 1;
+    let guard = 0;
+    while (!fits() && fs > 18 && guard++ < 40) {
+      fs = Math.floor(fs * 0.92);
+      if (words.length) words.forEach((word) => { word.style.fontSize = fs + 'px'; });
+      else box.style.fontSize = fs + 'px';
+    }
+    box.style.maxHeight = textShare + 'px';
+    box.style.overflow = 'hidden';
+  });
+  const worst = () => {
+    const box = s.sceneEl.getBoundingClientRect();
+    let out = 0;
+    s.comps.forEach((c) => {
+      if (!c.el) return;
+      const r = c.el.getBoundingClientRect();
+      out = Math.max(out, r.bottom - box.bottom, box.top - r.top);
+    });
+    return out;
+  };
+  s.overflowPx = worst();
+}
+
 function fitAll() {
   scenes.forEach((s) => { s.sceneEl.style.display = 'flex'; s.sceneEl.style.opacity = 0;
+    fitScene(s);
     s.comps.forEach((c) => {
       if (c.fitRow) { const box = c.el; const kids = [...box.children].filter((k) => k.classList.contains('kw')); let size = parseFloat(kids[0].style.fontSize); const min = Math.max(24, Math.round(34 * SCALE));
         const gap = Math.round(22 * SCALE); const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.max(min, Math.floor(size * 0.94)); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }

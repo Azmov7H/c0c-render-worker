@@ -19,6 +19,7 @@ export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 export const SCENE_COMPONENT_KINDS = [
     'board',
     'process',
+    'figure',
     'kinetic',
     'table',
     'tree',
@@ -325,12 +326,56 @@ const processProps = z.discriminatedUnion('relation', [
     }),
 ]);
 
+/**
+ * The parts a figure may be composed from. A part is a reusable drawing: written once, used by every
+ * sentence that names it, and the list grows by addition rather than by rebuilding the engine. The
+ * model composes a scene out of these and never invents geometry, so what it returns is a
+ * composition the platform already knows how to draw.
+ */
+export const FIGURE_PARTS = [
+    'flag',
+    'person',
+    'city',
+    'atom',
+    'mushroom',
+    'reactor',
+    'planet',
+    'stars',
+    'book',
+    'pin',
+    'chart',
+    'arrow',
+] as const;
+
+export type FigurePart = (typeof FIGURE_PARTS)[number];
+
+const figurePartProps = z.object({
+    part: z.enum(FIGURE_PARTS),
+    at,
+    /** The sentence's own words for this part, shown under it. A part with no data in it is decoration. */
+    label: txt(40).optional(),
+    /** Only for the flag: which nation's flag. Without it the part draws a plain banner, never a guess. */
+    country: txt(8).optional(),
+    x: z.number().min(0).max(100).optional(),
+    y: z.number().min(0).max(100).optional(),
+    scale: z.number().min(0.2).max(1.4).optional(),
+    /** A colour ROLE, never a hex: the identity still decides what the frame looks like. */
+    tone: z.enum(['accent', 'text', 'muted', 'surface']).optional(),
+});
+
+const figureProps = z.object({
+    at,
+    parts: z.array(figurePartProps).min(1).max(3),
+    caption: txt(60).optional(),
+});
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('board', boardProps),
     component('process', processProps),
+    component('figure', figureProps),
     component('kinetic', kineticProps),
     component('table', tableProps),
     component('tree', treeProps),
@@ -414,6 +459,12 @@ export const scenesProjectSchema = z.object({
      * snaps. Optional, because a project built before the register existed must still draw.
      */
     register: z.enum(['mournful', 'tense', 'clinical', 'bright', 'neutral']).optional(),
+    /**
+     * What each scene was drawn as, in order: figure, board, process, kinetic, or one of the older
+     * kinds. Recorded so a batch that looks wrong can be read from the record instead of from twenty
+     * frames, and so a fallback is visible as a fallback rather than as a choice.
+     */
+    scenePaths: z.array(txt(24)).optional(),
 });
 
 export type ScenesProject = z.infer<typeof scenesProjectSchema>;
@@ -516,6 +567,62 @@ export const planHoldErrors = (scene: Scene): string[] => {
     return [
         `the last beat is cued at word ${Math.min(Math.max(0, last), scene.words.length - 1)} (${cueAt.toFixed(1)}s) and the scene runs to ${scene.end.toFixed(1)}s: ${hold}s with nothing new after it, and at most ${MAX_PLAN_HOLD_SECONDS}s is allowed. Spread the beats across the whole scene, or add one.`,
     ];
+};
+
+/**
+ * A figure has to fill the frame and move. These two rules are the mechanical answer to "three blobs
+ * on a dark ground": a figure made of one small part, or one whose every element is already on
+ * screen in the first second, is the failure that was rejected by eye twice, and it should be
+ * impossible to ship rather than merely unlikely to happen.
+ *
+ * Like the hold rule, this is a planning rule and stays out of validateScene, which also runs over
+ * stored projects at render time.
+ */
+export const MIN_FIGURE_AREA = 0.2;
+export const MIN_FIGURE_MOVE_SECONDS = 1;
+
+/** What a part covers of the frame, from its nominal footprint and the scale it was placed at. */
+export const FIGURE_PART_FOOTPRINT = 0.45;
+
+export const figureArea = (parts: ReadonlyArray<{ scale?: number }>): number =>
+    parts.reduce(
+        (sum, part) => sum + Math.pow(FIGURE_PART_FOOTPRINT * (typeof part.scale === 'number' ? part.scale : 0.8), 2),
+        0
+    );
+
+export const figurePlanErrors = (scene: Scene): string[] => {
+    const errors: string[] = [];
+    scene.components.forEach((entry, index) => {
+        if (entry.kind !== 'figure') return;
+        const props = entry.props as { parts: { at: number; scale?: number; x?: number; y?: number }[]; at: number };
+        props.parts.forEach((part, partIndex) => {
+            const scale = typeof part.scale === 'number' ? part.scale : 0.8;
+            const half = 50 * FIGURE_PART_FOOTPRINT * scale;
+            const x = typeof part.x === 'number' ? part.x : 50;
+            const y = typeof part.y === 'number' ? part.y : 50;
+            if (x - half < 0 || x + half > 100 || y - half < 0 || y + half > 100) {
+                errors.push(
+                    `components.${index} figure part ${partIndex} at (${x}, ${y}) with scale ${scale} runs past the frame: keep the whole part inside 0-100 in both directions`
+                );
+            }
+        });
+        const area = figureArea(props.parts);
+        if (area < MIN_FIGURE_AREA) {
+            errors.push(
+                `components.${index} figure covers ${(area * 100).toFixed(0)}% of the frame (parts and scales too small): at least ${MIN_FIGURE_AREA * 100}% is required, so raise the scale or add a part`
+            );
+        }
+        const moves = props.parts.some((part) => {
+            const word = scene.words[Math.min(Math.max(0, part.at), scene.words.length - 1)];
+            return word ? word[1] - scene.start >= MIN_FIGURE_MOVE_SECONDS : false;
+        });
+        if (!moves) {
+            errors.push(
+                `components.${index} figure is fully on screen in its first second: at least one part must be cued at a word ${MIN_FIGURE_MOVE_SECONDS}s or more into the scene, so something arrives after the frame is already there`
+            );
+        }
+    });
+    return errors;
 };
 
 /** Validate a whole plan: the schema, then every scene's cross-field rules. */

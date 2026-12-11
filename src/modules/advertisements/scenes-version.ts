@@ -15,7 +15,7 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = '056d935fc8529045';
+export const SCENES_ENGINE_VERSION = '40036845dc1b6281';
 
 
 
@@ -33,6 +33,8 @@ export const SCENES_ENGINE_FILES = [
     'scenes-engine.ts',
     'scenes.schema.ts',
     'world-outline.ts',
+    // The scene layout budget is drawn by the engine too: a new shared file has to be in the digest.
+    'scene-layout.ts',
 ] as const;
 
 /**
