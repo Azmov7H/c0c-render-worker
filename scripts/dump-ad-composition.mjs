@@ -8,7 +8,7 @@
  * built from.
  */
 import { connectDatabase, disconnectDatabase } from '../dist/core/database/connection.js';
-import { AdvertisementProject } from '../dist/modules/advertisements/advertisements.model.js';
+import { AdvertisementProject, AdvertisementRenderJob } from '../dist/modules/advertisements/advertisements.model.js';
 import { Project } from '../dist/modules/projects/projects.model.js';
 
 const adId = process.env.DUMP_AD_ID ?? '';
@@ -57,6 +57,18 @@ console.log(
 );
 console.log(
     `DUMP engines: motion=${motion ? 'yes' : 'no'} scenes=${scenes ? 'yes' : 'no'} segments=${segments.length} wordTimings=${ad.audioAnalysis?.wordTimings?.length ?? 0} language=${ad.language ?? 'unset'}`
+);
+
+console.log(
+    `DUMP settings videoStyle=${ad.videoStyle ?? 'unset'} captions=${ad.captions ?? 'unset'} onVideoText=${ad.onVideoText ?? 'unset'} look=${JSON.stringify(ad.look ?? null)} typeface=${ad.typeface ?? 'unset'} aspectRatio=${ad.aspectRatio ?? 'unset'}`
+);
+console.log(`DUMP draw: drawnWith=${ad.drawnWith ?? 'unset'} reason=${ad.drawFallbackReason ?? 'none'} generatedBy=${ad.motionGeneratedBy ?? 'unset'} fallbackReason=${ad.motionFallbackReason ?? 'none'} renderStale=${ad.renderStale} mp4Url=${ad.mp4Url ? 'yes' : 'no'} posterUrl=${ad.posterUrl ? 'yes' : 'no'}`);
+
+const job = ad.latestRenderJobId
+    ? await AdvertisementRenderJob.findById(ad.latestRenderJobId).lean()
+    : await AdvertisementRenderJob.findOne({ advertisementId: ad._id }).sort({ createdAt: -1 }).lean();
+console.log(
+    `DUMP job=${job?._id ?? 'none'} status=${job?.status ?? 'none'} config=${JSON.stringify(job?.config ?? null)} builder=${job?.builder ?? job?.renderPlan?.builder ?? 'unset'}`
 );
 
 if (motion) {
