@@ -309,6 +309,14 @@ export const motionSceneSchema = z
          * or the photo the project owns needs no credit.
          */
         imageCredit: z.string().max(120).optional(),
+        /**
+         * What this scene is made of, as the director decided: a photo, a stock clip, or drawn
+         * animation. Recorded rather than inferred at read time, so a scene can be explained from
+         * its own row. Optional: scenes composed before the decision existed carry no medium.
+         */
+        medium: z.enum(['photo', 'video', 'animation']).optional(),
+        /** Which library supplied the asset. Absent for animation, and for photos the project owns. */
+        mediumProvider: z.enum(['own', 'unsplash', 'pexels', 'pixabay']).optional(),
     })
     .superRefine((scene, ctx) => {
         const ids = new Set<string>();
