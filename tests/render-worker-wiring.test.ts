@@ -90,6 +90,7 @@ import {
 } from '../src/modules/advertisements/motion.schema';
 import {
     MOTION_ENGINE_PREVIOUS_VERSION,
+    MOTION_ENGINE_SHIPPED_VERSIONS,
     MOTION_ENGINE_VERSION,
     motionVersionMismatch,
     motionVersionStale,
@@ -216,7 +217,8 @@ describe('a job queued on another copy of the motion engine', () => {
     });
 
     it('is drawn, with the stale version named, when it carries the version immediately before', async () => {
-        claimed.job = jobWith({ motionEngineVersion: MOTION_ENGINE_PREVIOUS_VERSION });
+        expect(MOTION_ENGINE_PREVIOUS_VERSION).not.toBeNull();
+        claimed.job = jobWith({ motionEngineVersion: MOTION_ENGINE_PREVIOUS_VERSION as string });
         await runWorkerOnce();
 
         expect(captured.motionOptions).toHaveLength(1);
@@ -226,9 +228,20 @@ describe('a job queued on another copy of the motion engine', () => {
         expect(codes).not.toContain('MOTION_VERSION_MISMATCH');
     });
 
+    it('keeps the shipped list honest, so a bump cannot quietly widen the tolerance', () => {
+        const shipped = MOTION_ENGINE_SHIPPED_VERSIONS;
+        expect(shipped.length).toBeGreaterThan(1);
+        expect(shipped[shipped.length - 1]).toBe(MOTION_ENGINE_VERSION);
+        expect(new Set(shipped).size).toBe(shipped.length);
+        expect(MOTION_ENGINE_PREVIOUS_VERSION).toBe(shipped[shipped.length - 2]);
+        expect(MOTION_ENGINE_PREVIOUS_VERSION).not.toBe(MOTION_ENGINE_VERSION);
+    });
+
     it('names the previous version as stale and refuses anything older than it', () => {
-        expect(motionVersionMismatch(MOTION_ENGINE_PREVIOUS_VERSION)).toBeNull();
-        expect(motionVersionStale(MOTION_ENGINE_PREVIOUS_VERSION)).toContain(MOTION_ENGINE_PREVIOUS_VERSION);
+        expect(motionVersionMismatch(MOTION_ENGINE_PREVIOUS_VERSION ?? undefined)).toBeNull();
+        expect(motionVersionStale(MOTION_ENGINE_PREVIOUS_VERSION ?? undefined)).toContain(
+            MOTION_ENGINE_PREVIOUS_VERSION as string
+        );
         expect(motionVersionStale(MOTION_ENGINE_VERSION)).toBeNull();
         expect(motionVersionMismatch('0123456789abcdef')).not.toBeNull();
         expect(motionVersionStale('0123456789abcdef')).toBeNull();
