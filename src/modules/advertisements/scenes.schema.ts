@@ -67,7 +67,12 @@ export const SCENE_MIN_SECONDS = 3;
 export const SCENE_MAX_SECONDS = 30;
 export const MAX_SCENES = 40;
 export const MAX_SCENE_WORDS = 80;
-export const MAX_COMPONENTS_PER_SCENE = 2;
+/**
+ * Three beats, not two. A scene that runs eight seconds needs an arrival, a change and a landing;
+ * with two slots the planner spent one on the thing and had nothing left for the rest of the scene,
+ * so the frame sat still. The cap still exists: a scene is a beat sheet, not a page of components.
+ */
+export const MAX_COMPONENTS_PER_SCENE = 3;
 
 const txt = (n: number) => z.string().trim().min(1).max(n);
 /**
@@ -386,6 +391,42 @@ export const validateScene = (scene: Scene): string[] => {
         if (to < from) errors.push(`word ${index} ends before it starts`);
     });
     return errors;
+};
+
+/**
+ * The longest a scene may sit with nothing new on screen after its last beat.
+ *
+ * His render showed the failure this measures: a fifteen second scene whose single phrase typed in
+ * during the first two seconds and then held, so most of the scene was a still card. The rule is a
+ * planning rule, not a schema rule, and it is deliberately kept out of validateScene: that function
+ * also validates stored projects at render time, and a plan written before this rule existed must
+ * still draw rather than be refused.
+ */
+export const MAX_PLAN_HOLD_SECONDS = 3;
+
+/** Below this a scene cannot hold for long enough to matter, and a beat at the end would be a flash. */
+export const MIN_SCENE_FOR_HOLD_SECONDS = 6;
+
+export const planHoldErrors = (scene: Scene): string[] => {
+    const span = scene.end - scene.start;
+    if (span <= MIN_SCENE_FOR_HOLD_SECONDS) return [];
+    let last = -1;
+    const walk = (value: unknown): void => {
+        if (!value || typeof value !== 'object') return;
+        for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+            if ((ANCHOR_PROPS.has(key) || key.endsWith('At')) && typeof child === 'number') last = Math.max(last, child);
+            walk(child);
+        }
+    };
+    scene.components.forEach((entry) => walk(entry.props));
+    const cue = scene.words[Math.min(Math.max(0, last), scene.words.length - 1)];
+    if (!cue) return [];
+    const cueAt = cue[1];
+    const hold = Number((scene.end - cueAt).toFixed(1));
+    if (hold <= MAX_PLAN_HOLD_SECONDS) return [];
+    return [
+        `the last beat is cued at word ${Math.min(Math.max(0, last), scene.words.length - 1)} (${cueAt.toFixed(1)}s) and the scene runs to ${scene.end.toFixed(1)}s: ${hold}s with nothing new after it, and at most ${MAX_PLAN_HOLD_SECONDS}s is allowed. Spread the beats across the whole scene, or add one.`,
+    ];
 };
 
 /** Validate a whole plan: the schema, then every scene's cross-field rules. */
