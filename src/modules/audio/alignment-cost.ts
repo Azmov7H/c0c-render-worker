@@ -16,6 +16,16 @@ export const ALIGN_STARTUP_MS = 20_000;
 export const ALIGNMENT_WAIT_CEILING_MS = 240_000;
 /** The child's own ceiling, from the design: nothing waits on a decode longer than this. */
 export const ALIGNMENT_BUDGET_MS = 600_000;
+/**
+ * The memory the decode is allowed to reach before it stops itself.
+ *
+ * The model held 10.3 to 10.7 GB on a 346 s narration, and the runner that drains has 16 GB shared
+ * with everything else in the job. A decode that grows past this is stopped by name, because the
+ * alternative is the runner's OOM killer taking the whole job and the person seeing a render that
+ * vanished. The windows are decoded one at a time, so the growth this catches is the unexpected kind.
+ */
+export const ALIGN_MEMORY_CEILING_MB = 12_000;
+
 /** The named reason a narration is too long to align inside that budget. */
 export const ALIGNMENT_BUDGET_EXCEEDED = 'ALIGNMENT_BUDGET_EXCEEDED';
 

@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { alignScriptToTranscript, type ScriptAlignment, type TranscriptWord } from './script-align';
+import { ALIGN_MEMORY_CEILING_MB } from './alignment-cost';
 import {
     ALIGNMENT_MODELS,
     TranscriptionUnavailable,
@@ -291,6 +292,18 @@ export const decodeWindows = async (options: {
             audioSec: options.durationSec,
             failedWindows: counters.failedWindows,
         });
+        // A decode that grows past the ceiling stops here, by name. The runner's OOM killer would
+        // take the whole job instead, and a job that disappears reads to the person as a render that
+        // never happened rather than a measurement that could not finish.
+        const rssMb = process.memoryUsage().rss / (1024 * 1024);
+        if (rssMb > ALIGN_MEMORY_CEILING_MB) {
+            const error = new TranscriptionUnavailable(
+                'memory',
+                `the decode reached ${Math.round(rssMb)} MB at window ${counters.windows}, past the ${ALIGN_MEMORY_CEILING_MB} MB ceiling`
+            );
+            (error as TranscriptionUnavailable & { counters?: TranscriptionCounters }).counters = { ...counters };
+            throw error;
+        }
         if (failed) continue;
         kept.push(...heard);
     }

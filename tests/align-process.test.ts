@@ -100,3 +100,12 @@ describe('alignment in its own process', () => {
         expect(alignmentChildPath().endsWith('align-child.js')).toBe(true);
     });
 });
+    it('names a child killed by a signal as a memory failure, not a load failure', async () => {
+        // What the runner's OOM killer looks like from the parent: no output, and a signal instead of
+        // an exit code. Calling that a load failure would send the person to the wrong problem.
+        const scriptPath = stub(`process.stdin.resume();process.stdin.on('end',()=>{process.kill(process.pid,'SIGKILL');});`);
+        await expect(runAlignmentInOwnProcess(request, { timeoutMs: 5000, scriptPath })).rejects.toMatchObject({
+            failure: 'memory',
+        });
+    });
+

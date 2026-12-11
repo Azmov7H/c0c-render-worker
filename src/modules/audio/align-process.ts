@@ -101,8 +101,18 @@ export const runAlignmentInOwnProcess = (
         child.on('error', (error) => {
             finish(() => reject(new TranscriptionUnavailable('load', `the alignment process could not start: ${error.message}`)));
         });
-        child.on('close', (code) => {
+        child.on('close', (code, signal) => {
             const message = parseChildOutput(Buffer.concat(out).toString('utf8'), options.onProgress);
+            // Killed by a signal with nothing printed: the timeout path kills with SIGKILL itself, so
+            // a signal that arrives with no message is the runner's own OOM killer. Naming it memory
+            // is the difference between "this narration could not be measured" and a job that
+            // vanished.
+            if (signal && !message.result) {
+                finish(() =>
+                    reject(new TranscriptionUnavailable('memory', `the alignment process was killed by ${signal}`))
+                );
+                return;
+            }
             const result = message.result;
             if (message.ok && result) {
                 finish(() => resolve(result));
