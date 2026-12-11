@@ -17,6 +17,7 @@ import { themeTokensSchema } from './scene-theme';
 export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 
 export const SCENE_COMPONENT_KINDS = [
+    'board',
     'kinetic',
     'table',
     'tree',
@@ -244,10 +245,66 @@ const listProps = z.object({
     scroll: z.boolean().default(false),
 });
 
+/**
+ * The board: a relation the sentence states, drawn from the sentence's own words.
+ *
+ * Every kind before this one was a document or a type treatment, so a narration that states
+ * relations - a place, a time, a figure, a change, a cause - matched none of them and the scene came
+ * out as type on a ground. A board names the relation and carries the sentence's own arguments: the
+ * place and where it is, the date, the figure and what is being counted, the two sides of the change,
+ * the cause and its effect. The planner chooses the relation and never a component: what a place
+ * looks like is the platform's decision, which is why one board can serve every topic.
+ */
+const boardProps = z.discriminatedUnion('relation', [
+    z.object({
+        relation: z.literal('place'),
+        at,
+        /** The place, in the narration's own words. */
+        place: txt(48),
+        /** A second line from the narration: the event, or when it happened. */
+        detail: txt(60).optional(),
+        lat: z.number().min(-90).max(90),
+        lon: z.number().min(-180).max(180),
+    }),
+    z.object({
+        relation: z.literal('time'),
+        at,
+        /** What the timeline is about, in the narration's words. */
+        label: txt(40),
+        /** The date as the narration says it, drawn on the mark. */
+        date: txt(40),
+        /** The year the cursor lands on. */
+        year: z.number().int().min(-4000).max(2200),
+        /** Where the rule starts, so the cursor visibly travels. */
+        fromYear: z.number().int().min(-4000).max(2200).optional(),
+    }),
+    z.object({
+        relation: z.literal('quantity'),
+        at,
+        value: z.number().min(0).max(1e12),
+        unit: txt(16).optional(),
+        /** What is being counted, in the narration's words. */
+        noun: txt(40),
+    }),
+    z.object({
+        relation: z.literal('change'),
+        at,
+        before: txt(48),
+        after: txt(48),
+    }),
+    z.object({
+        relation: z.literal('cause'),
+        at,
+        cause: txt(48),
+        effect: txt(48),
+    }),
+]);
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
+    component('board', boardProps),
     component('kinetic', kineticProps),
     component('table', tableProps),
     component('tree', treeProps),

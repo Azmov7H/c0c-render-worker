@@ -1,4 +1,5 @@
 import { isAllowedAssetUrl } from './advertisements.constants';
+import { WORLD_LAND_PATH } from './world-outline';
 import { SCENES_ENGINE_JS, SCENES_STYLE_CSS } from './scenes-engine-assets';
 import { renderFontFaceCss } from './render-font-assets';
 import { deriveTheme, themeToCss } from './scene-theme';
@@ -77,7 +78,7 @@ ${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${op
 <body>
 <div id="stage"></div>
 ${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-brand">${escapeOpening(options.opening.brand)}</div>${options.opening.title && options.opening.title !== options.opening.brand ? `<div class="o-title">${escapeOpening(options.opening.title)}</div>` : ''}</div>` : ''}
-<script>window.__OPENING__=${opening};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
+<script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
 <script>${SCENES_ENGINE_JS}</script>
 </body>
 </html>`;

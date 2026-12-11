@@ -959,6 +959,176 @@ C.codeerror = (props, ctx) => {
   } };
 };
 /* ---------- scenes ---------- */
+/* ---------- boards: a relation the sentence states, drawn from the sentence's own words ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const bsvg = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const bstyle = document.createElement('style');
+bstyle.textContent = [
+'.brd{width:100%;display:flex;flex-direction:column;align-items:center;gap:20px}',
+'.brd-lab{font-family:var(--font-display);color:var(--text);text-align:center;line-height:1.25}',
+'.brd-name{font-size:46px;font-weight:700}',
+'.brd-det{font-size:26px;color:var(--muted)}',
+'.brd-map{position:relative;width:100%;max-width:820px;border-radius:18px;overflow:hidden;background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-map svg{display:block;width:100%;height:auto}',
+'.brd-time{position:relative;width:100%;max-width:900px;direction:ltr;padding:44px 0 10px}',
+'.brd-track{position:relative;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 14%,transparent)}',
+'.brd-fill{position:absolute;inset-block:0;left:0;border-radius:3px;background:var(--accent);width:0}',
+'.brd-cur{position:absolute;top:-15px;width:4px;height:36px;border-radius:2px;background:var(--accent);left:0;transform:translateX(-2px)}',
+'.brd-tick{position:absolute;top:18px;font-family:var(--font-mono);font-size:17px;color:var(--muted);transform:translateX(-50%)}',
+'.brd-mark{font-family:var(--font-display);font-size:40px;font-weight:700;color:var(--accent-text)}',
+'.brd-num{font-family:var(--font-mono);font-size:104px;font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:10px}',
+'.brd-unit{font-size:40px;color:var(--accent-text)}',
+'.brd-bar{position:relative;width:100%;max-width:760px;height:14px;border-radius:7px;background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
+'.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
+'.brd-split{position:relative;display:flex;width:100%;max-width:900px;height:300px;border-radius:18px;overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
+'.brd-before{background:var(--surface)}',
+'.brd-after{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}',
+'.brd-hl{font-family:var(--font-display);font-size:36px;font-weight:700;text-align:center;line-height:1.25;color:var(--text)}',
+'.brd-after .brd-hl{color:var(--accent-text)}',
+'.brd-rule{position:absolute;top:0;bottom:0;width:4px;background:var(--accent);left:50%;transform:translateX(-2px)}',
+'.brd-chain{display:flex;align-items:center;justify-content:center;gap:26px;width:100%;max-width:940px}',
+'.brd-node{font-family:var(--font-display);font-size:34px;font-weight:700;color:var(--text);background:var(--surface);border-radius:16px;padding:22px 26px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
+'.brd-node.effect{background:color-mix(in srgb,var(--accent) 24%,var(--surface));color:var(--accent-text)}',
+'.brd-arrow{flex:0 0 auto;width:110px;height:44px}',
+].join('');
+document.head.appendChild(bstyle);
+
+const boardPlace = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  const svg = bsvg('svg', { viewBox: '0 0 360 180', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  for (let lon = -150; lon <= 150; lon += 30) bsvg('line', { x1: lon + 180, y1: 0, x2: lon + 180, y2: 180, stroke: 'color-mix(in srgb, var(--text) 9%, transparent)', 'stroke-width': '0.3' }, svg);
+  for (let lat = -60; lat <= 60; lat += 30) bsvg('line', { x1: 0, y1: 90 - lat, x2: 360, y2: 90 - lat, stroke: 'color-mix(in srgb, var(--text) 9%, transparent)', 'stroke-width': '0.3' }, svg);
+  bsvg('path', { d: window.__WORLD__ || '', fill: 'color-mix(in srgb, var(--text) 24%, transparent)', stroke: 'color-mix(in srgb, var(--text) 38%, transparent)', 'stroke-width': '0.35' }, svg);
+  const mx = props.lon + 180, my = 90 - props.lat;
+  const ring = bsvg('circle', { cx: mx, cy: my, r: 2, fill: 'none', stroke: 'var(--accent)', 'stroke-width': '0.9' }, svg);
+  ring.style.opacity = '0';
+  const ring2 = bsvg('circle', { cx: mx, cy: my, r: 2, fill: 'none', stroke: 'var(--accent)', 'stroke-width': '0.6' }, svg);
+  ring2.style.opacity = '0';
+  const dot = bsvg('circle', { cx: mx, cy: my, r: 1.2, fill: 'var(--accent)' }, svg);
+  dot.style.opacity = '0';
+  const name = el('div', 'brd-lab brd-name', wrap); name.textContent = props.place;
+  const det = props.detail ? el('div', 'brd-lab brd-det', wrap) : null;
+  if (det) det.textContent = props.detail;
+  const t = ctx.T(props.at);
+  // The camera closes on the region before the marker lands: a pin on the whole world is a pin on
+  // nothing. The viewBox is the camera, so the zoom costs nothing and the marker keeps its size on
+  // screen by scaling its radius with the view it is drawn in.
+  const RW = 96, RH = 48;
+  const rx = clamp(mx - RW / 2, 0, 360 - RW), ry = clamp(my - RH / 2, 0, 180 - RH);
+  return { el: wrap, update(u) {
+    const pf = ramp(u, 0, 0.5);
+    frame.style.opacity = pf; frame.style.transform = 'translateY(' + (1 - eOut(pf)) * 22 + 'px)';
+    const z = eInOut(ramp(u, t - 1.5, 1.5));
+    const vw = 360 + (RW - 360) * z, vh = 180 + (RH - 180) * z;
+    const vx = 0 + (rx - 0) * z, vy = 0 + (ry - 0) * z;
+    svg.setAttribute('viewBox', vx.toFixed(2) + ' ' + vy.toFixed(2) + ' ' + vw.toFixed(2) + ' ' + vh.toFixed(2));
+    const k = vw / 360;
+    const pd = ramp(u, t - 0.1, 0.4);
+    dot.style.opacity = pd; dot.setAttribute('r', ((1.2 + 1.4 * eBack(pd)) * k).toFixed(3));
+    const r1 = ramp(u, t, 1.1); ring.setAttribute('r', ((3 + 22 * eOut(r1)) * k).toFixed(3)); ring.style.opacity = (0.85 * (1 - r1)).toFixed(3); ring.setAttribute('stroke-width', (0.9 * k).toFixed(3));
+    const r2 = ramp(u, t + 0.35, 1.1); ring2.setAttribute('r', ((3 + 22 * eOut(r2)) * k).toFixed(3)); ring2.style.opacity = (0.6 * (1 - r2)).toFixed(3); ring2.setAttribute('stroke-width', (0.6 * k).toFixed(3));
+    const pn = ramp(u, t + 0.3, 0.5);
+    name.style.opacity = pn; name.style.transform = 'translateY(' + (1 - eOut(pn)) * 14 + 'px)';
+    if (det) det.style.opacity = 0.8 * ramp(u, t + 0.7, 0.5);
+  } };
+};
+
+const boardTime = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const lab = el('div', 'brd-lab brd-det', wrap); lab.textContent = props.label;
+  const bar = el('div', 'brd-time', wrap);
+  const track = el('div', 'brd-track', bar);
+  const fill = el('div', 'brd-fill', track);
+  const cur = el('div', 'brd-cur', track);
+  const from = props.fromYear != null ? props.fromYear : props.year - 6;
+  const t0 = el('div', 'brd-tick', bar); t0.textContent = String(from); t0.style.left = '0%';
+  const t1 = el('div', 'brd-tick', bar); t1.textContent = String(props.year); t1.style.left = '78%';
+  const mark = el('div', 'brd-mark', wrap); mark.textContent = props.date;
+  const t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const p = ramp(u, 0, 0.45);
+    lab.style.opacity = 0.85 * p; track.style.opacity = p; t0.style.opacity = 0.7 * p; t1.style.opacity = 0.7 * p;
+    const g = eInOut(ramp(u, t - 0.3, 1.5));
+    fill.style.width = 78 * g + '%';
+    cur.style.left = 78 * g + '%';
+    cur.style.opacity = p;
+    const pm = ramp(u, t + 0.9, 0.5);
+    mark.style.opacity = pm; mark.style.transform = 'translateY(' + (1 - eOut(pm)) * 12 + 'px)';
+  } };
+};
+
+const boardQuantity = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const num = el('div', 'brd-num', wrap);
+  const val = el('span', '', num);
+  const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
+  const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = props.noun;
+  const track = el('div', 'brd-bar', wrap); const fill = el('div', 'brd-bfill', track);
+  const t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const p = ramp(u, 0, 0.4);
+    num.style.opacity = p; track.style.opacity = 0.9 * p;
+    const g = eOut(ramp(u, t, 1.4));
+    val.textContent = fmt(props.value * g);
+    fill.style.width = 100 * g + '%';
+    const pn = ramp(u, t + 0.6, 0.5); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
+  } };
+};
+
+const boardChange = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const split = el('div', 'brd-split', wrap);
+  const before = el('div', 'brd-half brd-before', split); const bt = el('div', 'brd-hl', before); bt.textContent = props.before;
+  const after = el('div', 'brd-half brd-after', split); after.style.flex = '0 0 0%'; const at2 = el('div', 'brd-hl', after); at2.textContent = props.after;
+  const rule = el('div', 'brd-rule', split);
+  const t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const p = ramp(u, 0, 0.45);
+    split.style.opacity = p; split.style.transform = 'translateY(' + (1 - eOut(p)) * 20 + 'px)';
+    const g = eInOut(ramp(u, t - 0.2, 1.2));
+    // The new side arrives over the old one, and the rule is its leading edge: a line that slides on
+    // its own says nothing, a line that a new state is pushing across the frame says what changed.
+    after.style.flex = '0 0 ' + 50 * g + '%';
+    after.style.overflow = 'hidden';
+    rule.style.left = 50 + 50 * g + '%';
+    rule.style.opacity = g > 0 ? 1 : 0;
+    const pb = ramp(u, t - 0.6, 0.5); bt.style.opacity = pb;
+    const pa = ramp(u, t + 0.55, 0.5); at2.style.opacity = pa; at2.style.transform = 'scale(' + (0.92 + 0.08 * eBack(pa)) + ')';
+  } };
+};
+
+const boardCause = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const row = el('div', 'brd-chain', wrap);
+  const a = el('div', 'brd-node', row); a.textContent = props.cause;
+  const svg = bsvg('svg', { viewBox: '0 0 120 40', class: 'brd-arrow' }, row);
+  const path = bsvg('path', { d: 'M6 20 H96 M84 9 L100 20 L84 31', fill: 'none', stroke: 'var(--accent)', 'stroke-width': '3.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+  const b = el('div', 'brd-node effect', row); b.textContent = props.effect;
+  if (PLAN.direction === 'rtl') svg.style.transform = 'scaleX(-1)';
+  const len = 110;
+  path.setAttribute('stroke-dasharray', String(len));
+  path.setAttribute('stroke-dashoffset', String(len));
+  const t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const pa = ramp(u, 0, 0.45);
+    a.style.opacity = pa; a.style.transform = 'translateX(' + (1 - eOut(pa)) * 20 * DIR + 'px)';
+    const pg = eInOut(ramp(u, t - 0.2, 0.9));
+    path.setAttribute('stroke-dashoffset', String(len * (1 - pg)));
+    const pb = ramp(u, t + 0.75, 0.5);
+    b.style.opacity = pb; b.style.transform = 'scale(' + (0.9 + 0.1 * eBack(pb)) + ')';
+  } };
+};
+
+C.board = (props, ctx) => {
+  if (props.relation === 'place') return boardPlace(props, ctx);
+  if (props.relation === 'time') return boardTime(props, ctx);
+  if (props.relation === 'quantity') return boardQuantity(props, ctx);
+  if (props.relation === 'change') return boardChange(props, ctx);
+  return boardCause(props, ctx);
+};
+
 const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);

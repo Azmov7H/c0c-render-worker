@@ -15,7 +15,7 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = '6f78f964fa2abf35';
+export const SCENES_ENGINE_VERSION = 'eca7a30121436a6b';
 
 
 
@@ -32,6 +32,7 @@ export const SCENES_ENGINE_FILES = [
     'scenes-engine-assets.ts',
     'scenes-engine.ts',
     'scenes.schema.ts',
+    'world-outline.ts',
 ] as const;
 
 /**
