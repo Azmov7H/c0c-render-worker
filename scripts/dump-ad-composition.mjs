@@ -41,33 +41,7 @@ if (adId) {
 
 if (!ad) {
     console.error('no advertisement found');
-    // The whole record, as a file: a frame can be reproduced from it with the engine alone, so a
-// render that looks wrong can be compared against the same composition drawn again.
-writeFileSync(
-    '/tmp/ad-composition.json',
-    JSON.stringify(
-        {
-            adId: String(ad._id),
-            projectId: String(ad.projectId),
-            videoStyle: ad.videoStyle ?? null,
-            captions: ad.captions ?? null,
-            onVideoText: ad.onVideoText ?? null,
-            aspectRatio: ad.aspectRatio,
-            typeface: ad.typeface ?? null,
-            identity: ad.identity ?? null,
-            motion,
-            scenes,
-            segments,
-            wordTimings: ad.audioAnalysis?.wordTimings ?? null,
-            mp4Url: ad.mp4Url ?? null,
-        },
-        null,
-        2
-    )
-);
-console.log('DUMP wrote /tmp/ad-composition.json');
-
-await disconnectDatabase();
+    await disconnectDatabase();
     process.exit(1);
 }
 
@@ -127,5 +101,32 @@ if (scenes) {
 
 console.log(`DUMP segments: ${JSON.stringify(segments.slice(0, 4).map((s) => ({ startSec: s.startSec, endSec: s.endSec, text: clip(s.text, 200).head })))}`);
 console.log(`DUMP identity: ${JSON.stringify(ad.identity ?? null)}`);
+
+// The whole record, as a file: a frame can be reproduced from it with the engine alone, so a
+// render that looks wrong can be compared against the same composition drawn again.
+writeFileSync(
+    '/tmp/ad-composition.json',
+    JSON.stringify(
+        {
+            adId: String(ad._id),
+            projectId: String(ad.projectId),
+            videoStyle: ad.videoStyle ?? null,
+            captions: ad.captions ?? null,
+            onVideoText: ad.onVideoText ?? null,
+            aspectRatio: ad.aspectRatio,
+            typeface: ad.typeface ?? null,
+            identity: ad.identity ?? null,
+            motion,
+            scenes,
+            segments,
+            wordTimings: ad.audioAnalysis?.wordTimings ?? null,
+            mp4Url: ad.mp4Url ?? null,
+        },
+        null,
+        2
+    )
+);
+console.log('DUMP wrote /tmp/ad-composition.json');
+
 
 await disconnectDatabase();
