@@ -45,7 +45,7 @@ import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-ca
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
-import { motionVersionMismatch } from './motion-version';
+import { motionVersionMismatch, motionVersionStale } from './motion-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
 import { assertDistinctChunkIndexes, mergedDrawnWith, scenesMergePlan } from './merge-window';
@@ -738,7 +738,10 @@ export const executeRenderJob = async (
             throw Object.assign(new Error(scenesVersionProblem), { code: 'SCENES_VERSION_MISMATCH', retryable: false });
         }
         // The same check for the motion half: two copies of the motion files that disagree draw
-        // different frames, and nothing caught that at run time before.
+        // different frames, and nothing caught that at run time before. A job one version behind is
+        // drawn and named instead of refused: that is a deployment still catching up, not drift.
+        const staleMotion = motionVersionStale(job.config.motionEngineVersion);
+        if (staleMotion) logger.warn(`render job ${jobId}: ${staleMotion}`);
         const motionVersionProblem = motionVersionMismatch(job.config.motionEngineVersion);
         if (motionVersionProblem) {
             throw Object.assign(new Error(motionVersionProblem), { code: 'MOTION_VERSION_MISMATCH', retryable: false });

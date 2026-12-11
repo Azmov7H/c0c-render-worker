@@ -88,7 +88,12 @@ import {
     PROMPT_VERSION,
     type MotionProject,
 } from '../src/modules/advertisements/motion.schema';
-import { MOTION_ENGINE_VERSION } from '../src/modules/advertisements/motion-version';
+import {
+    MOTION_ENGINE_PREVIOUS_VERSION,
+    MOTION_ENGINE_VERSION,
+    motionVersionMismatch,
+    motionVersionStale,
+} from '../src/modules/advertisements/motion-version';
 import { runWorkerOnce } from '../src/modules/advertisements/render.worker';
 import type { IAdvertisementRenderJob } from '../src/modules/advertisements/advertisements.model';
 
@@ -208,6 +213,25 @@ describe('a job queued on another copy of the motion engine', () => {
         expect(recorded[1].message).toContain('0123456789abcdef');
         expect(recorded[1].message).toContain(MOTION_ENGINE_VERSION);
         expect(recorded[1].retryable).toBe(false);
+    });
+
+    it('is drawn, with the stale version named, when it carries the version immediately before', async () => {
+        claimed.job = jobWith({ motionEngineVersion: MOTION_ENGINE_PREVIOUS_VERSION });
+        await runWorkerOnce();
+
+        expect(captured.motionOptions).toHaveLength(1);
+        // The harness's draw stub throws on purpose, so a job failure here is expected; what must not
+        // appear is the version refusal, which is what this test exists to keep out of the way.
+        const codes = (failures.fail.mock.calls as unknown as [string, { code?: string }][]).map((call) => call[1]?.code);
+        expect(codes).not.toContain('MOTION_VERSION_MISMATCH');
+    });
+
+    it('names the previous version as stale and refuses anything older than it', () => {
+        expect(motionVersionMismatch(MOTION_ENGINE_PREVIOUS_VERSION)).toBeNull();
+        expect(motionVersionStale(MOTION_ENGINE_PREVIOUS_VERSION)).toContain(MOTION_ENGINE_PREVIOUS_VERSION);
+        expect(motionVersionStale(MOTION_ENGINE_VERSION)).toBeNull();
+        expect(motionVersionMismatch('0123456789abcdef')).not.toBeNull();
+        expect(motionVersionStale('0123456789abcdef')).toBeNull();
     });
 
     it('is drawn when the job carries this worker version', async () => {
