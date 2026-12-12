@@ -17,6 +17,7 @@ import { themeTokensSchema } from './scene-theme';
 export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 
 export const SCENE_COMPONENT_KINDS = [
+    'cta',
     'board',
     'process',
     'figure',
@@ -206,6 +207,20 @@ const notificationProps = z.object({
     body: txt(90),
     at,
 });
+/**
+ * The closing plate: the one drawn scene every ad ends on.
+ *
+ * The last scene used to be a caption on an empty frame, which is the least useful thing to leave a
+ * viewer with. The plate is the ad's own identity - its surface, its accent, its face - carrying one
+ * line of the narration and the wordmark, so the video ends on the brand rather than on a sentence.
+ */
+const ctaProps = z.object({
+    /** The line the plate carries: the closing sentence in the narration's own words. */
+    line: txt(70),
+    /** The invitation under it, when the sentence has one worth setting apart. */
+    action: txt(24).optional(),
+    at,
+});
 const stampProps = z.object({
     /** The one word in the stamp. */
     text: txt(16),
@@ -385,6 +400,7 @@ const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z
     z.object({ kind: z.literal(kind), props });
 
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
+    component('cta', ctaProps),
     component('board', boardProps),
     component('process', processProps),
     component('figure', figureProps),

@@ -550,6 +550,43 @@ C.bars = (props, ctx) => {
 };
 
 
+/* ---------- the closing plate: the brand, drawn, with the last line on it ---------- */
+const ctaStyle = document.createElement('style');
+ctaStyle.textContent = [
+'.cta{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(26px * var(--bs));padding:calc(64px * var(--bs)) calc(80px * var(--bs));border-radius:calc(28px * var(--bs));overflow:hidden;text-align:center;box-shadow:0 calc(24px * var(--bs)) calc(60px * var(--bs)) color-mix(in srgb,var(--bg) 55%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 34%,transparent)}',
+'.cta-bg{position:absolute;inset:0;background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--accent) 34%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 10%,var(--surface)) 46%,var(--surface) 100%)}',
+'.cta-mark{position:relative;display:flex;align-items:center;gap:calc(12px * var(--bs));font-family:var(--font-display);font-size:calc(26px * var(--bs));font-weight:700;letter-spacing:.02em;color:var(--text)}',
+'.cta-dot{width:calc(14px * var(--bs));height:calc(14px * var(--bs));border-radius:50%;background:var(--accent);box-shadow:0 0 calc(22px * var(--bs)) color-mix(in srgb,var(--accent) 70%,transparent)}',
+'.cta-line{position:relative;font-family:var(--font-display);font-size:calc(50px * var(--bs));font-weight:700;line-height:1.28;color:var(--text);max-width:calc(880px * var(--bs))}',
+'.cta-act{position:relative;font-family:var(--font-mono);font-size:calc(22px * var(--bs));color:var(--accent-text);background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:999px;padding:calc(12px * var(--bs)) calc(26px * var(--bs))}',
+'.cta-rule{position:absolute;left:0;right:0;bottom:0;height:calc(4px * var(--bs));background:linear-gradient(90deg,transparent,var(--accent),transparent);transform-origin:center}',
+].join('');
+document.head.appendChild(ctaStyle);
+
+C.cta = (props, ctx) => {
+  const b = el('div', 'cta', null);
+  el('div', 'cta-bg', b);
+  const mark = el('div', 'cta-mark', b); el('span', 'cta-dot', mark); const word = el('span', '', mark); word.textContent = 'Avyra';
+  const line = el('div', 'cta-line', b); line.textContent = props.line;
+  const act = props.action ? el('div', 'cta-act', b) : null; if (act) act.textContent = props.action;
+  const rule = el('div', 'cta-rule', b);
+  const t = ctx.T(props.at);
+  return { el: b, fit: [line], update(u) {
+    // The plate rises and settles, then the line arrives inside it, then the rule draws across:
+    // three beats, so the closing frame is not one flat arrival that then sits still.
+    const plate = ramp(u, t - 0.25, 0.7);
+    b.style.opacity = plate;
+    b.style.transform = 'translateY(' + ((1 - eOut(plate)) * 44).toFixed(1) + 'px) scale(' + (0.955 + 0.045 * eOut(plate)).toFixed(4) + ')';
+    const ln = ramp(u, t + 0.25, 0.55);
+    line.style.opacity = ln;
+    line.style.transform = 'translateY(' + ((1 - eOut(ln)) * 18).toFixed(1) + 'px)';
+    mark.style.opacity = ramp(u, t + 0.05, 0.4);
+    if (act) act.style.opacity = ramp(u, t + 0.7, 0.5);
+    const draw = ramp(u, t + 0.5, 0.9);
+    rule.style.transform = 'scaleX(' + eOut(draw).toFixed(3) + ')';
+  } };
+};
+
 C.stat = (props, ctx) => {
   const b = el('div', 'statcard ' + props.tone, null); const v = el('div', 'v mono', b); v.textContent = props.value; const l = el('div', 'l', b); l.textContent = props.label; const t = ctx.T(props.at);
   const m = /^[\\d,\\.]+/.exec(props.value); const target = m ? parseFloat(m[0].replace(/,/g, '')) : null; const suffix = m ? props.value.slice(m[0].length) : '';
@@ -987,7 +1024,7 @@ bstyle.textContent = [
 '.brd-lab{font-family:var(--font-display);color:var(--text);text-align:center;line-height:1.25}',
 '.brd-name{font-size:calc(46px * var(--bs));font-weight:700}',
 '.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
-'.brd-map{position:relative;width:100%;max-width:calc(820px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;background:var(--surface);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-map{position:relative;width:100%;max-width:calc(820px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--accent) 7%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-map svg{display:block;width:100%;height:auto}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
 '.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:color-mix(in srgb,var(--text) 14%,transparent)}',
@@ -1001,13 +1038,13 @@ bstyle.textContent = [
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
 '.brd-split{position:relative;display:flex;width:100%;max-width:calc(900px * var(--bs));height:calc(300px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
-'.brd-before{background:var(--surface)}',
+'.brd-before{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}',
 '.brd-after{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}',
 '.brd-hl{font-family:var(--font-display);font-size:calc(36px * var(--bs));font-weight:700;text-align:center;line-height:1.25;color:var(--text)}',
 '.brd-after .brd-hl{color:var(--accent-text)}',
 '.brd-rule{position:absolute;top:0;bottom:0;width:calc(4px * var(--bs));background:var(--accent);left:50%;transform:translateX(-2px)}',
 '.brd-chain{display:flex;align-items:center;justify-content:center;gap:calc(26px * var(--bs));width:100%;max-width:calc(940px * var(--bs))}',
-'.brd-node{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text);background:var(--surface);border-radius:calc(16px * var(--bs));padding:calc(22px * var(--bs)) calc(26px * var(--bs));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
+'.brd-node{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text);background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-radius:calc(16px * var(--bs));padding:calc(22px * var(--bs)) calc(26px * var(--bs));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
 '.brd-node.effect{background:color-mix(in srgb,var(--accent) 24%,var(--surface));color:var(--accent-text)}',
 '.brd-arrow{flex:0 0 auto;width:calc(110px * var(--bs));height:calc(44px * var(--bs))}',
 ].join('');
