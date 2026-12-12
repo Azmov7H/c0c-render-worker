@@ -267,6 +267,22 @@ const PLAN = window.__PLAN__;
 const STAGE_EL = document.getElementById('stage');
 const W = (STAGE_EL && STAGE_EL.clientWidth) || 576, H = (STAGE_EL && STAGE_EL.clientHeight) || 1024;
 const SCALE = W / 576;
+// A stage drawn at one size and captured at another is cropped, and a cropped frame reads as a
+// layout bug in the product: the December plate and figure "clipping" was a 1920x1080 stage
+// photographed in a 1280x720 window. The document knows both sizes, so it refuses to play when
+// they differ instead of producing a confident wrong picture.
+const VIEWPORT_MISMATCH = (Math.abs(window.innerWidth - W) > 1 || Math.abs(window.innerHeight - H) > 1)
+  ? { stage: [W, H], viewport: [window.innerWidth, window.innerHeight] }
+  : null;
+if (VIEWPORT_MISMATCH) {
+  window.__STAGE_MISMATCH__ = VIEWPORT_MISMATCH;
+  const banner = document.createElement('div');
+  banner.id = 'stage-mismatch';
+  banner.textContent = 'stage ' + W + 'x' + H + ' vs viewport ' + window.innerWidth + 'x' + window.innerHeight + ' - this capture is cropped';
+  banner.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#7f1d1d;color:#fff;font:700 22px/1.4 monospace;text-align:center;padding:24px';
+  document.body.appendChild(banner);
+  console.error('[stage] ' + banner.textContent);
+}
 // Vertical rhythm is a fraction of the frame height, taken from the 720p delivery size so the look
 // at the size these videos are actually delivered is unchanged.
 const SCENE_INSET_Y = Math.round(H * 0.2083), SCENE_INSET_X = Math.round(W * 0.025);
@@ -557,7 +573,7 @@ ctaStyle.textContent = [
 '.cta-bg{position:absolute;inset:0;background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--accent) 34%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 10%,var(--surface)) 46%,var(--surface) 100%)}',
 '.cta-mark{position:relative;display:flex;align-items:center;gap:calc(12px * var(--bs));font-family:var(--font-display);font-size:calc(26px * var(--bs));font-weight:700;letter-spacing:.02em;color:var(--text)}',
 '.cta-dot{width:calc(14px * var(--bs));height:calc(14px * var(--bs));border-radius:50%;background:var(--accent);box-shadow:0 0 calc(22px * var(--bs)) color-mix(in srgb,var(--accent) 70%,transparent)}',
-'.cta-line{position:relative;font-family:var(--font-display);font-size:calc(50px * var(--bs));font-weight:700;line-height:1.28;color:var(--text);max-width:calc(880px * var(--bs))}',
+'.cta-line{position:relative;font-family:var(--font-display);font-size:calc(50px * var(--bs));font-weight:700;line-height:1.28;color:var(--text);max-width:calc(880px * var(--bs));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-overflow:ellipsis}',
 '.cta-act{position:relative;font-family:var(--font-mono);font-size:calc(22px * var(--bs));color:var(--accent-text);background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:999px;padding:calc(12px * var(--bs)) calc(26px * var(--bs))}',
 '.cta-rule{position:absolute;left:0;right:0;bottom:0;height:calc(4px * var(--bs));background:linear-gradient(90deg,transparent,var(--accent),transparent);transform-origin:center}',
 ].join('');

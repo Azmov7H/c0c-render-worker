@@ -70,7 +70,7 @@ export const SCENE_MIN_SECONDS = 3;
  */
 export const SCENE_MAX_SECONDS = 30;
 /** The shortest a closing plate may run. A plate is a card, not a scene. */
-export const PLATE_MIN_SECONDS = 1;
+export const PLATE_MIN_SECONDS = 2;
 export const MAX_SCENES = 40;
 export const MAX_SCENE_WORDS = 80;
 /**

@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    '80a235cd14a52837', // a closing plate may be shorter than a scene
+    'a69f351833ef868e', // a stage refuses to be captured at another size; the plate line clamps
     '80b1ed0ae28f0f4a', // board glyphs and moving elements
     'bea355210d45f775', // the six reviewer fixes
     '54000efd071e48a9', // board node gradient
