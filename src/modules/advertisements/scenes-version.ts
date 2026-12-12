@@ -15,7 +15,7 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = 'fbba0f197c0e8ecb';
+export const SCENES_ENGINE_VERSION = 'bea355210d45f775';
 
 
 
@@ -46,7 +46,19 @@ export const SCENES_ENGINE_FILES = [
  * Absent means the job was queued before the field existed; it is drawn as before rather than
  * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
  */
+/**
+ * The version this worker accepted before the current one.
+ *
+ * The two repositories deploy separately, so for a few minutes a job queued by the newer API meets
+ * an older worker. One version back draws the plan the same way for everything the plan itself
+ * carries, so it is accepted instead of killing an in-flight render with a message nobody can act
+ * on. Two versions back is a real drift and still refused, with both versions named.
+ */
+export const SCENES_ENGINE_VERSION_PREVIOUS = 'fbba0f197c0e8ecb';
+
 export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
-    if (!jobScenesVersion || jobScenesVersion === SCENES_ENGINE_VERSION) return null;
+    if (!jobScenesVersion) return null;
+    if (jobScenesVersion === SCENES_ENGINE_VERSION) return null;
+    if (jobScenesVersion === SCENES_ENGINE_VERSION_PREVIOUS) return null;
     return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
 };

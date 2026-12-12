@@ -281,8 +281,31 @@ const listProps = z.object({
  * kinetic scene: the one outcome the board exists to prevent. Coercion accepts both, and NaN from a
  * word fails the range check like any other bad number.
  */
-const num = (min: number, max: number) => z.coerce.number().min(min).max(max);
-const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+/**
+ * A number written as a string, with the two coercions that lie kept out.
+ *
+ * `z.coerce.number()` turns "" and null into 0 and true into 1, so a board could draw a confident
+ * zero nobody said - the exact failure the board rules exist to prevent. Empty, null and booleans
+ * are rejected instead, and a grouped figure ("1,650") is read as the number it is.
+ */
+const numberish = (min: number, max: number, integer: boolean) =>
+    z.preprocess(
+        (raw) => {
+            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : undefined;
+            if (typeof raw !== 'string') return undefined;
+            const trimmed = raw.trim();
+            if (!trimmed) return undefined;
+            const normalised = trimmed
+                .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+                .replace(/[,\u066C\s]/g, '');
+            if (!/^-?\d+(\.\d+)?$/.test(normalised)) return undefined;
+            return Number(normalised);
+        },
+        integer ? z.number().int().min(min).max(max) : z.number().min(min).max(max)
+    );
+
+const num = (min: number, max: number) => numberish(min, max, false);
+const int = (min: number, max: number) => numberish(min, max, true);
 
 const boardProps = z.discriminatedUnion('relation', [
     z.object({
