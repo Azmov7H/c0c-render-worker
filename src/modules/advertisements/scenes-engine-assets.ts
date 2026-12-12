@@ -581,6 +581,10 @@ document.head.appendChild(ctaStyle);
 
 C.cta = (props, ctx) => {
   const b = el('div', 'cta', null);
+  // The stage is laid out right to left for Arabic, and an English line inherited it: the plate's
+  // ellipsis landed at the start of its second line and the words ran backwards. The card follows
+  // the plan's own direction, so an English ad reads left to right and an Arabic one is unchanged.
+  b.style.direction = PLAN.direction === 'ltr' ? 'ltr' : 'rtl';
   el('div', 'cta-bg', b);
   const mark = el('div', 'cta-mark', b); el('span', 'cta-dot', mark); const word = el('span', '', mark); word.textContent = 'Avyra';
   const line = el('div', 'cta-line', b); line.textContent = props.line;
