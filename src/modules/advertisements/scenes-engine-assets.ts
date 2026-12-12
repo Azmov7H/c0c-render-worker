@@ -1038,14 +1038,15 @@ bstyle.textContent = [
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
 '.brd-split{position:relative;display:flex;width:100%;max-width:calc(900px * var(--bs));height:calc(300px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
-'.brd-before{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}',
-'.brd-after{background:color-mix(in srgb,var(--accent) 22%,var(--surface))}',
+'.brd-before{background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 12%,var(--surface)) 0%,var(--surface) 78%)}',
+'.brd-after{background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 46%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 22%,var(--surface)) 100%)}',
 '.brd-hl{font-family:var(--font-display);font-size:calc(36px * var(--bs));font-weight:700;text-align:center;line-height:1.25;color:var(--text)}',
 '.brd-after .brd-hl{color:var(--accent-text)}',
 '.brd-rule{position:absolute;top:0;bottom:0;width:calc(4px * var(--bs));background:var(--accent);left:50%;transform:translateX(-2px)}',
 '.brd-chain{display:flex;align-items:center;justify-content:center;gap:calc(26px * var(--bs));width:100%;max-width:calc(940px * var(--bs))}',
-'.brd-node{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text);background:color-mix(in srgb,var(--accent) 7%,var(--surface));border-radius:calc(16px * var(--bs));padding:calc(22px * var(--bs)) calc(26px * var(--bs));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 12%,transparent);max-width:38%;text-align:center;line-height:1.25}',
-'.brd-node.effect{background:color-mix(in srgb,var(--accent) 24%,var(--surface));color:var(--accent-text)}',
+'.brd-node{position:relative;font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text);background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 16%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 5%,var(--surface)) 62%,var(--surface) 100%);border-radius:calc(20px * var(--bs));padding:calc(26px * var(--bs)) calc(28px * var(--bs)) calc(24px * var(--bs));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,transparent),0 calc(18px * var(--bs)) calc(38px * var(--bs)) color-mix(in srgb,var(--bg) 60%,transparent);max-width:38%;text-align:center;line-height:1.25}',
+'.brd-node.effect{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 44%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 20%,var(--surface)) 70%,color-mix(in srgb,var(--accent) 12%,var(--surface)) 100%);color:var(--accent-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 52%,transparent),0 calc(20px * var(--bs)) calc(44px * var(--bs)) color-mix(in srgb,var(--accent) 26%,transparent)}'
++'.brd-mark2{position:absolute;top:calc(12px * var(--bs));inset-inline-start:calc(16px * var(--bs));width:calc(9px * var(--bs));height:calc(9px * var(--bs));border-radius:50%;background:var(--accent);opacity:.85}',
 '.brd-arrow{flex:0 0 auto;width:calc(110px * var(--bs));height:calc(44px * var(--bs))}',
 ].join('');
 document.head.appendChild(bstyle);
@@ -1162,10 +1163,10 @@ const boardChange = (props, ctx) => {
 const boardCause = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const row = el('div', 'brd-chain', wrap);
-  const a = el('div', 'brd-node', row); a.textContent = props.cause;
+  const a = el('div', 'brd-node', row); el('span', 'brd-mark2', a); a.appendChild(document.createTextNode(props.cause));
   const svg = bsvg('svg', { viewBox: '0 0 120 40', class: 'brd-arrow' }, row);
   const path = bsvg('path', { d: 'M6 20 H96 M84 9 L100 20 L84 31', fill: 'none', stroke: 'var(--accent)', 'stroke-width': '3.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
-  const b = el('div', 'brd-node effect', row); b.textContent = props.effect;
+  const b = el('div', 'brd-node effect', row); el('span', 'brd-mark2', b); b.appendChild(document.createTextNode(props.effect));
   if (PLAN.direction === 'rtl') svg.style.transform = 'scaleX(-1)';
   const len = 110;
   path.setAttribute('stroke-dasharray', String(len));
