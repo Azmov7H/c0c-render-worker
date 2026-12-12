@@ -423,6 +423,21 @@ const preparePage = async (
             null,
             { timeout: 30_000 }
         );
+        // The document refuses to play when it was drawn at one size and is being captured at
+        // another, because that frame is cropped and reads as a layout bug in the product. Without
+        // this check the guard would become the output: a video of the red banner.
+        const mismatch = await page.evaluate(
+            () => (window as unknown as { __STAGE_MISMATCH__?: { stage: number[]; viewport: number[] } }).__STAGE_MISMATCH__ ?? null
+        );
+        if (mismatch) {
+            throw Object.assign(
+                new Error(
+                    `The scenes document was drawn for a ${mismatch.stage.join('x')} stage but the page is ` +
+                        `${mismatch.viewport.join('x')}; this capture would be cropped.`
+                ),
+                { code: 'RENDER_STAGE_MISMATCH', retryable: false }
+            );
+        }
         return { browser, page };
     } catch (error) {
         await browser.close().catch(() => undefined);

@@ -588,17 +588,19 @@ C.cta = (props, ctx) => {
   const rule = el('div', 'cta-rule', b);
   const t = ctx.T(props.at);
   return { el: b, fit: [line], update(u) {
-    // The plate rises and settles, then the line arrives inside it, then the rule draws across:
-    // three beats, so the closing frame is not one flat arrival that then sits still.
-    const plate = ramp(u, t - 0.25, 0.7);
+    // The plate rises and settles, then the line arrives inside it, then the rule draws across.
+    // Every other kind in this engine arrives in 0.3 to 0.55s, so the plate does too: card 0.45s,
+    // line 0.35s from +0.10s, rule 0.50s from +0.25s. Settled at 0.75s, which leaves most of a
+    // two-second beat for the card to hold.
+    const plate = ramp(u, t - 0.1, 0.45);
     b.style.opacity = plate;
     b.style.transform = 'translateY(' + ((1 - eOut(plate)) * 44).toFixed(1) + 'px) scale(' + (0.955 + 0.045 * eOut(plate)).toFixed(4) + ')';
-    const ln = ramp(u, t + 0.25, 0.55);
+    const ln = ramp(u, t + 0.1, 0.35);
     line.style.opacity = ln;
     line.style.transform = 'translateY(' + ((1 - eOut(ln)) * 18).toFixed(1) + 'px)';
-    mark.style.opacity = ramp(u, t + 0.05, 0.4);
+    mark.style.opacity = ramp(u, t, 0.3);
     if (act) act.style.opacity = ramp(u, t + 0.7, 0.5);
-    const draw = ramp(u, t + 0.5, 0.9);
+    const draw = ramp(u, t + 0.25, 0.5);
     rule.style.transform = 'scaleX(' + eOut(draw).toFixed(3) + ')';
   } };
 };
@@ -1587,7 +1589,7 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
-  return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx };
+  return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;
@@ -1616,7 +1618,9 @@ function seek(t) {
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
-    const ex = eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
+    // The plate is the one beat whose whole job is to land, so it does not dissolve: a brand card
+    // fading out reads as the video running out rather than ending.
+    const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
 // five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
 // sharp, large enough that the last second of a scene is visibly not its first.
     // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    // The push is an entrance, not a drift: it lands by sixty percent of the scene and holds, and the
