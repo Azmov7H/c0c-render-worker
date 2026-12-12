@@ -69,6 +69,8 @@ export const SCENE_MIN_SECONDS = 3;
  * planned is worse than a loose one; 30s still catches a scene that swallowed a section.
  */
 export const SCENE_MAX_SECONDS = 30;
+/** The shortest a closing plate may run. A plate is a card, not a scene. */
+export const PLATE_MIN_SECONDS = 1;
 export const MAX_SCENES = 40;
 export const MAX_SCENE_WORDS = 80;
 /**
@@ -482,9 +484,18 @@ export const sceneSchema = z
             })
             .optional(),
     })
-    .refine((scene) => scene.end - scene.start >= SCENE_MIN_SECONDS && scene.end - scene.start <= SCENE_MAX_SECONDS, {
-        message: `scene duration must be ${SCENE_MIN_SECONDS}-${SCENE_MAX_SECONDS}s`,
-    });
+    .refine(
+        (scene) => {
+            const length = scene.end - scene.start;
+            if (length > SCENE_MAX_SECONDS) return false;
+            // The closing plate is a brand card and nothing else: two words and a mark read in a
+            // second, and holding the planner's three-second floor for it meant a video whose last
+            // beat was short simply ended on nothing. Only a scene that is a plate may be shorter.
+            const plateOnly = scene.components.length === 1 && scene.components[0].kind === 'cta';
+            return length >= (plateOnly ? PLATE_MIN_SECONDS : SCENE_MIN_SECONDS);
+        },
+        { message: `scene duration must be ${SCENE_MIN_SECONDS}-${SCENE_MAX_SECONDS}s (a closing plate may be ${PLATE_MIN_SECONDS}s)` }
+    );
 
 /**
  * The theme is a project-level choice, not a constant: each channel renders in its own identity.
