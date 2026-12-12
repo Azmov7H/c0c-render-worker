@@ -15,7 +15,26 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = '80b1ed0ae28f0f4a';
+/**
+ * Every version this engine has shipped, newest first.
+ *
+ * The version was a bare constant and so was the one it accepted before it, which meant the
+ * "previous" the worker tolerates could be any string a person typed: a stale one would let a job
+ * from a genuinely different engine draw a different video, and a wrong one would kill in-flight
+ * renders that were fine. Keeping the history in one list makes the previous version the entry
+ * that was actually the head before this release, and the digest test below pins the head to the
+ * files on disk, so the list cannot silently drift from the engine it describes.
+ *
+ * A bump means adding the new digest at the top. Nothing is ever removed.
+ */
+export const SCENES_ENGINE_VERSION_HISTORY = [
+    '80b1ed0ae28f0f4a', // board glyphs and moving elements
+    'bea355210d45f775', // the six reviewer fixes
+    '54000efd071e48a9', // board node gradient
+    'fbba0f197c0e8ecb', // scenes preview autoplay
+] as const;
+
+export const SCENES_ENGINE_VERSION: string = SCENES_ENGINE_VERSION_HISTORY[0];
 
 
 
@@ -54,7 +73,7 @@ export const SCENES_ENGINE_FILES = [
  * carries, so it is accepted instead of killing an in-flight render with a message nobody can act
  * on. Two versions back is a real drift and still refused, with both versions named.
  */
-export const SCENES_ENGINE_VERSION_PREVIOUS = 'bea355210d45f775';
+export const SCENES_ENGINE_VERSION_PREVIOUS: string = SCENES_ENGINE_VERSION_HISTORY[1];
 
 export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
     if (!jobScenesVersion) return null;

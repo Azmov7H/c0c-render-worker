@@ -3,7 +3,12 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { SCENES_ENGINE_FILES, SCENES_ENGINE_VERSION } from '../src/modules/advertisements/scenes-version';
+import {
+    SCENES_ENGINE_FILES,
+    SCENES_ENGINE_VERSION,
+    SCENES_ENGINE_VERSION_HISTORY,
+    SCENES_ENGINE_VERSION_PREVIOUS,
+} from '../src/modules/advertisements/scenes-version';
 
 const DIRECTORY = join(process.cwd(), 'src', 'modules', 'advertisements');
 
@@ -26,5 +31,28 @@ describe('the scenes engine copy', () => {
             actual,
             `The scenes files changed. If this change belongs in both repositories, set SCENES_ENGINE_VERSION to ${actual} in both.`
         ).toBe(SCENES_ENGINE_VERSION);
+    });
+});
+
+/**
+ * The version a job may be one release behind on is read from the recorded history, not typed in
+ * beside it. These checks are what keep that history honest: the head is the engine on disk, the
+ * entry under it is a real earlier version, and no entry is repeated.
+ */
+describe('the recorded version history', () => {
+    it('has the shipped version at its head', () => {
+        expect(SCENES_ENGINE_VERSION_HISTORY[0]).toBe(SCENES_ENGINE_VERSION);
+    });
+
+    it('accepts one version back, and that version is the one before the head', () => {
+        expect(SCENES_ENGINE_VERSION_PREVIOUS).toBe(SCENES_ENGINE_VERSION_HISTORY[1]);
+        expect(SCENES_ENGINE_VERSION_PREVIOUS).not.toBe(SCENES_ENGINE_VERSION);
+    });
+
+    it('is a list of distinct 16-character digests', () => {
+        for (const version of SCENES_ENGINE_VERSION_HISTORY) {
+            expect(version).toMatch(/^[0-9a-f]{16}$/);
+        }
+        expect(new Set(SCENES_ENGINE_VERSION_HISTORY).size).toBe(SCENES_ENGINE_VERSION_HISTORY.length);
     });
 });
