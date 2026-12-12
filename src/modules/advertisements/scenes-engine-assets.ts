@@ -1048,6 +1048,11 @@ bstyle.textContent = [
 '.brd-node.effect{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 44%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 20%,var(--surface)) 70%,color-mix(in srgb,var(--accent) 12%,var(--surface)) 100%);color:var(--accent-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 52%,transparent),0 calc(20px * var(--bs)) calc(44px * var(--bs)) color-mix(in srgb,var(--accent) 26%,transparent)}'
 +'.brd-mark2{position:absolute;top:calc(12px * var(--bs));inset-inline-start:calc(16px * var(--bs));width:calc(9px * var(--bs));height:calc(9px * var(--bs));border-radius:50%;background:var(--accent);opacity:.85}',
 '.brd-arrow{flex:0 0 auto;width:calc(110px * var(--bs));height:calc(44px * var(--bs))}',
+'.brd-glyph{width:calc(58px * var(--bs));height:calc(58px * var(--bs));color:var(--accent)}',
+'.brd-glyph.big{width:calc(92px * var(--bs));height:calc(92px * var(--bs))}',
+'.brd-glyph.small{width:calc(40px * var(--bs));height:calc(40px * var(--bs));color:var(--accent-text)}',
+'.brd-ticks{position:absolute;inset-block:auto;top:calc(-4px * var(--bs));left:0;right:0;height:calc(14px * var(--bs))}',
+'.brd-ticks i{position:absolute;top:0;width:calc(2px * var(--bs));height:calc(14px * var(--bs));background:color-mix(in srgb,var(--accent) 45%,transparent);transform:translateX(-1px)}',
 ].join('');
 document.head.appendChild(bstyle);
 
@@ -1106,6 +1111,9 @@ const boardTime = (props, ctx) => {
   const from = props.fromYear != null ? props.fromYear : props.year - 6;
   const t0 = el('div', 'brd-tick', bar); t0.textContent = String(from); t0.style.left = '0%';
   const t1 = el('div', 'brd-tick', bar); t1.textContent = String(props.year); t1.style.left = '78%';
+  const ticks = el('div', 'brd-ticks', track);
+  const minor = [];
+  for (let i = 1; i <= 4; i += 1) { const tick = el('i', '', ticks); tick.style.left = 78 * (i / 5) + '%'; minor.push(tick); }
   const mark = el('div', 'brd-mark', wrap); mark.textContent = props.date;
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
@@ -1115,13 +1123,56 @@ const boardTime = (props, ctx) => {
     fill.style.width = 78 * g + '%';
     cur.style.left = 78 * g + '%';
     cur.style.opacity = p;
+    minor.forEach((tick, i) => {
+      const pt = bramp(u, t - 0.1 + i * 0.16, 0.35);
+      tick.style.opacity = pt; tick.style.transform = 'translateX(-1px) scaleY(' + (0.2 + 0.8 * eOut(pt)).toFixed(3) + ')';
+    });
     const pm = bramp(u, t + 0.9, 0.5);
     mark.style.opacity = pm; mark.style.transform = 'translateY(' + (1 - eOut(pm)) * 12 + 'px)';
   } };
 };
 
+
+/* ---------- the glyph a board puts beside its words ----------
+   A board used to be two boxes of type. These are the shapes that say what the words are about:
+   drawn, stroked in the identity's own colours, and they arrive with the board rather than before
+   it, so the frame is never a still. */
+const GLYPHS = {
+  person: 'M12 6a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 6zM5.5 21c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2',
+  bolt: 'M13.5 3 6 13.5h4.5L9.8 21l7.7-10.6h-4.6z',
+  cube: 'M12 3 4 7.5v9L12 21l8-4.5v-9L12 3zM4 7.5 12 12l8-4.5M12 12v9',
+  ruler: 'M3 9h18v6H3zM7 9v3M11 9v4M15 9v3M19 9v4',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2',
+  coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v8M9.5 10.5h5M9.5 13.5h5',
+  atom: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  cell: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+};
+const GLYPH_WORDS = [
+  [['روح','أشخاص','اشخاص','شخص','نسمة','نسمه','قتيل','قتلى','ضحايا','سكان','ناس','حياة'], 'person'],
+  [['ميجاوات','ميجاواط','جيجاوات','كيلووات','واط','طاقة','كهرباء','قدرة'], 'bolt'],
+  [['طن','أطنان','اطنان','حديد','غاز','وقود','فحم','نفط','بضاعة'], 'cube'],
+  [['متر','كم','كيلومتر','كيلومترين','ميل','مسافة','قطر','ارتفاع'], 'ruler'],
+  [['سنة','سنوات','عام','أعوام','يوم','ساعة','دقيقة','ثانية','قرن'], 'clock'],
+  [['دولار','جنيه','ريال','يورو','درهم','تكلفة','سعر','مليار','مليون'], 'coin'],
+  [['انفجار','قنبلة','ذرية','انشطار','إشعاع','اشعاع','مفاعل','ذرة'], 'atom'],
+];
+const glyphFor = (text, fallback) => {
+  const hay = String(text || '');
+  for (const [words, kind] of GLYPH_WORDS) { if (words.some((w) => hay.indexOf(w) >= 0)) return kind; }
+  return fallback;
+};
+const glyphSvg = (kind) => {
+  const svg = bsvg('svg', { viewBox: '0 0 24 24', class: 'brd-glyph', 'aria-hidden': 'true' }, null);
+  bsvg('path', { d: GLYPHS[kind] || GLYPHS.cell, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+  return svg;
+};
+
 const boardQuantity = (props, ctx) => {
   const wrap = el('div', 'brd', null);
+  const mark = el('div', 'brd', wrap);
+  const glyph = glyphSvg(glyphFor(String(props.noun || '') + ' ' + String(props.unit || ''), 'cell'));
+  glyph.classList.add('big');
+  mark.appendChild(glyph);
   const num = el('div', 'brd-num', wrap);
   const val = el('span', '', num);
   const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
@@ -1130,6 +1181,10 @@ const boardQuantity = (props, ctx) => {
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.4);
+    // The shape of the thing arrives first, turning and settling, then the number counts up.
+    const pg = bramp(u, 0, 0.55);
+    glyph.style.opacity = pg;
+    glyph.style.transform = 'scale(' + (0.6 + 0.4 * eBack(pg)) + ') rotate(' + ((1 - eOut(pg)) * -14).toFixed(1) + 'deg)';
     num.style.opacity = p; track.style.opacity = 0.9 * p;
     const g = eOut(bramp(u, t, 1.4));
     val.textContent = fmt(props.value * g);
@@ -1155,7 +1210,7 @@ const boardChange = (props, ctx) => {
     after.style.overflow = 'hidden';
     rule.style.left = 50 + 50 * g + '%';
     rule.style.opacity = g > 0 ? 1 : 0;
-    const pb = bramp(u, t - 0.6, 0.5); bt.style.opacity = pb;
+    const pb = bramp(u, t - 0.6, 0.5); bt.style.opacity = pb * (1 - 0.85 * g); bt.style.transform = 'scale(' + (1 - 0.06 * g).toFixed(3) + ')';
     const pa = bramp(u, t + 0.55, 0.5); at2.style.opacity = pa; at2.style.transform = 'scale(' + (0.92 + 0.08 * eBack(pa)) + ')';
   } };
 };
@@ -1163,10 +1218,16 @@ const boardChange = (props, ctx) => {
 const boardCause = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const row = el('div', 'brd-chain', wrap);
-  const a = el('div', 'brd-node', row); el('span', 'brd-mark2', a); a.appendChild(document.createTextNode(props.cause));
+  const a = el('div', 'brd-node', row); el('span', 'brd-mark2', a);
+  const glyphA = glyphSvg(glyphFor(props.cause, 'bolt')); a.appendChild(glyphA);
+  a.appendChild(document.createTextNode(props.cause));
   const svg = bsvg('svg', { viewBox: '0 0 120 40', class: 'brd-arrow' }, row);
   const path = bsvg('path', { d: 'M6 20 H96 M84 9 L100 20 L84 31', fill: 'none', stroke: 'var(--accent)', 'stroke-width': '3.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
-  const b = el('div', 'brd-node effect', row); el('span', 'brd-mark2', b); b.appendChild(document.createTextNode(props.effect));
+  const b = el('div', 'brd-node effect', row); el('span', 'brd-mark2', b);
+  // A different shape from the cause's: two boxes with the same mark read as one thing said twice.
+  const glyphBKind = glyphFor(props.effect, glyphFor(props.cause, 'bolt') === 'person' ? 'cube' : 'person');
+  const glyphB = glyphSvg(glyphBKind); glyphB.classList.add('small'); b.appendChild(glyphB);
+  b.appendChild(document.createTextNode(props.effect));
   if (PLAN.direction === 'rtl') svg.style.transform = 'scaleX(-1)';
   const len = 110;
   path.setAttribute('stroke-dasharray', String(len));
@@ -1179,6 +1240,8 @@ const boardCause = (props, ctx) => {
     path.setAttribute('stroke-dashoffset', String(len * (1 - pg)));
     const pb = bramp(u, t + 0.75, 0.5);
     b.style.opacity = pb; b.style.transform = 'scale(' + (0.9 + 0.1 * eBack(pb)) + ')';
+    const ga = bramp(u, 0.1, 0.4); glyphA.style.opacity = ga;
+    const gb = bramp(u, t + 0.75, 0.4); glyphB.style.opacity = gb; glyphB.style.transform = 'scale(' + (0.7 + 0.3 * eBack(gb)) + ')';
   } };
 };
 

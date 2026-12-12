@@ -15,7 +15,7 @@
  * other repository, and bump the constant in both.
  */
 
-export const SCENES_ENGINE_VERSION = 'bea355210d45f775';
+export const SCENES_ENGINE_VERSION = '80b1ed0ae28f0f4a';
 
 
 
@@ -54,7 +54,7 @@ export const SCENES_ENGINE_FILES = [
  * carries, so it is accepted instead of killing an in-flight render with a message nobody can act
  * on. Two versions back is a real drift and still refused, with both versions named.
  */
-export const SCENES_ENGINE_VERSION_PREVIOUS = 'fbba0f197c0e8ecb';
+export const SCENES_ENGINE_VERSION_PREVIOUS = 'bea355210d45f775';
 
 export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
     if (!jobScenesVersion) return null;
