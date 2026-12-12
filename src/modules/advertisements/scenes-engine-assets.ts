@@ -1156,6 +1156,12 @@ const GLYPH_WORDS = [
   [['دولار','جنيه','ريال','يورو','درهم','تكلفة','سعر','مليار','مليون'], 'coin'],
   [['انفجار','قنبلة','ذرية','انشطار','إشعاع','اشعاع','مفاعل','ذرة'], 'atom'],
 ];
+/** The glyph a piece of text names, or null when it names nothing the board knows. */
+const glyphKindOf = (text) => {
+  const hay = String(text || '');
+  for (const [words, kind] of GLYPH_WORDS) { if (words.some((w) => hay.indexOf(w) >= 0)) return kind; }
+  return null;
+};
 const glyphFor = (text, fallback) => {
   const hay = String(text || '');
   for (const [words, kind] of GLYPH_WORDS) { if (words.some((w) => hay.indexOf(w) >= 0)) return kind; }
@@ -1176,7 +1182,11 @@ const boardQuantity = (props, ctx) => {
   const num = el('div', 'brd-num', wrap);
   const val = el('span', '', num);
   const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
-  const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = props.noun;
+  // The noun and the unit are the same word when nothing named the thing, and the board used to
+  // print "1,650 ميجاوات" over the label "ميجاوات": one fact said twice, and the second one looks
+  // like a caption the reader has to reconcile with the figure.
+  const repeated = String(props.noun || '') === String(props.unit || '');
+  const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = repeated ? '' : props.noun;
   const track = el('div', 'brd-bar', wrap); const fill = el('div', 'brd-bfill', track);
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
@@ -1225,8 +1235,11 @@ const boardCause = (props, ctx) => {
   const path = bsvg('path', { d: 'M6 20 H96 M84 9 L100 20 L84 31', fill: 'none', stroke: 'var(--accent)', 'stroke-width': '3.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
   const b = el('div', 'brd-node effect', row); el('span', 'brd-mark2', b);
   // A different shape from the cause's: two boxes with the same mark read as one thing said twice.
-  const glyphBKind = glyphFor(props.effect, glyphFor(props.cause, 'bolt') === 'person' ? 'cube' : 'person');
-  const glyphB = glyphSvg(glyphBKind); glyphB.classList.add('small'); b.appendChild(glyphB);
+  // A node that names no thing gets no glyph. The fallback used to alternate to a person, so
+  // "ارتفعت الحرارة" was drawn with a person beside it - which on a story about gas and heat reads
+  // as people, and is the wrong fact on the wrong board.
+  const glyphBKind = glyphKindOf(props.effect);
+  if (glyphBKind) { const glyphB = glyphSvg(glyphBKind); glyphB.classList.add('small'); b.appendChild(glyphB); }
   b.appendChild(document.createTextNode(props.effect));
   if (PLAN.direction === 'rtl') svg.style.transform = 'scaleX(-1)';
   const len = 110;

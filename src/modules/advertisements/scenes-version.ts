@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '5b0e735368fe6ec4', // parity restored: the panel message, no repeated unit, no wrong glyph
     '80b1ed0ae28f0f4a', // board glyphs and moving elements
     'bea355210d45f775', // the six reviewer fixes
     '54000efd071e48a9', // board node gradient
