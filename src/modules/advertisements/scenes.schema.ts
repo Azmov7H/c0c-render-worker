@@ -257,6 +257,18 @@ const listProps = z.object({
  * the cause and its effect. The planner chooses the relation and never a component: what a place
  * looks like is the platform's decision, which is why one board can serve every topic.
  */
+/**
+ * A number the planner may write as a string.
+ *
+ * A board's figure, its year and its coordinates are numbers, and a model answering in JSON writes
+ * them as strings often enough to matter ("140000", "1945"). Strict numbers turned those answers
+ * into a schema rejection, the scene was planned again, and the honest-looking end of that road is a
+ * kinetic scene: the one outcome the board exists to prevent. Coercion accepts both, and NaN from a
+ * word fails the range check like any other bad number.
+ */
+const num = (min: number, max: number) => z.coerce.number().min(min).max(max);
+const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+
 const boardProps = z.discriminatedUnion('relation', [
     z.object({
         relation: z.literal('place'),
@@ -265,8 +277,8 @@ const boardProps = z.discriminatedUnion('relation', [
         place: txt(48),
         /** A second line from the narration: the event, or when it happened. */
         detail: txt(60).optional(),
-        lat: z.number().min(-90).max(90),
-        lon: z.number().min(-180).max(180),
+        lat: num(-90, 90),
+        lon: num(-180, 180),
     }),
     z.object({
         relation: z.literal('time'),
@@ -276,14 +288,14 @@ const boardProps = z.discriminatedUnion('relation', [
         /** The date as the narration says it, drawn on the mark. */
         date: txt(40),
         /** The year the cursor lands on. */
-        year: z.number().int().min(-4000).max(2200),
+        year: int(-4000, 2200),
         /** Where the rule starts, so the cursor visibly travels. */
-        fromYear: z.number().int().min(-4000).max(2200).optional(),
+        fromYear: int(-4000, 2200).optional(),
     }),
     z.object({
         relation: z.literal('quantity'),
         at,
-        value: z.number().min(0).max(1e12),
+        value: num(0, 1e12),
         unit: txt(16).optional(),
         /** What is being counted, in the narration's words. */
         noun: txt(40),
