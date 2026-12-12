@@ -29,6 +29,15 @@ export interface ScenesRenderOptions {
      */
     captions?: boolean;
     /**
+     * Play the document instead of holding its first frame.
+     *
+     * The engine is seek-driven because the worker asks it for one frame at a time, so a document
+     * left alone sits at t=0 - which is before the first component has arrived, and reads as a black
+     * screen. The preview surface is the one place a person looks at it, so it asks for playback;
+     * the worker never does.
+     */
+    autoplay?: boolean;
+    /**
      * The branded opening drawn before scene one. Omitted, the document opens straight onto the
      * first scene, which is what every existing caller gets.
      */
@@ -82,6 +91,17 @@ ${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-b
 <script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
 <script>${SCENE_SHARES_JS}</script>
 <script>${SCENES_ENGINE_JS}</script>
+${options.autoplay ? `<script>(function(){
+  var start = null;
+  function step(now) {
+    if (start === null) start = now;
+    var total = window.__DURATION__ || 1;
+    window.__seek(((now - start) / 1000) % total);
+    requestAnimationFrame(step);
+  }
+  function begin() { requestAnimationFrame(step); }
+  if (window.__ready) begin(); else { var tries = 0; var wait = setInterval(function(){ if (window.__ready || ++tries > 100) { clearInterval(wait); begin(); } }, 50); }
+})();</script>` : ''}
 </body>
 </html>`;
 };
