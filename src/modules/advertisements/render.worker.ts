@@ -960,6 +960,39 @@ export const executeRenderJob = async (
             }
         }
 
+        // Older queued jobs may already carry an empty prepared plan. Check the actual
+        // document's image map, not a backdrop query that might have resolved to nothing.
+        if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
+            const emptyScenes = renderDocument.scenes.scenes.flatMap((scene, index) =>
+                scene.components.length === 0 ? [{
+                    number: (renderDocument.scenes?.sceneOffset ?? 0) + index + 1,
+                    id: scene.id,
+                    query: scene.backdrop?.query,
+                }] : []
+            );
+            const undrawable = await page.evaluate(async (scenes) => {
+                const images = (window as unknown as { __IMAGES__?: Record<string, string> }).__IMAGES__;
+                return (await Promise.all(scenes.map(async (scene) => {
+                    const src = scene.query ? images?.[scene.query] : undefined;
+                    if (!src) return scene;
+                    const image = new Image();
+                    image.src = src;
+                    const decoded = await new Promise<boolean>((resolve) => {
+                        const timer = setTimeout(() => resolve(false), 5000);
+                        image.decode().then(() => resolve(image.naturalWidth > 0), () => resolve(false))
+                            .finally(() => clearTimeout(timer));
+                    });
+                    return decoded ? null : scene;
+                }))).find((scene) => scene !== null);
+            }, emptyScenes);
+            if (undrawable) {
+                throw Object.assign(
+                    new Error(`Scene ${undrawable.number} (${undrawable.id}) has no drawable component or usable background.`),
+                    { code: 'SCENES_PREPARATION_UNDRAWABLE', retryable: false }
+                );
+            }
+        }
+
         const totalFrames = Math.max(
             1,
             Math.ceil(totalSec * job.config.fps)
