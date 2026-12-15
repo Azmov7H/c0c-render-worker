@@ -997,10 +997,12 @@ const identityCss = (identity: Identity, opening: OpeningStyle = 'card', banded 
   .ad-intro-title { top: 40%; font-size: calc(var(--stage-h) * 128 / 1920); text-transform: uppercase; letter-spacing: -0.01em; }
   .ad-intro-brand { top: 62%; letter-spacing: 0.3em; }
   .ad-intro-bar { display: none; }` : ''}
-  /* With a caption strip the progress rule belongs to the strip, under the words, and quiet: at the
-     top of the frame in the accent colour it was the loudest thing on a photograph of a person. */
-  .ad-progress-track { position: absolute; left: 0; right: 0; ${banded ? 'bottom: 0; top: auto; height: 3px;' : 'top: 0; height: 6px;'} z-index: 997; background: ${banded ? p.line + '66' : p.line}; }
-  .ad-progress { width: 100%; height: 100%; background: ${banded ? p.accent + '99' : p.accent}; transform-origin: left center; transform: scaleX(0); }
+  /* The progress rule is quiet in every frame: 3px at 60 percent at the foot of the frame, in the
+     strip when there is one and at the bottom edge of the picture when there is not. Across the top
+     in the accent colour it was the loudest thing on a photograph of a person, and a frame with the
+     captions switched off should not be the uglier of the two. */
+  .ad-progress-track { position: absolute; left: 0; right: 0; bottom: 0; top: auto; height: 3px; z-index: 997; background: ${p.line}66; }
+  .ad-progress { width: 100%; height: 100%; background: ${p.accent}99; transform-origin: left center; transform: scaleX(0); }
   .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); left: 6%; right: 6%; background: none; padding: 0; }
   #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }`;
 };
