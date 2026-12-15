@@ -56,7 +56,13 @@ import { motionVersionMismatch, motionVersionStale } from './motion-version';
 import { buildAudioMixArgs, type AudioLayer } from './scenes-audio-mix';
 import { buildCaptionChunks, buildCaptionChunksFromPlan, isSentenceText, renderMotionHtml } from './motion-engine';
 import { assertDistinctChunkIndexes, mergedDrawnWith, scenesMergePlan } from './merge-window';
-import { captionsForRender, chunkStartSec, stripSpokenSentences, windowCaptions } from './chunk-captions';
+import {
+    captionsForRender,
+    chunkStartSec,
+    stripSpokenSentences,
+    toCinematicFrame,
+    windowCaptions,
+} from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
 import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
@@ -910,14 +916,20 @@ export const executeRenderJob = async (
             : [];
         // With a caption band on the frame, the spoken sentence leaves the frame: it is written in
         // the band, and leaving it on the photograph as well reads as the same line twice.
-        const captioned =
-            captionChunks.length > 0
-                ? stripSpokenSentences(
-                      motion,
-                      isSentenceText,
-                      captionChunks.map((chunk) => chunk.text)
-                  )
-                : { motion, removed: 0 };
+        // A caption band under the frame means the band carries the words and the picture carries the
+        // picture: the badge, the section label, the headline, the body paragraph and the shapes that
+        // backed them all leave the frame. An ad that draws its caption over the picture keeps its
+        // designed frame and only loses the lines the caption repeats.
+        const bandActive = (job.config.captionBandPx ?? 0) > 0 && captionChunks.length > 0;
+        const captioned = bandActive
+            ? toCinematicFrame(motion)
+            : captionChunks.length > 0
+              ? stripSpokenSentences(
+                    motion,
+                    isSentenceText,
+                    captionChunks.map((chunk) => chunk.text)
+                )
+              : { motion, removed: 0 };
         if (captioned.removed > 0) {
             logger.info(
                 `render job ${jobId}: ${captioned.removed} spoken sentence layer(s) moved out of the frame into the caption band`

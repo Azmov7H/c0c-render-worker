@@ -105,6 +105,42 @@ export const SPOKEN_OVERLAY_MIN_CHARS = 4;
  * about reading the same sentence twice. A layer now leaves the frame when its words are in the
  * narration being captioned, whatever its length, and stays when it is a term or a chip.
  */
+/**
+ * The layers that are the picture, and the ones the reference keeps on top of it.
+ *
+ * With a caption band under the frame, the photograph is the picture and the band carries the words.
+ * Everything the director draws over the photograph - badges, section labels, the headline, the body
+ * paragraph, the scrim and pill shapes behind the badges, rules and icons - is a second copy of what
+ * the band already says, or furniture that only existed to hold it. Ali asked for no text over the
+ * image in December and for a single term label plus the channel watermark, which the engine draws
+ * itself and which is not a layer here.
+ */
+export const CINEMATIC_KEEP_TYPES = ['background', 'image'] as const;
+export const CINEMATIC_KEEP_TEXT_ROLES = ['chip', 'term'] as const;
+
+/**
+ * The composition with only its picture left on the frame.
+ *
+ * Used when a caption band is drawn. An overlay ad keeps its designed frame: the rule is about the
+ * band, not about the style, so nothing changes for an ad that draws its caption over the picture.
+ */
+export const toCinematicFrame = (motion: MotionProject): { motion: MotionProject; removed: number } => {
+    let removed = 0;
+    const scenes = motion.scenes.map((scene) => {
+        const kept = scene.layers.filter((layer) => {
+            const type = String((layer as { type?: unknown }).type ?? '');
+            if ((CINEMATIC_KEEP_TYPES as readonly string[]).includes(type)) return true;
+            const role = String((layer as { role?: unknown }).role ?? '');
+            const isChip = type === 'text' && (CINEMATIC_KEEP_TEXT_ROLES as readonly string[]).includes(role);
+            if (isChip) return true;
+            removed += 1;
+            return false;
+        });
+        return kept.length === scene.layers.length ? scene : { ...scene, layers: kept };
+    });
+    return { motion: removed > 0 ? { ...motion, scenes } : motion, removed };
+};
+
 export const stripSpokenSentences = (
     motion: MotionProject,
     isSentence: (value: unknown) => boolean,

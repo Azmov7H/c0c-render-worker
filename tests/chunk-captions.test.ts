@@ -12,6 +12,7 @@ import {
     captionsForRender,
     chunkStartSec,
     stripSpokenSentences,
+    toCinematicFrame,
     windowCaptions,
 } from '../src/modules/advertisements/chunk-captions';
 
@@ -137,6 +138,39 @@ describe('spoken sentences leave the frame when the band carries them', () => {
         const stripped = stripSpokenSentences(original, isSentence);
         expect(stripped.removed).toBe(0);
         expect(stripped.motion).toBe(original);
+    });
+});
+
+describe('the frame a caption band leaves behind', () => {
+    const layerOf = (value: Record<string, unknown>) => value as never;
+    const sceneOf = (layers: never[]) => ({ sceneId: 's1', durationSec: 10, layers }) as never;
+    const motionOf = (scenes: never[]) => ({ schemaVersion: 'motion.v1', contentLanguage: 'ar', scenes }) as never;
+
+    it('keeps the picture and drops every drawn word and the shapes that backed them', () => {
+        const original = motionOf([
+            sceneOf([
+                layerOf({ type: 'background' }),
+                layerOf({ type: 'image' }),
+                layerOf({ type: 'shape' }),
+                layerOf({ type: 'shape' }),
+                layerOf({ type: 'text', role: 'badge', text: 'حادثة ناجازاكي' }),
+                layerOf({ type: 'text', role: 'badge', text: '1/4' }),
+                layerOf({ type: 'text', role: 'label', text: 'Hook' }),
+                layerOf({ type: 'text', role: 'headline', text: 'هل تعلم أن قطرة المطر' }),
+                layerOf({ type: 'line' }),
+                layerOf({ type: 'icon' }),
+            ]),
+        ]);
+        const framed = toCinematicFrame(original);
+        expect(framed.removed).toBe(8);
+        expect(framed.motion.scenes[0].layers.map((entry) => entry.type)).toEqual(['background', 'image']);
+    });
+
+    it('keeps a term chip when one is there', () => {
+        const framed = toCinematicFrame(
+            motionOf([sceneOf([layerOf({ type: 'image' }), layerOf({ type: 'text', role: 'chip', text: 'Curiosity' })])])
+        );
+        expect(framed.removed).toBe(0);
     });
 });
 
