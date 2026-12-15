@@ -929,6 +929,9 @@ export const executeRenderJob = async (
                     identity,
                     opening: openingFor(identity),
                     introSec,
+                    // The app decided the strip: it knows the frame and the person's setting. With no
+                    // captions drawn the engine ignores it and the picture takes the whole frame.
+                    captionBandPx: job.config.captionBandPx,
                     // `false`, not an empty list: the ad switched captions off, and the engine
                     // must draw no band rather than fall back to the sentences it lifted.
                     captions: captionsForRender(captionsEnabled, captionChunks),

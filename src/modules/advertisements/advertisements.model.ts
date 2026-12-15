@@ -184,6 +184,14 @@ export interface IAdvertisementRenderJob extends Document {
         /** Burn captions into the render. Absent on jobs queued before this field existed: treated as true. */
         captions?: boolean;
         /**
+         * Height of the reserved strip the caption is drawn in, under the picture.
+         *
+         * The app decides the number, because it knows the frame the ad is drawn at and the setting
+         * the person chose. Absent means the caption is drawn over the picture, which is what every
+         * job queued before this field existed did.
+         */
+        captionBandPx?: number;
+        /**
          * Present when this job is one piece of a chunked long-video render. Chunk jobs render
          * silently with no branded intro except the first; the merge job (merge: true) joins the
          * finished chunks and is the one that completes the advertisement.

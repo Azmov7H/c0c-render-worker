@@ -52,6 +52,18 @@ export interface MotionRenderOptions {
     identity?: Identity;
     /** Title shown on the intro card; defaults to the identity brand name. */
     introTitle?: string;
+    /**
+     * Height of a reserved caption band under the picture, in pixels.
+     *
+     * The caption used to be drawn over the image. Ali asked for it under the picture instead: the
+     * frame keeps its size, the picture gives up a strip at the bottom, and the narration sits in
+     * that strip on the theme's own ground. Zero or omitted keeps the overlay exactly, which is what
+     * every caller that never asks for a band gets.
+     *
+     * The band is drawn only when a caption is drawn: `captions: false` takes the full frame back
+     * rather than leaving an empty strip behind.
+     */
+    captionBandPx?: number;
     /** Intro length in seconds (default 2.4); only used with `identity`. */
     introSec?: number;
     /**
@@ -1030,6 +1042,17 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const captionLayer = captions
         ? `<div id="ad-captions" class="ad-captions" aria-live="off"><div id="ad-caption-line"></div></div>`
         : '';
+    /**
+     * The reserved strip under the picture, and the stage height left for the picture.
+     *
+     * No caption drawn means no band at all: the picture takes the whole frame back, which is the
+     * off switch doing what it says rather than leaving a letterbox behind.
+     */
+    const bandPx = captions
+        ? Math.max(0, Math.min(Math.round(options.captionBandPx ?? 0), Math.round(options.height / 2)))
+        : 0;
+    const stageHeight = options.height - bandPx;
+    const ground = identity ? identity.palette.background : '#0b0d14';
 
     return `<!doctype html>
 <html lang="${escapeHtml(lang)}" dir="${directedScenes.direction}">
@@ -1039,11 +1062,16 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
 <title>Advertisement preview</title>
 <style>
   ${renderFontFaceCss()}
-  :root { --stage-w: ${options.width}px; --stage-h: ${options.height}px; }
+  :root { --stage-w: ${options.width}px; --stage-h: ${stageHeight}px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d14; }
   body { font-family: ${fontStack(motion.contentLanguage)}; }
   #ad-stage { position: relative; width: var(--stage-w); height: var(--stage-h); margin: 0 auto; overflow: hidden; background: #0b0d14; }
+  #ad-frame { position: relative; width: var(--stage-w); height: ${options.height}px; margin: 0 auto; background: ${ground}; }
+  /* The caption's own ground: the picture stops, the narration carries on below it. */
+  #ad-caption-band { width: 100%; height: ${bandPx}px; display: flex; align-items: center; justify-content: center; padding: 0 6%; background: ${ground}; }
+  #ad-caption-band .ad-captions { position: static; left: auto; right: auto; bottom: auto; width: 100%; font-size: calc(${bandPx || 1}px * 0.42); text-shadow: none; }
+  #ad-caption-band #ad-caption-line { padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .ad-scene { position: absolute; inset: 0; transform-origin: center; will-change: opacity, transform; }
   .ad-layer { position: absolute; will-change: transform, opacity, filter; }
   .ad-image { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
@@ -1067,13 +1095,15 @@ ${identity ? identityCss(identity, options.opening) : ''}
 </style>
 </head>
 <body>
+${bandPx > 0 ? '<div id="ad-frame">' : ''}
 <div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
 ${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand, options.opening) : ''}
-${captionLayer}
+${bandPx > 0 ? '' : captionLayer}
 ${watermark}
 </div>
+${bandPx > 0 ? `<div id="ad-caption-band">${captionLayer}</div></div>` : ''}
 <script>
 window.__AD_SCENES__ = ${serialized};
 window.__AD_DURATION__ = ${Number((motion.totalDurationSec + introSec).toFixed(4))};
