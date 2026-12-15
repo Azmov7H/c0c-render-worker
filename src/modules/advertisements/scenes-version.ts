@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'a7508f85e4b35924', // the term chip: one label on the picture, never a caption repeat
+    '83fd01b0f77e7662', // the term chip, decided by one rule both engines share
     'c74c12f7c0c3ad0d', // the drawn scale follows the frame's shape, not its width alone
     '803e5c0b9daedbce', // the caption is drawn in a strip under the picture
     'ab2b08cc290b80fc', // the plate follows the plan's direction
@@ -56,8 +56,8 @@ export const SCENES_ENGINE_FILES = [
     'scenes-engine.ts',
     'scenes.schema.ts',
     'world-outline.ts',
-    // The scene layout budget is drawn by the engine too: a new shared file has to be in the digest.
     'scene-layout.ts',
+    'term-chip.ts',
 ] as const;
 
 /**

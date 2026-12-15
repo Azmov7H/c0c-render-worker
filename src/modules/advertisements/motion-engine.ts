@@ -5,6 +5,7 @@ import type { Identity } from './identity';
 import { MOTION_ICON_PATHS } from './motion-icons';
 import { renderFontFaceCss } from './render-font-assets';
 import { captionLines, captionWordGroups, wordKey, type CaptionTimedWord } from './caption-lines';
+import { termChipText } from './term-chip';
 
 /**
  * A4-M — the pure motion engine.
@@ -626,15 +627,18 @@ const PLAYER_SCRIPT = String.raw`
     // The channel's mark belongs to the scene, not to the crossfade: it is shown while its scene is on
     // and hidden otherwise, so it never fades in and out with the picture underneath it.
     var mark = document.querySelector('[data-mark="' + scene.id + '"]');
+    var chip = document.querySelector('[data-chip="' + scene.id + '"]');
     var local = t - scene.start;
     var active = local >= -0.0001 && local < scene.duration + 0.0001;
     if (!active) {
       node.style.display = 'none';
       if (mark) mark.style.display = 'none';
+      if (chip) chip.style.display = 'none';
       return;
     }
     node.style.display = 'block';
     if (mark) mark.style.display = 'block';
+    if (chip) chip.style.display = 'block';
 
     var opacity = 1;
     var translate = 0;
@@ -1084,6 +1088,30 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const stageHeight = options.height - bandPx;
     const ground = identity ? identity.palette.background : '#0b0d14';
 
+    /**
+     * The term chips, one per scene, decided by the rule both engines share.
+     *
+     * The caption text a scene actually shows is the chunks whose window overlaps the scene, not the
+     * narration: a chip is refused only when the word is on the picture beside it. With the captions
+     * off nothing is on the picture, so the chip is drawn.
+     */
+    const chips = directedScenes.scenes
+        .map((scene, index) => {
+            const serialized = scenes[index];
+            if (!serialized) return '';
+            const caption = shiftedCaptions
+                .filter((chunk) => chunk.endSec > serialized.start && chunk.startSec < serialized.start + serialized.duration)
+                .map((chunk) => chunk.text)
+                .join(' ');
+            const text = termChipText(scene.term, caption, !captionsOff);
+            if (!text) return '';
+            // On the picture, bottom centre. With a caption drawn over the picture rather than in a
+            // strip, the chip is lifted clear of the caption's own line instead of sitting in it.
+            const lift = captions && bandPx === 0 ? '22%' : '3.2%';
+            return `<div class="ad-termchip" data-chip="${escapeHtml(serialized.id)}" aria-hidden="true" style="bottom:${lift}">${escapeHtml(text)}</div>`;
+        })
+        .join('');
+
     return `<!doctype html>
 <html lang="${escapeHtml(lang)}" dir="${directedScenes.direction}">
 <head>
@@ -1117,6 +1145,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
   /* Top right, white, small: the channel's own mark rather than our chrome, on every scene. */
+  .ad-termchip { position: absolute; left: 50%; transform: translateX(-50%); z-index: 996; max-width: 78%; padding: 0.34em 0.92em; border-radius: 999px; background: rgba(8,10,14,0.82); color: #ffffff; font: 700 calc(var(--stage-h) * 40 / 1080) 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.25; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 10px rgba(0,0,0,0.38); display: none; }
   #ad-marks { position: absolute; inset: 0; z-index: 999; pointer-events: none; }
   .ad-channel-mark { position: absolute; top: 2.6%; right: 2.6%; display: none; font: 700 calc(var(--stage-h) * 26 / 1080) 'Inter', 'Noto Sans Arabic', sans-serif; letter-spacing: 0.01em; color: #ffffff; text-shadow: 0 1px 6px rgba(0,0,0,0.55), 0 0 14px rgba(0,0,0,0.35); }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
@@ -1132,6 +1161,7 @@ ${bandPx > 0 ? '<div id="ad-frame">' : ''}
 <div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
 ${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
+${chips}
 ${marks}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand, options.opening) : ''}
 ${identity && bandPx > 0 ? '' : identity ? progressHtml : ''}

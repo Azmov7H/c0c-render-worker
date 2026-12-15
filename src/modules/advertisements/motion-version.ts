@@ -10,7 +10,7 @@
  * When you change any file in MOTION_ENGINE_FILES, run the test, take the
  * digest it prints for the other repository, and bump the constant in both.
  */
-export const MOTION_ENGINE_VERSION = '85d5d17059bc9b45';
+export const MOTION_ENGINE_VERSION = '21d267a65159a53c';
 
 /** The files the digest covers, in the order it covers them. */
 export const MOTION_ENGINE_FILES = [
@@ -21,6 +21,7 @@ export const MOTION_ENGINE_FILES = [
     'motion-layers.ts',
     'motion-templates.ts',
     'motion-icons.ts',
+    'term-chip.ts',
 ] as const;
 
 /**
@@ -50,7 +51,7 @@ export const MOTION_ENGINE_FILES = [
  * A version whose difference can change the frames must still go to both repositories together: the
  * warning is the signal that the two copies are apart, not permission to leave them apart.
  */
-export const MOTION_ENGINE_SHIPPED_VERSIONS = ['f4ab14d5bf4b02b8', '262c97ce95ad5d2b', '85d5d17059bc9b45'] as const;
+export const MOTION_ENGINE_SHIPPED_VERSIONS = ['f4ab14d5bf4b02b8', '262c97ce95ad5d2b', '85d5d17059bc9b45', '21d267a65159a53c'] as const;
 
 /** The version immediately before this worker's, or null when nothing has shipped before it. */
 export const MOTION_ENGINE_PREVIOUS_VERSION: string | null =

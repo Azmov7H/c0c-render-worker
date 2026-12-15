@@ -6,6 +6,7 @@ import { renderFontFaceCss } from './render-font-assets';
 import { deriveTheme, themeToCss } from './scene-theme';
 import type { SceneOpening } from './scene-opening';
 import type { ScenesProject } from './scenes.schema';
+import { termChipText } from './term-chip';
 
 /**
  * The scene engine's document.
@@ -123,6 +124,29 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
         ? `<style>#channel-mark{position:absolute;top:2.6%;right:2.6%;z-index:900;font-family:var(--font-display);font-size:${Math.round((options.height * 26) / 1080)}px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35);pointer-events:none}</style>`
         : '';
     const markHtml = markText ? `<div id="channel-mark" aria-hidden="true">${escapeOpening(markText)}</div>` : '';
+    /**
+     * The term chips, one per scene, decided here rather than in the page.
+     *
+     * The rule needs nothing the plan does not already carry (the scene's term and the words the
+     * caption will say), so it is resolved at build time by the same function the motion engine
+     * calls, and the page only shows and hides the element it is given. A scene with no term, or a
+     * scene whose caption already says the word, gets no element at all - not an empty pill.
+     */
+    const chipScale = Math.sqrt((options.width / 576) * (options.height / 1024));
+    const chipBottom = (sceneBottomPx || Math.round(options.height * 0.2083)) + Math.round(26 * chipScale);
+    const chips = project.scenes
+        .map((scene) => {
+            const term = (scene.components.find((component) => component.kind === 'term') as
+                | { props?: { text?: string } }
+                | undefined)?.props?.text;
+            const caption = scene.words.map((word) => String(word[0])).join(' ');
+            const text = termChipText(term, caption, options.captions !== false);
+            return text
+                ? `<div class="termchip" data-chip="${escapeOpening(scene.id)}" aria-hidden="true" style="font-size:${Math.round(22 * chipScale)}px;bottom:${chipBottom}px">${escapeOpening(text)}</div>`
+                : '';
+        })
+        .filter(Boolean)
+        .join('');
     const openingCss = options.opening
         ? `<style>
 #opening{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:60;text-align:center;padding:0 8%}
@@ -145,6 +169,7 @@ ${bandCss}${markCss}${openingCss}<style>html,body{margin:0;padding:0;background:
 <body>
 <div id="stage"${bandPx > 0 ? ' class="banded"' : ''}></div>
 ${markHtml}
+${chips}
 ${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-brand">${escapeOpening(options.opening.brand)}</div>${options.opening.title && options.opening.title !== options.opening.brand ? `<div class="o-title">${escapeOpening(options.opening.title)}</div>` : ''}</div>` : ''}
 <script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};window.__CAP_BAND__=${bandPx};window.__SCENE_BOTTOM__=${sceneBottomPx};</script>
 <script>${SCENE_SHARES_JS}</script>

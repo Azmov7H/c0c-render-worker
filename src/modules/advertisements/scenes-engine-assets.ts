@@ -333,33 +333,6 @@ const root = document.getElementById('stage');
  * removed from the frame last night must not come back through the chip. With the captions off
  * nothing else is on the picture, so the chip cannot duplicate anything and it is drawn.
  */
-function normalizeTerm(value) {
-  return String(value || '')
-    .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')
-    .replace(/[\\u0623\\u0625\\u0622]/g, '\\u0627')
-    .replace(/\\u0649/g, '\\u064A')
-    .replace(/\\u0629/g, '\\u0647')
-    .replace(/^\\u0627\\u0644/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-function termChipText(sc) {
-  var comps = sc.components || [];
-  var text = null;
-  for (var i = 0; i < comps.length; i += 1) {
-    var c = comps[i];
-    if (c && c.kind === 'term' && c.props && typeof c.props.text === 'string') { text = c.props.text; break; }
-  }
-  if (!text) return null;
-  var label = String(text).trim().slice(0, 24);
-  if (!label) return null;
-  if (window.__CAPTIONS__ === false) return label;
-  var norm = normalizeTerm(label);
-  if (!norm) return null;
-  var line = (sc.words || []).map(function (w) { return normalizeTerm(w[0]); }).join(' ');
-  if (line.indexOf(norm) !== -1) return null;
-  return label;
-}
 /* The branded opening: an overlay above the stage for the document's first seconds. It is drawn
    here rather than in a separate clip so the file stays one continuous render, and the plan it
    covers has already been shifted by the same amount, so nothing of scene one is lost. */
@@ -1648,17 +1621,11 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
-  // The term chip sits on the picture, bottom centre, above the strip when there is one and above
-  // the frame's own margin when there is not, so it never lands in the caption's ground.
-  const chipText = termChipText(sc);
-  const chip = chipText ? el('div', 'termchip', root) : null;
-  if (chip) {
-    chip.textContent = chipText;
-    chip.style.fontSize = Math.round(22 * SCALE) + 'px';
-    chip.style.bottom = (SCENE_BOTTOM + Math.round(26 * SCALE)) + 'px';
-    chip.style.display = 'none';
-  }
-  return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
+  // The term chip is decided and positioned before the page is built (see renderScenesHtml), so the
+  // page only owns showing it with its own scene. Absent means the scene had nothing to draw.
+  const chip = document.querySelector('[data-chip="' + sc.id + '"]');
+  if (chip) chip.style.display = 'none';
+  return { sc, sceneEl, bd, cr, chip, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;

@@ -310,6 +310,12 @@ export const motionSceneSchema = z
          */
         imageCredit: z.string().max(120).optional(),
         /**
+         * The scene's term: one short label drawn on the picture, the concept the scene is about.
+         * A scene-level field rather than a layer, because it is the scene's subject and not part of
+         * the scene's composition; the engine decides whether it is legal to draw (see term-chip.ts).
+         */
+        term: z.string().trim().max(24).optional(),
+        /**
          * What this scene is made of, as the director decided: a photo, a stock clip, or drawn
          * animation. Recorded rather than inferred at read time, so a scene can be explained from
          * its own row. Optional: scenes composed before the decision existed carry no medium.
