@@ -125,7 +125,9 @@ describe('choosing the document a render draws', () => {
 
         expect(choice.kind).toBe('motion');
         expect(choice.durationSec).toBeCloseTo(28.4);
-        expect(choice.fallbackReason).toContain('no usable scenes project');
+        // A plan that was never produced is named as missing, not as a field that failed a check.
+        expect(choice.fallbackReason).toContain('no scenes plan');
+        expect(choice.fallbackReason).not.toContain('(root): Required');
     });
 
     it('falls back and says why when the stored plan is not a valid scenes project', () => {
@@ -137,7 +139,7 @@ describe('choosing the document a render draws', () => {
         });
 
         expect(choice.kind).toBe('motion');
-        expect(choice.fallbackReason).toContain('no usable scenes project');
+        expect(choice.fallbackReason).toContain('does not validate');
     });
 
     it('hands back exactly the motion document for an images job', () => {

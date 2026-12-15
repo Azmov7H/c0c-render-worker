@@ -25,14 +25,42 @@ export const scenesDurationSec = (project: ScenesProject): number =>
 export const sceneBoundariesSec = (project: ScenesProject): number[] =>
     project.scenes.slice(0, -1).map((scene) => scene.end);
 
-export const planRender = (videoStyle: string, scenesProject: unknown): RenderPlan => {
+/**
+ * How an absent plan is named.
+ *
+ * A plan that was never produced and a plan that failed its own checks are different faults with
+ * different fixes, and they used to read the same: the validator was handed `undefined` and answered
+ * "(root): Required", which looks like a missing field inside a plan and sent everyone looking for
+ * one. A missing plan is named as a missing plan.
+ */
+export const NO_SCENES_PLAN = 'no scenes plan';
+
+export interface RenderPlanOptions {
+    /** Why the planner produced nothing, when the advertisement recorded it. */
+    plannerFailure?: string | null;
+}
+
+export const planRender = (
+    videoStyle: string,
+    scenesProject: unknown,
+    options: RenderPlanOptions = {}
+): RenderPlan => {
     // The images style has always been the composition engine, and that does not change here.
     if (videoStyle === 'images') return { builder: 'motion' };
     const parsed = validateScenesProject(scenesProject);
     if (!parsed.ok) {
+        if (scenesProject === undefined || scenesProject === null) {
+            const failure = (options.plannerFailure ?? '').trim();
+            return {
+                builder: 'motion',
+                fallbackReason: failure
+                    ? `${NO_SCENES_PLAN}: the ${videoStyle} style has none, because the planner failed (${failure})`
+                    : `${NO_SCENES_PLAN}: the ${videoStyle} style has none, and no failure was recorded`,
+            };
+        }
         return {
             builder: 'motion',
-            fallbackReason: `the ${videoStyle} style has no usable scenes project (${parsed.errors
+            fallbackReason: `the ${videoStyle} style's scenes plan does not validate (${parsed.errors
                 .slice(0, 3)
                 .join('; ')})`,
         };
@@ -66,6 +94,12 @@ const FIELD_NAMES: Record<string, string> = {
 };
 
 export const styleNotDrawableMessage = (style: string, fallbackReason?: string): string => {
+    // A plan that was never made is not a field that failed a check: saying so sends people looking
+    // for a field inside a plan that does not exist.
+    if (fallbackReason?.startsWith(NO_SCENES_PLAN)) {
+        const detail = fallbackReason.slice(NO_SCENES_PLAN.length).replace(/^[:\s]+/, '').trim();
+        return `The ${style} style has no scenes plan for this advertisement${detail ? `: ${detail}` : ''}. Until it is planned again, the video is drawn by the motion engine.`;
+    }
     const first = fallbackReason?.match(/^([^:]+):\s*(.*)$/);
     if (!first) {
         return `The ${style} style has no drawn scenes for this advertisement yet. Generate the video again, or choose the image-slides style.`;
