@@ -967,7 +967,7 @@ const identityOverlayHtml = (identity: Identity, title: string, opening: Opening
         '<div class="ad-progress-track" aria-hidden="true"><div id="ad-progress" class="ad-progress"></div></div>',
     ].join('');
 
-const identityCss = (identity: Identity, opening: OpeningStyle = 'card'): string => {
+const identityCss = (identity: Identity, opening: OpeningStyle = 'card', banded = false): string => {
     const p = identity.palette;
     return `
   #ad-stage { background: ${p.background}; }
@@ -989,8 +989,10 @@ const identityCss = (identity: Identity, opening: OpeningStyle = 'card'): string
   .ad-intro-title { top: 40%; font-size: calc(var(--stage-h) * 128 / 1920); text-transform: uppercase; letter-spacing: -0.01em; }
   .ad-intro-brand { top: 62%; letter-spacing: 0.3em; }
   .ad-intro-bar { display: none; }` : ''}
-  .ad-progress-track { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 997; background: ${p.line}; }
-  .ad-progress { width: 100%; height: 100%; background: ${p.accent}; transform-origin: left center; transform: scaleX(0); }
+  /* With a caption strip the progress rule belongs to the strip, under the words, and quiet: at the
+     top of the frame in the accent colour it was the loudest thing on a photograph of a person. */
+  .ad-progress-track { position: absolute; left: 0; right: 0; ${banded ? 'bottom: 0; top: auto; height: 3px;' : 'top: 0; height: 6px;'} z-index: 997; background: ${banded ? p.line + '66' : p.line}; }
+  .ad-progress { width: 100%; height: 100%; background: ${banded ? p.accent + '99' : p.accent}; transform-origin: left center; transform: scaleX(0); }
   .ad-captions { font-size: calc(var(--stage-h) * ${identity.layout.captionSize} / ${identity.layout.height}); top: auto; bottom: calc(var(--stage-h) * ${identity.layout.safeBottom} / ${identity.layout.height}); left: 6%; right: 6%; background: none; padding: 0; }
   #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }`;
 };
@@ -1090,7 +1092,7 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
   .ad-captions { position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.96); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: none; padding: 0; }
   #ad-caption-line { display: inline-block; padding: 0.26em 0.7em; border-radius: 0.6em; background: linear-gradient(180deg, rgba(10,13,20,0.42) 0%, rgba(10,13,20,0.78) 100%); -webkit-backdrop-filter: blur(7px) saturate(115%); backdrop-filter: blur(7px) saturate(115%); box-shadow: 0 0.15em 0.7em rgba(0,0,0,0.35); }
-${identity ? identityCss(identity, options.opening) : ''}
+${identity ? identityCss(identity, options.opening, bandPx > 0) : ''}
   @media (prefers-reduced-motion: reduce) { .ad-scene, .ad-layer { transition: none !important; } }
 </style>
 </head>

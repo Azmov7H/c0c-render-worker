@@ -10,7 +10,7 @@
  * When you change any file in MOTION_ENGINE_FILES, run the test, take the
  * digest it prints for the other repository, and bump the constant in both.
  */
-export const MOTION_ENGINE_VERSION = '4cfdd4e54fb6a410';
+export const MOTION_ENGINE_VERSION = '667c49ee891791de';
 
 /** The files the digest covers, in the order it covers them. */
 export const MOTION_ENGINE_FILES = [
@@ -50,7 +50,7 @@ export const MOTION_ENGINE_FILES = [
  * A version whose difference can change the frames must still go to both repositories together: the
  * warning is the signal that the two copies are apart, not permission to leave them apart.
  */
-export const MOTION_ENGINE_SHIPPED_VERSIONS = ['f4ab14d5bf4b02b8', '4cfdd4e54fb6a410'] as const;
+export const MOTION_ENGINE_SHIPPED_VERSIONS = ['f4ab14d5bf4b02b8', '667c49ee891791de'] as const;
 
 /** The version immediately before this worker's, or null when nothing has shipped before it. */
 export const MOTION_ENGINE_PREVIOUS_VERSION: string | null =
