@@ -22,6 +22,7 @@ export const SCENE_COMPONENT_KINDS = [
     'process',
     'figure',
     'kinetic',
+    'term',
     'table',
     'tree',
     'code',
@@ -421,6 +422,17 @@ const figureProps = z.object({
     caption: txt(60).optional(),
 });
 
+/**
+ * The term chip: one short label on the picture, the concept the scene is about.
+ *
+ * Its own component kind rather than a caption, because the reference frame carries a chip with the
+ * captions off, and because the caption is the narration's words while the chip is the subject. One
+ * short word or a name: a chip is a label, and a label that needs a sentence is a caption.
+ */
+const termProps = z.object({
+    text: txt(24),
+});
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
@@ -430,6 +442,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('process', processProps),
     component('figure', figureProps),
     component('kinetic', kineticProps),
+    component('term', termProps),
     component('table', tableProps),
     component('tree', treeProps),
     component('code', codeProps),

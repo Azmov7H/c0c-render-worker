@@ -172,6 +172,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
 .credit{position:absolute;left:32px;right:32px;bottom:18px;text-align:center;font-size:18px;font-weight:600;color:#fff;opacity:.88;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
@@ -324,6 +325,41 @@ const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.im
 const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
 
 const root = document.getElementById('stage');
+/**
+ * The term chip's text, or null when the frame must not carry one.
+ *
+ * Two ways a chip is refused rather than drawn: a scene with no term is a legal no-op, and a chip
+ * whose word the caption already says on screen is not drawn at all - the duplication that was
+ * removed from the frame last night must not come back through the chip. With the captions off
+ * nothing else is on the picture, so the chip cannot duplicate anything and it is drawn.
+ */
+function normalizeTerm(value) {
+  return String(value || '')
+    .replace(/[\\u064B-\\u0652\\u0670\\u0640]/g, '')
+    .replace(/[\\u0623\\u0625\\u0622]/g, '\\u0627')
+    .replace(/\\u0649/g, '\\u064A')
+    .replace(/\\u0629/g, '\\u0647')
+    .replace(/^\\u0627\\u0644/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function termChipText(sc) {
+  var comps = sc.components || [];
+  var text = null;
+  for (var i = 0; i < comps.length; i += 1) {
+    var c = comps[i];
+    if (c && c.kind === 'term' && c.props && typeof c.props.text === 'string') { text = c.props.text; break; }
+  }
+  if (!text) return null;
+  var label = String(text).trim().slice(0, 24);
+  if (!label) return null;
+  if (window.__CAPTIONS__ === false) return label;
+  var norm = normalizeTerm(label);
+  if (!norm) return null;
+  var line = (sc.words || []).map(function (w) { return normalizeTerm(w[0]); }).join(' ');
+  if (line.indexOf(norm) !== -1) return null;
+  return label;
+}
 /* The branded opening: an overlay above the stage for the document's first seconds. It is drawn
    here rather than in a separate clip so the file stays one continuous render, and the plan it
    covers has already been shifted by the same amount, so nothing of scene one is lost. */
@@ -1603,7 +1639,7 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
   const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start };
-  const comps = sc.components.map((c) => {
+  const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
     // but it is said out loud now, where the worker can read it.
@@ -1612,6 +1648,16 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
+  // The term chip sits on the picture, bottom centre, above the strip when there is one and above
+  // the frame's own margin when there is not, so it never lands in the caption's ground.
+  const chipText = termChipText(sc);
+  const chip = chipText ? el('div', 'termchip', root) : null;
+  if (chip) {
+    chip.textContent = chipText;
+    chip.style.fontSize = Math.round(22 * SCALE) + 'px';
+    chip.style.bottom = (SCENE_BOTTOM + Math.round(26 * SCALE)) + 'px';
+    chip.style.display = 'none';
+  }
   return { sc, sceneEl, bd, cr, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
@@ -1637,7 +1683,7 @@ function seek(t) {
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
     const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
-    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));

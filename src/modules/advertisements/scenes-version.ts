@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'bff97ee2445be42f', // the channel's own mark travels with the identity
+    'a7508f85e4b35924', // the term chip: one label on the picture, never a caption repeat
     'c74c12f7c0c3ad0d', // the drawn scale follows the frame's shape, not its width alone
     '803e5c0b9daedbce', // the caption is drawn in a strip under the picture
     'ab2b08cc290b80fc', // the plate follows the plan's direction
