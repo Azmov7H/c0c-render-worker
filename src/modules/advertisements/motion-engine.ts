@@ -964,8 +964,16 @@ const identityOverlayHtml = (identity: Identity, title: string, opening: Opening
         `<div id="ad-intro-title" class="ad-intro-title">${escapeHtml(title)}</div>`,
         '<div id="ad-intro-bar" class="ad-intro-bar"></div>',
         '</div>',
-        '<div class="ad-progress-track" aria-hidden="true"><div id="ad-progress" class="ad-progress"></div></div>',
     ].join('');
+
+/**
+ * The thin rule that fills left to right with the video.
+ *
+ * With a caption strip it is emitted inside the frame, after the strip, so it sits at the foot of the
+ * strip under the words rather than on the photograph's own bottom edge.
+ */
+const progressHtml =
+    '<div class="ad-progress-track" aria-hidden="true"><div id="ad-progress" class="ad-progress"></div></div>';
 
 const identityCss = (identity: Identity, opening: OpeningStyle = 'card', banded = false): string => {
     const p = identity.palette;
@@ -1102,10 +1110,11 @@ ${bandPx > 0 ? '<div id="ad-frame">' : ''}
 ${identity ? identityBackgroundHtml() : ''}
 ${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand, options.opening) : ''}
+${identity && bandPx > 0 ? '' : identity ? progressHtml : ''}
 ${bandPx > 0 ? '' : captionLayer}
 ${watermark}
 </div>
-${bandPx > 0 ? `<div id="ad-caption-band">${captionLayer}</div></div>` : ''}
+${bandPx > 0 ? `<div id="ad-caption-band">${captionLayer}</div>${identity ? progressHtml : ''}</div>` : ''}
 <script>
 window.__AD_SCENES__ = ${serialized};
 window.__AD_DURATION__ = ${Number((motion.totalDurationSec + introSec).toFixed(4))};
