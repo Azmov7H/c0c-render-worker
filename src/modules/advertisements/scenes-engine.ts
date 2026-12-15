@@ -121,7 +121,7 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
      * once and stays on the picture for the whole video, across every scene.
      */
     const markCss = markText
-        ? `<style>#channel-mark{position:absolute;top:2.6%;right:2.6%;z-index:900;font-family:var(--font-display);font-size:${Math.round((options.height * 26) / 1080)}px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35);pointer-events:none}</style>`
+        ? `<style>#channel-mark{position:absolute;top:2.6%;right:2.6%;max-width:32%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:900;font-family:var(--font-display);font-size:${Math.round((options.height * 26) / 1080)}px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35);pointer-events:none}</style>`
         : '';
     const markHtml = markText ? `<div id="channel-mark" aria-hidden="true">${escapeOpening(markText)}</div>` : '';
     /**
@@ -133,7 +133,11 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
      * scene whose caption already says the word, gets no element at all - not an empty pill.
      */
     const chipScale = Math.sqrt((options.width / 576) * (options.height / 1024));
-    const chipBottom = (sceneBottomPx || Math.round(options.height * 0.2083)) + Math.round(26 * chipScale);
+    // Keep an overlay caption below the term lane too. In banded and caption-free frames
+    // the same fixed gap is measured from the corresponding picture edge instead.
+    const pictureBottom = sceneBottomPx || Math.round(options.height * 0.2083);
+    const chipBottom = Math.max(pictureBottom, options.captions !== false && bandPx === 0
+        ? Math.round(options.height * 0.23) : 0) + Math.round(26 * chipScale);
     const chips = project.scenes
         .map((scene) => {
             const term = (scene.components.find((component) => component.kind === 'term') as

@@ -356,6 +356,18 @@ const chrome = el('div', 'chrome', root);
 const head = el('div', 'head', chrome);
 const topic = el('div', 'topic', head); topic.textContent = PLAN.topic;
 const counter = el('div', 'counter', head);
+// The mark is pinned to the physical right corner. Keep both directions clear by
+// reserving that side of the header, using the actual loaded font's mark width.
+const channelMark = document.getElementById('channel-mark');
+if (channelMark) {
+  head.style.gap = '12px';
+  topic.style.cssText = 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+  counter.style.flexShrink = '0';
+  const reserve = () => { head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px'; };
+  reserve();
+  document.fonts.ready.then(reserve);
+  new ResizeObserver(reserve).observe(channelMark);
+}
 const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
@@ -1078,6 +1090,7 @@ bstyle.textContent = [
 '.brd-num{font-family:var(--font-mono);font-size:calc(104px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(10px * var(--bs))}',
 '.brd-unit{font-size:calc(40px * var(--bs));color:var(--accent-text)}',
 '.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
+'.scene-content .brd-bar{flex-shrink:0}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
 '.brd-split{position:relative;display:flex;width:100%;max-width:calc(900px * var(--bs));height:calc(300px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
@@ -1600,6 +1613,11 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   const bd = el('div', 'bd', root);
   if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
+  // Keep the scene's natural component sizes. A tight lane must scale the whole
+  // column, not let flexbox shrink a board's bar or ornament all the way to zero.
+  const chip = document.querySelector('[data-chip="' + sc.id + '"]');
+  const content = chip ? el('div', 'scene-content', sceneEl) : sceneEl;
+  if (chip) content.style.cssText = 'display:flex;flex:none;flex-direction:column;width:100%;gap:inherit';
   // The scene box used to sit on fixed 150px insets, so a 720p frame gave it 420px and a 1080p frame
   // 780px: not the same fraction, which is why every size derived from that box came out
   // non-proportional between the two. The insets are a fraction of the frame now.
@@ -1616,16 +1634,18 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
     // but it is said out loud now, where the worker can read it.
-    if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', sceneEl), update() {} }; }
-    const inst = draw(c.props, ctx); sceneEl.appendChild(inst.el); return inst;
+    if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', content), update() {} }; }
+    const inst = draw(c.props, ctx); content.appendChild(inst.el); return inst;
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
-  // The term chip is decided and positioned before the page is built (see renderScenesHtml), so the
-  // page only owns showing it with its own scene. Absent means the scene had nothing to draw.
-  const chip = document.querySelector('[data-chip="' + sc.id + '"]');
-  if (chip) chip.style.display = 'none';
-  return { sc, sceneEl, bd, cr, chip, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
+  // The lane takes the chip’s exact occupied height, with a gap above it.
+  if (chip) {
+    const laneTop = chip.getBoundingClientRect().top;
+    sceneEl.style.bottom = Math.max(SCENE_BOTTOM, Math.ceil(H - laneTop + 14 * SCALE)) + 'px';
+    chip.style.display = 'none';
+  }
+  return { sc, sceneEl, content, bd, cr, chip, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;
@@ -1654,6 +1674,10 @@ function seek(t) {
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
+    if (s.chip) {
+      const fit = Math.min(1, Math.max(1, s.sceneEl.clientHeight) / Math.max(1, s.content.offsetHeight));
+      s.content.style.transform = fit < 1 ? 'scale(' + fit + ')' : '';
+    }
     // The plate is the one beat whose whole job is to land, so it does not dissolve: a brand card
     // fading out reads as the video running out rather than ending.
     const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
@@ -1737,6 +1761,14 @@ function fitScene(s) {
   blocks.forEach((c) => {
     const wrap = c.el;
     const frame = wrap.querySelector('.brd-map');
+    if (s.chip && !frame) {
+      // A compact chip lane takes room from the entire board, not from its last row.
+      // Fit the natural board as a unit so the bar and its rounded ends stay visible.
+      wrap.style.zoom = '1';
+      const natural = wrap.offsetHeight;
+      if (natural > blockShare && blockShare > 0) wrap.style.zoom = String((blockShare - 1) / natural);
+      return;
+    }
     // The wrapper is the box that clips, so everything the board draws has to live inside it: the
     // map frame, the name above it and the detail below it. Giving the frame the whole share and
     // leaving the labels outside it is what cut the noun in half and left a sliver of the date.
