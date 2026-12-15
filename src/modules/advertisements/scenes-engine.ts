@@ -52,6 +52,14 @@ export interface ScenesRenderOptions {
      * first scene, which is what every existing caller gets.
      */
     opening?: SceneOpening;
+    /**
+     * The channel's own mark, top right on the picture.
+     *
+     * The project's identity, not ours: the reference a person sent carries the channel's own small
+     * white label in the corner of every shot. Absent means no mark is drawn rather than a placeholder
+     * - a frame with nothing to put there should not carry our chrome instead.
+     */
+    mark?: string | null;
 }
 
 const safeImages = (images: Record<string, string> | undefined): Record<string, string> => {
@@ -105,6 +113,16 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 #stage.banded .caps .pill{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;color:var(--text)}
 </style>`
             : '';
+    const markText = String(options.mark ?? '').trim().slice(0, 28);
+    /**
+     * The mark is a sibling of the stage, not a child of it: the engine rebuilds the stage's contents
+     * on every seek, so a mark inside it would be dropped on the next frame. Outside it, it is drawn
+     * once and stays on the picture for the whole video, across every scene.
+     */
+    const markCss = markText
+        ? `<style>#channel-mark{position:absolute;top:2.6%;right:2.6%;z-index:900;font-family:var(--font-display);font-size:${Math.round((options.height * 26) / 1080)}px;font-weight:700;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.35);pointer-events:none}</style>`
+        : '';
+    const markHtml = markText ? `<div id="channel-mark" aria-hidden="true">${escapeOpening(markText)}</div>` : '';
     const openingCss = options.opening
         ? `<style>
 #opening{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:60;text-align:center;padding:0 8%}
@@ -122,10 +140,11 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 <style>${renderFontFaceCss()}</style>
 <style>${themeToCss(derived)}</style>
 <style>${SCENES_STYLE_CSS}</style>
-${bandCss}${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
+${bandCss}${markCss}${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
 </head>
 <body>
 <div id="stage"${bandPx > 0 ? ' class="banded"' : ''}></div>
+${markHtml}
 ${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-brand">${escapeOpening(options.opening.brand)}</div>${options.opening.title && options.opening.title !== options.opening.brand ? `<div class="o-title">${escapeOpening(options.opening.title)}</div>` : ''}</div>` : ''}
 <script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};window.__CAP_BAND__=${bandPx};window.__SCENE_BOTTOM__=${sceneBottomPx};</script>
 <script>${SCENE_SHARES_JS}</script>

@@ -56,9 +56,21 @@ export const identityLayoutSchema = z.object({
     safeBottom: z.number().int().min(0).max(600),
 });
 
+/**
+ * The channel's own mark: one short label, drawn top right on every scene.
+ *
+ * It is the project's identity rather than the platform's, because the reference a person sent is a
+ * channel's own small white mark in the corner of every shot, not one global logo. Optional on the
+ * schema so every identity stored before this existed still parses and still renders.
+ */
+export const identityMarkSchema = z.object({
+    text: z.string().trim().min(1).max(28),
+});
+
 export const identitySchema = z.object({
     version: z.literal(IDENTITY_VERSION),
     brand: z.string().trim().min(1).max(80),
+    mark: identityMarkSchema.optional(),
     palette: identityPaletteSchema,
     typography: identityTypographySchema,
     motion: identityMotionSchema,
@@ -235,6 +247,8 @@ export const deriveIdentity = (input: IdentityProfileInput = {}): Identity => {
 export interface ProjectIdentityInput {
     platform: string;
     topic?: string | null;
+    /** The channel or project name the mark is derived from, when the project has one. */
+    channelName?: string | null;
     durationSec?: number | null;
     language?: string | null;
     aspectRatio?: string | null;
@@ -289,6 +303,53 @@ const seedOf = (value: string): number => {
  */
 const HUE_SPREAD = 16;
 
+/**
+ * The short text a channel's mark carries.
+ *
+ * A mark is a label, not a title: the reference holds one short word or a name, so a long project
+ * title is cut to its first words rather than shrunk to fit. Pure and deterministic, so the same
+ * project always carries the same mark.
+ */
+export const channelMarkText = (name?: string | null): string | null => {
+    const cleaned = String(name ?? '')
+        .replace(/\u0640/g, '') // kashida: a stretched letter is not part of a name
+        .replace(/^[@#\s]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!cleaned) return null;
+    const words = cleaned.split(' ').slice(0, 3).join(' ');
+    const chars = Array.from(words);
+    return (chars.length > 24 ? chars.slice(0, 24).join('').trim() : words) || null;
+};
+
+/** The name a platform's own channel goes by, for a project that has no name of its own yet. */
+const PLATFORM_MARK: Record<string, string> = {
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    instagram: 'Instagram',
+    facebook: 'Facebook',
+};
+
+/**
+ * The mark a frame draws for a project: its own when it has one, otherwise one derived from the
+ * project (its name, then its platform). Never a hardcoded platform brand, and never somebody
+ * else's channel: a project with nothing to derive from draws no mark at all.
+ */
+export const channelMarkFor = (project: {
+    identity?: unknown;
+    channelName?: string | null;
+    platform?: string | null;
+}): string | null => {
+    const stored = parseIdentity(project.identity);
+    const own = stored.success ? stored.data.mark?.text : undefined;
+    return (
+        channelMarkText(own) ??
+        channelMarkText(project.channelName) ??
+        PLATFORM_MARK[String(project.platform ?? '').toLowerCase()] ??
+        null
+    );
+};
+
 export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => {
     const platform = String(input.platform ?? '').toLowerCase();
     const feel = PLATFORM_FEEL[platform] ?? DEFAULT_FEEL;
@@ -329,9 +390,13 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     }
 
     const vertical = input.aspectRatio === '9:16' || (input.aspectRatio !== '16:9' && (input.durationSec ?? 0) <= 90);
+    // The mark travels with the identity so the renderer draws a channel's own label without being
+    // told the project's name again, and a project that was never named still gets its platform's.
+    const mark = channelMarkText(input.channelName) ?? PLATFORM_MARK[platform] ?? null;
     const identity: Identity = {
         version: IDENTITY_VERSION,
         brand: base.brand,
+        ...(mark ? { mark: { text: mark } } : {}),
         palette: {
             ...base.palette,
             background,
@@ -451,16 +516,28 @@ export const themeFromIdentity = (
 export const identityForProject = (project: {
     platform?: string | null;
     topic?: string | null;
+    title?: string | null;
+    channelName?: string | null;
     durationSeconds?: number | null;
     language?: string | null;
     aspectRatio?: string | null;
     identity?: unknown;
 }): Identity => {
     const stored = parseIdentity(project.identity);
-    if (stored.success) return stored.data;
+    if (stored.success) {
+        if (stored.data.mark?.text) return stored.data;
+        // An identity stored before marks existed: derive the mark now rather than render a frame
+        // with no channel on it, and rather than rewriting anybody's stored identity to add one.
+        const mark = channelMarkFor({
+            channelName: project.channelName ?? project.title ?? null,
+            platform: project.platform ?? null,
+        });
+        return mark ? { ...stored.data, mark: { text: mark } } : stored.data;
+    }
     return deriveProjectIdentity({
         platform: project.platform ?? 'youtube',
         topic: project.topic ?? null,
+        channelName: project.channelName ?? project.title ?? null,
         durationSec: project.durationSeconds ?? null,
         language: project.language ?? null,
         aspectRatio: project.aspectRatio ?? null,

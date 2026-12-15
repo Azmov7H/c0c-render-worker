@@ -968,6 +968,8 @@ export const executeRenderJob = async (
                     // The same strip the motion engine is handed, so a hybrid video and an images
                     // video put the caption in the same place under the picture.
                     captionBandPx: job.config.captionBandPx,
+                    // The channel's own mark, from the identity that came with the job.
+                    mark: identity?.mark?.text ?? null,
                 }),
         });
 

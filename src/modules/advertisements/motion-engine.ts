@@ -623,13 +623,18 @@ const PLAYER_SCRIPT = String.raw`
   function applyScene(scene, t) {
     var node = document.querySelector('[data-scene="' + scene.id + '"]');
     if (!node) return;
+    // The channel's mark belongs to the scene, not to the crossfade: it is shown while its scene is on
+    // and hidden otherwise, so it never fades in and out with the picture underneath it.
+    var mark = document.querySelector('[data-mark="' + scene.id + '"]');
     var local = t - scene.start;
     var active = local >= -0.0001 && local < scene.duration + 0.0001;
     if (!active) {
       node.style.display = 'none';
+      if (mark) mark.style.display = 'none';
       return;
     }
     node.style.display = 'block';
+    if (mark) mark.style.display = 'block';
 
     var opacity = 1;
     var translate = 0;
@@ -1042,6 +1047,19 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
     const watermark = options.watermark
         ? `<div class="ad-watermark" aria-hidden="true">Avyra</div>`
         : '';
+    // The channel's own mark, one per scene, drawn in an overlay that no scene owns: the camera push
+    // and drift transform the scene node itself, so a mark inside a scene would be dragged across the
+    // picture with the photo. One element per scene means every scene carries the channel, which is
+    // what the reference does, and the player shows the mark of the scene it is showing.
+    const markText = identity?.mark?.text ?? null;
+    const marks = markText
+        ? `<div id="ad-marks" aria-hidden="true">${scenes
+              .map(
+                  (scene) =>
+                      `<span class="ad-channel-mark" data-mark="${escapeHtml(scene.id)}">${escapeHtml(markText)}</span>`
+              )
+              .join('')}</div>`
+        : '';
 
     const shiftedCaptions = captionSource.map((chunk) => ({
         ...chunk,
@@ -1098,6 +1116,9 @@ export const renderMotionHtml = (motion: MotionProject, options: MotionRenderOpt
   .ad-shape, .ad-line { width: 100%; height: 100%; }
   .ad-icon { width: 100%; height: 100%; display: block; overflow: visible; }
   .ad-line { height: 3px; align-self: center; }
+  /* Top right, white, small: the channel's own mark rather than our chrome, on every scene. */
+  #ad-marks { position: absolute; inset: 0; z-index: 999; pointer-events: none; }
+  .ad-channel-mark { position: absolute; top: 2.6%; right: 2.6%; display: none; font: 700 calc(var(--stage-h) * 26 / 1080) 'Inter', 'Noto Sans Arabic', sans-serif; letter-spacing: 0.01em; color: #ffffff; text-shadow: 0 1px 6px rgba(0,0,0,0.55), 0 0 14px rgba(0,0,0,0.35); }
   .ad-watermark { position: absolute; inset-inline-end: 2.5%; bottom: 2.5%; z-index: 999; font: 600 calc(var(--stage-h) * 20 / 1080) 'Inter', sans-serif; letter-spacing: 0.08em; color: rgba(255,255,255,0.55); text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
   .ad-credit { position: absolute; inset-inline-start: 2.5%; bottom: 2.5%; z-index: 999; max-width: 62%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 calc(var(--stage-h) * 19 / 1080) 'Inter', sans-serif; letter-spacing: 0.02em; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 12px rgba(0,0,0,0.45); }
   .ad-captions { position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 998; text-align: center; font: 700 calc(var(--stage-h) * 46 / 1080) 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Inter', sans-serif; line-height: 1.35; color: rgba(255,255,255,0.96); text-shadow: 0 2px 6px rgba(0,0,0,0.85), 0 0 18px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; background: none; padding: 0; }
@@ -1111,6 +1132,7 @@ ${bandPx > 0 ? '<div id="ad-frame">' : ''}
 <div id="ad-stage" dir="${directedScenes.direction}">
 ${identity ? identityBackgroundHtml() : ''}
 ${directedScenes.scenes.map((scene) => sceneHtml(scene)).join('\n')}
+${marks}
 ${identity ? identityOverlayHtml(identity, options.introTitle ?? identity.brand, options.opening) : ''}
 ${identity && bandPx > 0 ? '' : identity ? progressHtml : ''}
 ${bandPx > 0 ? '' : captionLayer}
