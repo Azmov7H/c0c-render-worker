@@ -1579,12 +1579,19 @@ const figurePart = (props, ctx) => {
 C.figure = (props, ctx) => figurePart(props, ctx);
 
 const scenes = PLAN.scenes.map((sc, idx) => {
-  const bd = el('div', 'bd', root); let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  // Where the picture ends. The backdrop is a sibling of the scene column, so it has to stop at the
+  // same place or the photograph runs under the caption and the strip is the image again.
+  const SCENE_BOTTOM = Number(window.__SCENE_BOTTOM__ || 0) || SCENE_INSET_Y;
+  const bd = el('div', 'bd', root);
+  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // The scene box used to sit on fixed 150px insets, so a 720p frame gave it 420px and a 1080p frame
   // 780px: not the same fraction, which is why every size derived from that box came out
   // non-proportional between the two. The insets are a fraction of the frame now.
-  sceneEl.style.top = SCENE_INSET_Y + 'px'; sceneEl.style.bottom = SCENE_INSET_Y + 'px';
+  // The bottom inset is the caption strip when there is one, the frame's margin when captions are
+  // off, and the proportional inset otherwise. The band is resolved before the scenes are built, so
+  // the picture stops exactly where the caption starts instead of running under it.
+  sceneEl.style.top = SCENE_INSET_Y + 'px'; sceneEl.style.bottom = SCENE_BOTTOM + 'px';
   sceneEl.style.left = SCENE_INSET_X + 'px'; sceneEl.style.right = SCENE_INSET_X + 'px';
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:

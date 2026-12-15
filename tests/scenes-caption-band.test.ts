@@ -55,7 +55,8 @@ describe('the scenes caption band', () => {
 
         expect(html).toContain('window.__CAP_BAND__=140');
         expect(html).toContain('<div id="stage" class="banded">');
-        expect(html).toContain('#stage.banded .scene{bottom:140px}');
+        // The picture stops exactly where the band starts.
+        expect(html).toContain('window.__SCENE_BOTTOM__=140');
         // The caption is no longer a floating pill: the band is the theme's own ground.
         expect(html).toContain('#stage.banded .caps .pill{background:none');
     });
@@ -66,9 +67,9 @@ describe('the scenes caption band', () => {
         expect(html).toContain('window.__CAP_BAND__=0');
         expect(html).toContain('window.__CAPTIONS__=false');
         expect(html).not.toContain('class="banded"');
-        // Not the 150px reservation it had while it was carrying a caption band.
-        expect(html).toContain('#stage .scene{bottom:34px}');
-        expect(html).not.toContain('bottom:140px');
+        // Only the frame's own margin is left, not the inset the caption band used to reserve.
+        expect(html).toContain('window.__SCENE_BOTTOM__=34');
+        expect(html).not.toContain('window.__SCENE_BOTTOM__=140');
     });
 
     it('leaves the caption over the picture when no band was asked for', () => {
@@ -76,7 +77,7 @@ describe('the scenes caption band', () => {
 
         expect(html).toContain('window.__CAP_BAND__=0');
         expect(html).not.toContain('banded');
-        expect(html).not.toContain('#stage .scene{bottom:');
+        expect(html).toContain('window.__SCENE_BOTTOM__=0');
     });
 
     it('never takes more than half the frame, whatever it is handed', () => {
