@@ -977,7 +977,11 @@ export const executeRenderJob = async (
         browser = prepared.browser;
         const page = prepared.page;
         if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
-            await assertSceneDocumentDrawable(page, renderDocument.scenes);
+            await assertSceneDocumentDrawable(
+                page,
+                renderDocument.scenes,
+                (job.config as { captionOnlyScenes?: string[] }).captionOnlyScenes ?? []
+            );
         }
 
         const totalFrames = Math.max(

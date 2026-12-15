@@ -178,6 +178,12 @@ export interface IAdvertisementRenderJob extends Document {
         backdrops?: Record<string, string>;
         /** The scenes plan the app completed for this job, when it had to. */
         scenesOverride?: Record<string, unknown>;
+        /**
+         * Scenes the no-on-video-text rule emptied on purpose, named by the app that prepared the
+         * plan. They draw as ground plus caption; a scene that is empty for any other reason is still
+         * refused.
+         */
+        captionOnlyScenes?: string[];
         /** The project's own visual identity, chosen or derived by the app. */
         identity?: Record<string, unknown>;
         watermark: boolean;
@@ -280,6 +286,7 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             videoStyle: { type: String, enum: AD_VIDEO_STYLES, default: 'images' },
             backdrops: { type: Schema.Types.Mixed },
             scenesOverride: { type: Schema.Types.Mixed },
+            captionOnlyScenes: { type: [String], default: undefined },
             identity: { type: Schema.Types.Mixed },
             watermark: { type: Boolean, default: false },
             captions: { type: Boolean, default: true },
