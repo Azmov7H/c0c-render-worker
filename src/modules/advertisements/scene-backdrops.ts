@@ -1,3 +1,4 @@
+import { logger } from '../../shared/utils/logger';
 import { isAllowedAssetUrl } from './advertisements.constants';
 import { validateScenesProject, type Scene, type ScenesProject } from './scenes.schema';
 
@@ -9,6 +10,15 @@ import { validateScenesProject, type Scene, type ScenesProject } from './scenes.
  * something that is not an allowlisted asset is simply dropped. A hybrid video without a backdrop is
  * still a complete video, so nothing here may fail the render.
  */
+/** What the provider hands back for one query: the address, and what it says the picture shows. */
+export interface BackdropHit {
+    url: string;
+    /** The provider's own description of the picture. Empty when it sends none. */
+    alt?: string;
+    /** The provider's tags for the picture. Empty when it sends none. */
+    tags?: string[];
+}
+
 export interface BackdropPort {
     /**
      * One image URL for a query, or null when the provider has nothing usable.
@@ -18,8 +28,52 @@ export interface BackdropPort {
      * "Chernobyl disaster night"), and one photograph behind four consecutive scenes is the
      * slideshow this video is not supposed to be, so the port is asked for something else first.
      */
-    search(query: string, options?: { exclude?: readonly string[] }): Promise<string | null>;
+    search(
+        query: string,
+        options?: { exclude?: readonly string[] }
+    ): Promise<BackdropHit | string | null>;
 }
+
+/**
+ * How many of the query's words a photograph has to carry before it is drawn.
+ *
+ * The planner's query is two to four English words, so a photo that shares none of them with the
+ * words it was searched for is a picture of something else: that is how a scene about rain ended up
+ * illustrated by a whiteboard. Two words is the same bar the images step uses for its scenes.
+ */
+export const MIN_BACKDROP_SCORE = 2;
+
+/** Words that say nothing about the picture, so they never count towards a match. */
+const BACKDROP_STOPWORDS = new Set([
+    'the', 'and', 'with', 'for', 'from', 'that', 'this', 'its', 'his', 'her', 'are', 'was',
+    'photo', 'image', 'picture', 'stock', 'background', 'view', 'shot', 'close', 'closeup',
+    'some', 'two', 'one', 'has', 'have', 'into', 'over', 'under', 'while',
+]);
+
+const queryWords = (query: string): string[] =>
+    Array.from(
+        new Set(
+            query
+                .toLowerCase()
+                .split(/[^a-z0-9]+/)
+                .filter((word) => word.length > 2 && !BACKDROP_STOPWORDS.has(word))
+        )
+    );
+
+/**
+ * How many of the query's words the picture carries, or -1 when the provider sent nothing to judge.
+ *
+ * The description is the only evidence of subject that reaches this half of the pipeline, so it is
+ * read the way the images step reads alt text: a word present in it counts, and a provider that
+ * sends no description is not punished for it.
+ */
+export const backdropScore = (query: string, hit: { alt?: string; tags?: string[] }): number => {
+    const text = `${hit.alt ?? ''} ${(hit.tags ?? []).join(' ')}`.toLowerCase().trim();
+    if (!text) return -1;
+    const words = queryWords(query);
+    if (!words.length) return -1;
+    return words.filter((word) => text.includes(word)).length;
+};
 
 /**
  * Whether a scene carries a photograph at all.
@@ -101,10 +155,19 @@ export const resolveQueries = async (
     const photoKey = (url: string) => url.split('?')[0];
     const used = new Set<string>(exclude.map(photoKey));
     const images: Record<string, string> = {};
+    let rejected = 0;
     for (const query of queries) {
         try {
-            const url = await port.search(query, { exclude: [...used] });
-            if (!url) continue;
+            const found = await port.search(query, { exclude: [...used] });
+            const hit: BackdropHit | null = typeof found === 'string' ? { url: found } : found;
+            const url = hit?.url;
+            if (!hit || !url) continue;
+            // A photograph that carries none of the words it was searched for is a picture of
+            // something else. The scene keeps its type and loses the photo, which is the better frame.
+            if (backdropScore(query, hit) >= 0 && backdropScore(query, hit) < MIN_BACKDROP_SCORE) {
+                rejected += 1;
+                continue;
+            }
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) continue;
             if (used.has(photoKey(url))) continue;
             used.add(photoKey(url));
@@ -112,6 +175,9 @@ export const resolveQueries = async (
         } catch {
             // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
         }
+    }
+    if (rejected > 0) {
+        logger.info(`backdrops: ${rejected} photograph(s) dropped for carrying none of the words they were searched for`);
     }
     return images;
 };
