@@ -359,15 +359,23 @@ const counter = el('div', 'counter', head);
 // The mark is pinned to the physical right corner. Keep both directions clear by
 // reserving that side of the header, using the actual loaded font's mark width.
 const channelMark = document.getElementById('channel-mark');
-if (channelMark) {
-  head.style.gap = '12px';
-  topic.style.cssText = 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-  counter.style.flexShrink = '0';
-  const reserve = () => { head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px'; };
-  reserve();
-  document.fonts.ready.then(reserve);
-  new ResizeObserver(reserve).observe(channelMark);
-}
+head.style.cssText = 'gap:12px;height:auto;min-height:34px';
+topic.style.cssText = 'min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15';
+counter.style.flexShrink = '0';
+const fitTopic = () => {
+  if (channelMark) head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px';
+  let size = 24;
+  const min = 14;
+  topic.style.fontSize = size + 'px';
+  // Keep all the words. At ordinary render sizes the planned title fits in at most
+  // two lines; an old title outside that budget is never clipped at render time.
+  const tooTall = () => topic.scrollHeight > Math.ceil(2 * parseFloat(getComputedStyle(topic).lineHeight));
+  while (tooTall() && size > min) topic.style.fontSize = --size + 'px';
+  topic.dataset.fit = tooTall() ? 'legacy-overflow' : 'two-lines';
+};
+fitTopic();
+document.fonts.ready.then(fitTopic);
+if (channelMark) new ResizeObserver(fitTopic).observe(channelMark);
 const sect = el('div', 'sect', chrome);
 const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
@@ -1295,7 +1303,8 @@ const boardCause = (props, ctx) => {
   // "ارتفعت الحرارة" was drawn with a person beside it - which on a story about gas and heat reads
   // as people, and is the wrong fact on the wrong board.
   const glyphBKind = glyphKindOf(props.effect);
-  if (glyphBKind) { const glyphB = glyphSvg(glyphBKind); glyphB.classList.add('small'); b.appendChild(glyphB); }
+  const glyphB = glyphBKind ? glyphSvg(glyphBKind) : null;
+  if (glyphB) { glyphB.classList.add('small'); b.appendChild(glyphB); }
   b.appendChild(document.createTextNode(props.effect));
   if (PLAN.direction === 'rtl') svg.style.transform = 'scaleX(-1)';
   const len = 110;
@@ -1310,7 +1319,11 @@ const boardCause = (props, ctx) => {
     const pb = bramp(u, t + 0.75, 0.5);
     b.style.opacity = pb; b.style.transform = 'scale(' + (0.9 + 0.1 * eBack(pb)) + ')';
     const ga = bramp(u, 0.1, 0.4); glyphA.style.opacity = ga;
-    const gb = bramp(u, t + 0.75, 0.4); glyphB.style.opacity = gb; glyphB.style.transform = 'scale(' + (0.7 + 0.3 * eBack(gb)) + ')';
+    if (glyphB) {
+      const gb = bramp(u, t + 0.75, 0.4);
+      glyphB.style.opacity = gb;
+      glyphB.style.transform = 'scale(' + (0.7 + 0.3 * eBack(gb)) + ')';
+    }
   } };
 };
 
