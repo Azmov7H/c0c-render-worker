@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '94412926eb767ce5', // guard the optional cause glyph and fit the whole scene headline
     'f0ab77635544a673', // reserve room for the channel mark and term chip
     'da88e4b1e17150e9', // a plan that was never produced is named as that
     'c74c12f7c0c3ad0d', // the drawn scale follows the frame's shape, not its width alone
