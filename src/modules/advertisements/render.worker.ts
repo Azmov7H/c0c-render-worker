@@ -947,6 +947,9 @@ export const executeRenderJob = async (
                     images: job.config.backdrops,
                     // The user's own choice, carried on the job like the video style.
                     captions: job.config.captions !== false,
+                    // The same strip the motion engine is handed, so a hybrid video and an images
+                    // video put the caption in the same place under the picture.
+                    captionBandPx: job.config.captionBandPx,
                 }),
         });
 

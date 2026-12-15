@@ -29,6 +29,16 @@ export interface ScenesRenderOptions {
      */
     captions?: boolean;
     /**
+     * The strip under the picture the caption is drawn in, in px, or absent/0 for a caption over the
+     * picture.
+     *
+     * The app decides it from the frame and the person's setting, exactly as it does for the motion
+     * engine, so the two engines cannot disagree about where the picture ends. Absent keeps every
+     * caller that never asked for a strip on the caption it had - the preview and the thumbnail among
+     * them - rather than silently reserving a fifth of their frame.
+     */
+    captionBandPx?: number;
+    /**
      * Play the document instead of holding its first frame.
      *
      * The engine is seek-driven because the worker asks it for one frame at a time, so a document
@@ -66,6 +76,31 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
     const opening = options.opening
         ? JSON.stringify(options.opening).replace(/</g, '\\u003c')
         : 'null';
+    /**
+     * The reserved strip, and the picture height that follows from it.
+     *
+     * Resolved before the document is written, because the band decides where the scene column ends:
+     * a band drawn afterwards would leave the scene running underneath the caption. No caption drawn
+     * means no band at all - the picture takes the strip back instead of leaving an empty letterbox
+     * where the words used to be, and the frame keeps its size either way.
+     */
+    const bandPx =
+        options.captions === false
+            ? 0
+            : Math.max(0, Math.min(Math.round(options.captionBandPx ?? 0), Math.round(options.height / 2)));
+    /** The frame's own margin, which the picture falls back to when no band is drawn. */
+    const edgePx = Math.round(options.height * 0.047);
+    const bandCss =
+        bandPx > 0
+            ? `<style>
+#stage.banded .scene{bottom:${bandPx}px}
+#stage.banded .caps .pill{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;color:var(--text)}
+</style>`
+            : options.captions === false
+              ? `<style>
+#stage .scene{bottom:${edgePx}px}
+</style>`
+              : '';
     const openingCss = options.opening
         ? `<style>
 #opening{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);z-index:60;text-align:center;padding:0 8%}
@@ -83,12 +118,12 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 <style>${renderFontFaceCss()}</style>
 <style>${themeToCss(derived)}</style>
 <style>${SCENES_STYLE_CSS}</style>
-${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
+${bandCss}${openingCss}<style>html,body{margin:0;padding:0;background:var(--bg);width:${options.width}px;height:${options.height}px;overflow:hidden}#stage{width:${options.width}px;height:${options.height}px}</style>
 </head>
 <body>
-<div id="stage"></div>
+<div id="stage"${bandPx > 0 ? ' class="banded"' : ''}></div>
 ${options.opening ? `<div id="opening"><div class="o-rule"></div><div class="o-brand">${escapeOpening(options.opening.brand)}</div>${options.opening.title && options.opening.title !== options.opening.brand ? `<div class="o-title">${escapeOpening(options.opening.title)}</div>` : ''}</div>` : ''}
-<script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};</script>
+<script>window.__OPENING__=${opening};window.__WORLD__=${JSON.stringify(WORLD_LAND_PATH)};window.__PLAN__=${plan};window.__IMAGES__=${images};window.__LOGO__=${JSON.stringify(derived.logo)};window.__CAPTIONS__=${options.captions === false ? 'false' : 'true'};window.__CAP_BAND__=${bandPx};</script>
 <script>${SCENE_SHARES_JS}</script>
 <script>${SCENES_ENGINE_JS}</script>
 ${options.autoplay ? `<script>(function(){
