@@ -112,6 +112,17 @@ describe('spoken sentences leave the frame when the band carries them', () => {
         expect(stripped.motion.scenes[0].layers.map((entry) => entry.text)).toEqual(['1986']);
     });
 
+    it('takes a fragment of a split spoken line off the picture too', () => {
+        // The Nagasaki headline was two layers: the long first half and «التي تشربها». Removing only
+        // the long one left the fragment over the photograph, saying what the band already said.
+        const stripped = stripSpokenSentences(
+            motion([scene([layer('التي تشربها')])]),
+            isSentence,
+            ['هل تعلم أن قطرة المطر التي تشربها؟']
+        );
+        expect(stripped.removed).toBe(1);
+    });
+
     it('keeps a short term that the narration does not say', () => {
         const stripped = stripSpokenSentences(
             motion([scene([layer('Curiosity')])]),

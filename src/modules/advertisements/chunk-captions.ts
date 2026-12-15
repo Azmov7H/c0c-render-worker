@@ -88,13 +88,14 @@ export const normaliseForCaptionMatch = (value: unknown): string =>
         .trim();
 
 /**
- * Shorter than this is a label, not a line of narration.
+ * Shorter than this is a glyph, not a word: a counter, a slash, a single letter.
  *
- * The chip the reference draws on its images is one word. A twelve-character floor keeps it while
- * still catching a short spoken line like «هل تعلم أن قطرة المطر», which is under the sentence
- * length and used to stay on the photograph with the caption repeating it underneath.
+ * The floor is deliberately tiny. The test that keeps a chip is "the narration does not say these
+ * words", not length: the reference's chip is a word the narration never speaks, while a spoken
+ * line split across two layers leaves a fragment like «التي تشربها» that a length floor would keep
+ * on the photograph with the caption saying it underneath.
  */
-export const SPOKEN_OVERLAY_MIN_CHARS = 12;
+export const SPOKEN_OVERLAY_MIN_CHARS = 4;
 
 /**
  * Remove the lines that repeat what the caption says.
