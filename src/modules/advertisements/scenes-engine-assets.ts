@@ -266,7 +266,13 @@ const PLAN = window.__PLAN__;
 // what a kinetic punch needs.
 const STAGE_EL = document.getElementById('stage');
 const W = (STAGE_EL && STAGE_EL.clientWidth) || 576, H = (STAGE_EL && STAGE_EL.clientHeight) || 1024;
-const SCALE = W / 576;
+/* How much the drawn layer grows from the 576x1024 it was designed at.
+   It was width alone, which is right for a frame with the design's own aspect and wrong for every
+   other one: at 1280x720 the words came out at 2.2x while the frame was only 0.7x as tall, so a
+   headline took a quarter of the picture and read loud next to a photographic frame. The geometric
+   mean of the two axis scales is the same number as before on the design frame and on any frame with
+   its aspect, and it is the smaller one on a landscape frame. */
+const SCALE = Math.sqrt((W / 576) * (H / 1024));
 // A stage drawn at one size and captured at another is cropped, and a cropped frame reads as a
 // layout bug in the product: the December plate and figure "clipping" was a 1920x1080 stage
 // photographed in a 1280x720 window. The document knows both sizes, so it refuses to play when
