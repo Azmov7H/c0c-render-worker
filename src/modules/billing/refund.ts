@@ -38,6 +38,31 @@ const periodMonthFor = async (userId: string, plan: string): Promise<string> => 
     return monthKey(new Date());
 };
 
+/** The row every render draws its estimated CPU from: one pool for the whole platform. */
+export const PLATFORM_RENDER_CPU_COUNTER_ID = '000000000000000000000001';
+
+export const RENDER_CPU_FEATURE = 'render.cpu_seconds';
+
+/**
+ * Gives estimated render CPU back to the month's shared pool.
+ *
+ * The API reserves the estimate before a job row exists. The runner ends most jobs, so
+the runner has to give it back or the pool drains on work nobody got. `used >= seconds`
+keeps the counter from going negative if the reservation landed in an older month.
+ */
+export const releasePlatformRenderCpu = async (seconds: number, month: string): Promise<void> => {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    await UsageCounter.updateOne(
+        {
+            userId: new mongoose.Types.ObjectId(PLATFORM_RENDER_CPU_COUNTER_ID),
+            month,
+            feature: RENDER_CPU_FEATURE,
+            used: { $gte: seconds },
+        },
+        { $inc: { used: -seconds } }
+    );
+};
+
 /** Gives back one ads.render unit for the user's current allowance window. */
 export const refundRenderQuota = async (userId: string): Promise<void> => {
     const user = await User.findById(userId).select('plan').lean<{ plan?: string }>();

@@ -243,6 +243,13 @@ export interface IAdvertisementRenderJob extends Document {
     };
     cancelRequested: boolean;
     quotaReserved: boolean;
+    /**
+     * Estimated render CPU this job holds from the month's shared pool, in seconds.
+     * Set when the reservation is taken and zeroed once it is given back, so the row
+     * itself is the latch. Zero means nothing is held.
+     */
+    cpuReservedSeconds?: number;
+    cpuReservedMonth?: string;
     creditsReserved: number;
     idempotencyKey?: string;
     isDeleted: boolean;
@@ -353,6 +360,8 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
         },
         cancelRequested: { type: Boolean, default: false },
         quotaReserved: { type: Boolean, default: true },
+        cpuReservedSeconds: { type: Number, default: 0, min: 0 },
+        cpuReservedMonth: { type: String, trim: true },
         creditsReserved: { type: Number, default: 0, min: 0 },
         idempotencyKey: { type: String, trim: true },
         isDeleted: { type: Boolean, default: false },
