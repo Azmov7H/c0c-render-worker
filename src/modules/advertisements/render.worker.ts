@@ -911,7 +911,13 @@ export const executeRenderJob = async (
         // With a caption band on the frame, the spoken sentence leaves the frame: it is written in
         // the band, and leaving it on the photograph as well reads as the same line twice.
         const captioned =
-            captionChunks.length > 0 ? stripSpokenSentences(motion, isSentenceText) : { motion, removed: 0 };
+            captionChunks.length > 0
+                ? stripSpokenSentences(
+                      motion,
+                      isSentenceText,
+                      captionChunks.map((chunk) => chunk.text)
+                  )
+                : { motion, removed: 0 };
         if (captioned.removed > 0) {
             logger.info(
                 `render job ${jobId}: ${captioned.removed} spoken sentence layer(s) moved out of the frame into the caption band`

@@ -79,14 +79,47 @@ export const captionsForRender = <T>(captionsEnabled: boolean, chunks: T[]): T[]
  * Only called when captions will actually be drawn: with captions switched off the sentence is the
  * only place the words appear, and it stays on the frame.
  */
+/** A spoken line drawn on the picture must match the caption's words, not its punctuation. */
+export const normaliseForCaptionMatch = (value: unknown): string =>
+    String(value ?? '')
+        .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+/**
+ * Shorter than this is a label, not a line of narration.
+ *
+ * The chip the reference draws on its images is one word. A twelve-character floor keeps it while
+ * still catching a short spoken line like «هل تعلم أن قطرة المطر», which is under the sentence
+ * length and used to stay on the photograph with the caption repeating it underneath.
+ */
+export const SPOKEN_OVERLAY_MIN_CHARS = 12;
+
+/**
+ * Remove the lines that repeat what the caption says.
+ *
+ * Length alone was the old rule, so any spoken line under sixty characters stayed on the picture and
+ * was then written again in the band: Ali asked for no text over the image and has complained twice
+ * about reading the same sentence twice. A layer now leaves the frame when its words are in the
+ * narration being captioned, whatever its length, and stays when it is a term or a chip.
+ */
 export const stripSpokenSentences = (
     motion: MotionProject,
-    isSentence: (value: unknown) => boolean
+    isSentence: (value: unknown) => boolean,
+    captionTexts: string[] = []
 ): { motion: MotionProject; removed: number } => {
+    const spoken = captionTexts.map(normaliseForCaptionMatch).filter((text) => text.length > 0);
+    const repeatsTheCaption = (value: unknown): boolean => {
+        if (isSentence(value)) return true;
+        const text = normaliseForCaptionMatch(value);
+        if (text.length < SPOKEN_OVERLAY_MIN_CHARS) return false;
+        return spoken.some((line) => line.includes(text) || text.includes(line));
+    };
     let removed = 0;
     const scenes = motion.scenes.map((scene) => {
         const kept = scene.layers.filter((layer) => {
-            if (layer.type !== 'text' || !isSentence(layer.text)) return true;
+            if (layer.type !== 'text' || !repeatsTheCaption(layer.text)) return true;
             removed += 1;
             return false;
         });

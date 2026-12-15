@@ -101,6 +101,26 @@ describe('spoken sentences leave the frame when the band carries them', () => {
         expect(stripped.motion.scenes[0].layers.map((entry) => entry.text)).toEqual(['تشيرنوبل']);
     });
 
+    it('takes a short spoken line off the picture when the caption says the same words', () => {
+        const headline = 'هل تعلم أن قطرة المطر التي تشربها';
+        const stripped = stripSpokenSentences(
+            motion([scene([layer(headline), layer('1986')])]),
+            isSentence,
+            ['هل تعلم أن قطرة المطر التي تشربها؟']
+        );
+        expect(stripped.removed).toBe(1);
+        expect(stripped.motion.scenes[0].layers.map((entry) => entry.text)).toEqual(['1986']);
+    });
+
+    it('keeps a short term that the narration does not say', () => {
+        const stripped = stripSpokenSentences(
+            motion([scene([layer('Curiosity')])]),
+            isSentence,
+            ['هل تعلم أن قطرة المطر التي تشربها؟']
+        );
+        expect(stripped.removed).toBe(0);
+    });
+
     it('leaves a composition with no sentence untouched, and reports nothing removed', () => {
         const original = motion([scene([layer('1986')])]);
         const stripped = stripSpokenSentences(original, isSentence);
