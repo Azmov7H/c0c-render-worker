@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import { UnprocessableEntityError } from '../../core/errors';
 import { isCloudinaryAssetUrl } from '../../shared/services/storage.service';
 import { logger } from '../../shared/utils/logger';
-import { refundRenderQuota } from '../billing/refund';
+import { refundRenderQuota, releasePlatformRenderCpu } from '../billing/refund';
 import {
     AUDIO_DRIFT_TOLERANCE_SECONDS,
     DEFAULT_AD_VIDEO_STYLE,
@@ -182,6 +182,34 @@ const queueMergeJobWhenChunksComplete = async (job: IAdvertisementRenderJob): Pr
     }
 };
 
+/**
+ * Give a job's render CPU reservation back to the month's shared pool.
+ *
+ * The API reserves the estimate before a job row exists and releases it when the API
+ * ends a job, but the runner ends most jobs: a render that failed or was cancelled
+ * here kept its reservation, so capacity was spent on work nobody got. The job row is
+ * the latch (cpuReservedSeconds zeroed once), so two paths cannot refund the same
+ * seconds, and a job that predates the field releases nothing.
+ */
+const releaseJobCpu = async (
+    job: Pick<IAdvertisementRenderJob, '_id' | 'cpuReservedSeconds' | 'cpuReservedMonth'>
+): Promise<number> => {
+    const seconds = Number(job.cpuReservedSeconds ?? 0);
+    if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+    const claimed = await AdvertisementRenderJob.findOneAndUpdate(
+        { _id: job._id, cpuReservedSeconds: { $gt: 0 } },
+        { $set: { cpuReservedSeconds: 0 } },
+        { new: true }
+    ).lean<IAdvertisementRenderJob>();
+    if (!claimed) return 0;
+    const month =
+        job.cpuReservedMonth ??
+        `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, '0')}`;
+    await releasePlatformRenderCpu(seconds, month);
+    logger.info(`advertisement render ${asId(job._id)} released ${seconds}s of render CPU`);
+    return seconds;
+};
+
 export const renderService = {
     claimNext: async (workerId: string): Promise<IAdvertisementRenderJob | null> =>
         advertisementsRepository.claimNextJob(workerId),
@@ -332,6 +360,9 @@ export const renderService = {
         await refundJobQuota(job).catch((refundError: unknown) => {
             logger.error('render failure quota refund failed', refundError);
         });
+        await releaseJobCpu(job).catch((releaseError: unknown) => {
+            logger.error('render failure CPU release failed', releaseError);
+        });
         await AdvertisementProject.updateOne(
             { _id: job.advertisementId, isDeleted: false },
             { $set: { status: 'failed', renderStale: true } }
@@ -361,6 +392,9 @@ export const renderService = {
 
         await refundJobQuota(job).catch((refundError: unknown) => {
             logger.error('render cancellation quota refund failed', refundError);
+        });
+        await releaseJobCpu(job).catch((releaseError: unknown) => {
+            logger.error('render cancellation CPU release failed', releaseError);
         });
         await AdvertisementProject.updateOne(
             { _id: job.advertisementId, isDeleted: false },
