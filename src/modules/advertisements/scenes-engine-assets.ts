@@ -1571,7 +1571,12 @@ const figurePart = (props, ctx) => {
   // A figure lives in a 16:9 stage, not a square one: the parts are drawn in a 0-100 box and the
   // frame letterboxes them, so a wide frame stays wide and the labels keep their room underneath.
   frame.style.aspectRatio = '16 / 9';
-  frame.style.maxHeight = '58%';
+  // The drawing area is the picture, not a strip inside it. It was capped at 58% of the plate, which
+  // letterboxed a square viewBox into a box about 238 px tall at 720p: a part at the maximum scale
+  // 1.4 drew 150 px wide, 12% of the frame, while the planner's coverage arithmetic called that same
+  // part 40% of the frame. Every figure that ever passed the coverage rule was measured against a
+  // frame this renderer does not draw in. Boards and charts are unaffected: this is the figure path.
+  frame.style.maxHeight = '100%';
   const svg = bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
   // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
   // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'bbb3eaaf52006526', // a figure is drawn in the picture area, not a strip inside it
     '9bf0c6e2c17c3e0b', // figure coverage is the union of the parts, not their sum
     '94412926eb767ce5', // guard the optional cause glyph and fit the whole scene headline
     'f0ab77635544a673', // reserve room for the channel mark and term chip
