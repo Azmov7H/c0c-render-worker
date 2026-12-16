@@ -659,11 +659,56 @@ export const MIN_FIGURE_MOVE_SECONDS = 1;
 /** What a part covers of the frame, from its nominal footprint and the scale it was placed at. */
 export const FIGURE_PART_FOOTPRINT = 0.45;
 
-export const figureArea = (parts: ReadonlyArray<{ scale?: number }>): number =>
-    parts.reduce(
-        (sum, part) => sum + Math.pow(FIGURE_PART_FOOTPRINT * (typeof part.scale === 'number' ? part.scale : 0.8), 2),
-        0
-    );
+/**
+ * The share of the frame a figure actually covers: the UNION of its parts' boxes, not the sum.
+ *
+ * The sum was a truth bug. Three parts stacked on one point each contributed their own footprint,
+ * so a clump reported 38.9% coverage against a 20% minimum while the area actually drawn was 12.96%,
+ * and it validated. A composition that draws nothing but a pile must not pass the rule that exists
+ * to stop the frame being empty.
+ *
+ * Counted on a 100x100 grid, which is the unit the schema already uses for part centres: exact
+ * enough for a percentage, deterministic, and cheap for at most three parts.
+ */
+export const figureArea = (parts: ReadonlyArray<{ scale?: number; x?: number; y?: number }>): number => {
+    const boxes = parts.map((part) => {
+        const scale = typeof part.scale === 'number' ? part.scale : 0.8;
+        const half = 50 * FIGURE_PART_FOOTPRINT * scale;
+        const x = typeof part.x === 'number' ? part.x : 50;
+        const y = typeof part.y === 'number' ? part.y : 50;
+        // Clipped to the frame: the share of the picture a part covers, not the share of its own
+        // imaginary plane that hangs off the edge.
+        return {
+            left: Math.max(0, x - half),
+            right: Math.min(100, x + half),
+            top: Math.max(0, y - half),
+            bottom: Math.min(100, y + half),
+        };
+    });
+    type Box = (typeof boxes)[number];
+    const area = (box: Box) => Math.max(0, box.right - box.left) * Math.max(0, box.bottom - box.top);
+    const intersect = (a: Box, b: Box): Box => ({
+        left: Math.max(a.left, b.left),
+        right: Math.min(a.right, b.right),
+        top: Math.max(a.top, b.top),
+        bottom: Math.min(a.bottom, b.bottom),
+    });
+    // Union of at most three rectangles by inclusion-exclusion: exact, no grid bias, and a stack of
+    // parts counts once however many times it is written.
+    let total = 0;
+    for (let i = 0; i < boxes.length; i += 1) total += area(boxes[i]);
+    for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) total -= area(intersect(boxes[i], boxes[j]));
+    }
+    if (boxes.length >= 3) {
+        for (let i = 0; i < boxes.length; i += 1) {
+            for (let j = i + 1; j < boxes.length; j += 1) {
+                for (let k = j + 1; k < boxes.length; k += 1) total += area(intersect(intersect(boxes[i], boxes[j]), boxes[k]));
+            }
+        }
+    }
+    return Math.max(0, Math.min(1, total / 10000));
+};
 
 export const figurePlanErrors = (scene: Scene): string[] => {
     const errors: string[] = [];
