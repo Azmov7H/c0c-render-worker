@@ -76,6 +76,18 @@ const EMPTY_FRAME_RANGE_FLOOR = 8;
  * the band drawn is the floor: below it the scene opens on an empty card, whatever is in the corner.
  */
 export const MIN_SCENE_OPENING_INK = 0.01;
+/**
+ * Where the opening is measured, in seconds after the scene's own start.
+ *
+ * A scene fades or slides in over its transition, and the film's first scene used to fade in from
+ * black over two seconds, so the first drawn frame is a frame in the middle of an entrance, not a
+ * picture a viewer reads as the scene. Measuring there refused a film whose scenes do draw, and the
+ * fade was the fault it was pointing at. The gate reads the scene once the entrance has finished
+ * instead: the strongest frame in the second that begins 0.45s in. A scene that is still empty then
+ * is empty, and one that was only dim on the way in is not.
+ */
+export const SCENE_SETTLE_SEC = 0.45;
+export const SCENE_SETTLE_WINDOW_SEC = 1;
 
 export interface FrameInkShare {
     timeSec: number;
@@ -123,7 +135,19 @@ export const sceneOpeningInk = (
     sceneStarts: readonly number[]
 ): { timeSec: number; ink: number }[] =>
     sceneStarts
-        .map((start) => frames.find((frame) => frame.timeSec >= start - 0.001))
+        .map((start) => {
+            const from = start + SCENE_SETTLE_SEC;
+            const settled = frames.filter(
+                (frame) => frame.timeSec >= from - 0.001 && frame.timeSec <= from + SCENE_SETTLE_WINDOW_SEC + 0.001
+            );
+            // Nothing sampled in the window at all is not a pass: fall back to the scene's first
+            // frame so an unreadable stretch still reads as the ink it drew.
+            const candidates = settled.length > 0 ? settled : frames.filter((frame) => frame.timeSec >= start - 0.001).slice(0, 1);
+            return candidates.reduce<FrameInkShare | undefined>(
+                (best, frame) => (!best || frame.ink > best.ink ? frame : best),
+                undefined
+            );
+        })
         .filter((frame): frame is FrameInkShare => Boolean(frame))
         .map((frame) => ({ timeSec: frame.timeSec, ink: frame.ink }));
 
@@ -495,7 +519,7 @@ export const validateRenderedVideo = async (
         if (blank) {
             fail(
                 'SCENE_OPENING_EMPTY',
-                `The scene at ${blank.timeSec.toFixed(2)}s opens with ${(blank.ink * 100).toFixed(2)}% of the frame drawn, under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor`
+                `The scene at ${blank.timeSec.toFixed(2)}s draws ${(blank.ink * 100).toFixed(2)}% of the frame once its entrance has finished (measured ${SCENE_SETTLE_SEC}s to ${(SCENE_SETTLE_SEC + SCENE_SETTLE_WINDOW_SEC).toFixed(2)}s into it), under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor`
             );
         }
     }

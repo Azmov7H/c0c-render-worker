@@ -517,6 +517,9 @@ interface SerializedScene {
     layers: SerializedLayer[];
 }
 
+/** How long the film's first scene may spend fading in from black. */
+export const FIRST_SCENE_FADE_SEC = 0.3;
+
 const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[] => {
     let cursor = offsetSec;
     return motion.scenes.map((scene, index) => {
@@ -528,12 +531,26 @@ const serializeScenes = (motion: MotionProject, offsetSec = 0): SerializedScene[
             index > 0 && (scene.transitionIn.type === 'fade' || scene.transitionIn.type === 'dissolve')
                 ? clamp(safeNumber(scene.transitionIn.durationSec), 0, Math.min(1, scene.durationSec / 2))
                 : 0;
+        // The film's first scene carries the film's own entrance, and the plan gives it a long fade.
+        // At two seconds the first frame is a black rectangle, which is what a viewer sees while he
+        // decides whether the film is worth his time, so the entrance is capped: the picture is up
+        // within a few tenths of a second and the scene is read from its first moment, not its middle.
+        const transitionIn =
+            index === 0 && (scene.transitionIn.type === 'fade' || scene.transitionIn.type === 'dissolve')
+                ? {
+                      ...scene.transitionIn,
+                      durationSec: Math.min(
+                          clamp(safeNumber(scene.transitionIn.durationSec), 0, 30),
+                          FIRST_SCENE_FADE_SEC
+                      ),
+                  }
+                : scene.transitionIn;
         const serialized: SerializedScene = {
             id: scene.sceneId,
             index,
             start: Number((nominalStart - fadeInSec).toFixed(4)),
             duration: Number((scene.durationSec + fadeInSec).toFixed(4)),
-            transitionIn: scene.transitionIn,
+            transitionIn,
             transitionOut: scene.transitionOut,
             layers: scene.layers.map((layer) => ({
                 id: layer.id,
