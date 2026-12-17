@@ -1646,12 +1646,18 @@ const figurePart = (props, ctx) => {
     const pf = bramp(u, 0, 0.4);
     frame.style.opacity = pf;
     drawn.forEach((d) => {
+      // A part belongs to its scene, not to the word that names it. It used to be drawn only once
+      // its cue arrived, so a figure scene opened on an empty stage while the narration was still
+      // saying what was about to be drawn: measured on the film's own frames, the board-and-figure
+      // scene drew 0.63% of the frame a second into itself. The drawing is there from the first
+      // frame now and only its motion lands on the cue - the same split the board uses, where the
+      // shape and the noun are present and only the number waits for its word.
       const p = eOut(bramp(u, d.at, 0.55));
-      d.grp.style.opacity = String(p);
+      d.grp.style.opacity = '1';
       d.grp.setAttribute('transform', 'translate(0 ' + ((1 - p) * 8).toFixed(2) + ')');
-      d.label.style.opacity = String(0.85 * bramp(u, d.at + 0.25, 0.45));
+      d.label.style.opacity = '0.85';
     });
-    if (caption) caption.style.opacity = String(0.9 * bramp(u, (drawn[0] ? drawn[0].at : 0) + 0.5, 0.5));
+    if (caption) caption.style.opacity = '0.9';
   } };
 };
 
