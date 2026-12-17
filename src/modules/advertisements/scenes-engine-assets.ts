@@ -9,6 +9,11 @@
  */
 
 import { captionGroupSource } from './caption-lines';
+// How big a part is drawn inside its frame. This used to be a literal 0.45 here and a separate
+// FIGURE_PART_FOOTPRINT = 0.45 in the planner: two owners of one number, so raising the constant
+// would have moved the composition rule and not the picture. One definition now, interpolated
+// into the engine source below.
+import { FIGURE_PART_FOOTPRINT } from './scenes.schema';
 
 export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1617,7 +1622,7 @@ const figurePart = (props, ctx) => {
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
-    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (0.45 * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
+    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (${FIGURE_PART_FOOTPRINT} * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
     label.textContent = p.label || '';

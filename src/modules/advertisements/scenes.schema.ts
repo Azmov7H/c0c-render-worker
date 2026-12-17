@@ -656,8 +656,15 @@ export const planHoldErrors = (scene: Scene): string[] => {
 export const MIN_FIGURE_AREA = 0.2;
 export const MIN_FIGURE_MOVE_SECONDS = 1;
 
-/** What a part covers of the frame, from its nominal footprint and the scale it was placed at. */
-export const FIGURE_PART_FOOTPRINT = 0.45;
+/**
+ * What a part covers of the frame, from its nominal footprint and the scale it was placed at.
+ *
+ * One number, two consumers: the planner's coverage rule and the engine's drawing (which used to
+ * carry its own literal 0.45). Raised from 0.45 to 0.62 on 17 Dec because the drawing read as a
+ * small icon in a large plate on a phone and Ali asked for it larger in his own words, "the current
+ * size will not suit YouTube".
+ */
+export const FIGURE_PART_FOOTPRINT = 0.62;
 
 /**
  * The share of the frame a figure actually covers: the UNION of its parts' boxes, not the sum.
