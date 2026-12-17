@@ -331,6 +331,21 @@ const PLATFORM_MARK: Record<string, string> = {
 };
 
 /**
+ * The words a label carries, with the marks that differ between two spellings of the same words
+ * removed: tatweel, the vowel signs, punctuation, case and runs of space.
+ *
+ * Used to answer one question only - is this mark the same words as the title already on the frame -
+ * so a project titled with a question mark and a mark without one still counts as the same title.
+ */
+const labelWords = (value?: string | null): string =>
+    String(value ?? '')
+        .replace(/[\u0640\u064B-\u0652]/g, '')
+        .replace(/[^\p{L}\p{N} ]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+/**
  * The mark a frame draws for a project: its own when it has one, otherwise one derived from the
  * project (its name, then its platform). Never a hardcoded platform brand, and never somebody
  * else's channel: a project with nothing to derive from draws no mark at all.
@@ -354,7 +369,13 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     const platform = String(input.platform ?? '').toLowerCase();
     const feel = PLATFORM_FEEL[platform] ?? DEFAULT_FEEL;
     const topic = (input.topic ?? '').trim().toLowerCase();
-    const seed = seedOf(`${platform}:${topic}`);
+    // A channel of its own moves the accent inside its platform's family, so two channels on the same
+    // platform telling the same story do not come out byte-identical (Ali, 17 Dec: one style for every
+    // channel is not what he wants). The platform still owns the family: the spread stays at HUE_SPREAD,
+    // so a channel can never wander into another platform's hue.
+    const channel = (input.channelName ?? '').trim().toLowerCase();
+    const channelSeed = channel && channel !== topic ? `:${channel}` : '';
+    const seed = seedOf(`${platform}:${topic}${channelSeed}`);
     const base = ZERO_DEV_IDENTITY;
 
     // topics on one platform are visibly different and neither wanders off the platform's colour.
@@ -392,7 +413,17 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
     const vertical = input.aspectRatio === '9:16' || (input.aspectRatio !== '16:9' && (input.durationSec ?? 0) <= 90);
     // The mark travels with the identity so the renderer draws a channel's own label without being
     // told the project's name again, and a project that was never named still gets its platform's.
-    const mark = channelMarkText(input.channelName) ?? PLATFORM_MARK[platform] ?? null;
+    // A mark is the channel's own label, not the video's title. A project with no name beyond its title
+    // hands its title to both the corner mark and the chrome title, and the frame then says the same
+    // words twice (Ali, 17 Dec). A mark that is the topic is not an identity: it is not drawn, and the
+    // platform fallback is not used either, because the project does have a name - it is just the title.
+    const namedMark = channelMarkText(input.channelName);
+    // A mark is cut to its first words, so a long title reaches the corner as the beginning of the
+    // title rather than all of it: a mark that is a prefix of the topic is the same duplicate, cut.
+    const topicWords = labelWords(input.topic);
+    const markWords = labelWords(namedMark);
+    const repeatsTitle = Boolean(markWords) && (topicWords === markWords || topicWords.startsWith(markWords + ' '));
+    const mark = namedMark ? (repeatsTitle ? null : namedMark) : PLATFORM_MARK[platform] ?? null;
     const identity: Identity = {
         version: IDENTITY_VERSION,
         brand: base.brand,

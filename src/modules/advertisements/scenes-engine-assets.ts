@@ -355,13 +355,26 @@ const E = ENERGY[PLAN.register] || 1;
 const chrome = el('div', 'chrome', root);
 const head = el('div', 'head', chrome);
 const topic = el('div', 'topic', head); topic.textContent = PLAN.topic;
-const counter = el('div', 'counter', head);
+/* No scene counter on the picture. A film that goes to a channel is a finished composition, not a
+   preview: Ali, 17 Dec, saw ٠١/٩ burned into the corner of a delivered video and called it what it
+   is. The section chip and the progress rule still say where the film is; an index of scenes does
+   not belong to a viewer. */
 // The mark is pinned to the physical right corner. Keep both directions clear by
 // reserving that side of the header, using the actual loaded font's mark width.
-const channelMark = document.getElementById('channel-mark');
+let channelMark = document.getElementById('channel-mark');
+/* A title drawn twice is not identity. The corner mark is derived from the project's name, and a
+   project whose only name is its title hands the same words to the mark as the chrome title above
+   it: Ali, 17 Dec, "the title appears twice at the top". Same rule as the term chip - words the
+   frame already says are not drawn again - and it applies to identities stored before the rule,
+   which is why it lives here as well as at the derivation. */
+const wordsOf = (x) => Array.from(String(x == null ? '' : x)).filter((ch) => /[\\p{L}\\p{N} ]/u.test(ch)).join('').replace(/\\s+/g, ' ').trim().toLowerCase();
+const topicWords = wordsOf(PLAN.topic);
+const markWords = wordsOf(channelMark ? channelMark.textContent : '');
+// The mark is cut to its first words, so a long title arrives as the start of the title: a mark that
+// is a prefix of the title is the same duplicate, shortened.
+if (channelMark && markWords && (topicWords === markWords || topicWords.indexOf(markWords + ' ') === 0)) { channelMark.remove(); channelMark = null; }
 head.style.cssText = 'gap:12px;height:auto;min-height:34px';
 topic.style.cssText = 'min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15';
-counter.style.flexShrink = '0';
 const fitTopic = () => {
   if (channelMark) head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px';
   let size = 24;
@@ -1704,11 +1717,6 @@ function seek(t) {
     const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * E * eOut(Math.min(1, prog / (0.6 / E)))) / (1 + 0.12 * E); s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
-  // A chunk draws part of a video, so the counter counts the whole video: the offset says how many
-  // scenes came before this chunk. Without it the counter read 41/40 in the second chunk.
-  const shownNumber = (PLAN.sceneOffset || 0) + active.idx + 1;
-  const shownTotal = PLAN.sceneTotal || scenes.length;
-  counter.textContent = AR(String(shownNumber).padStart(2, '0')) + '/' + AR(String(shownTotal).padStart(2, '0'));
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: one clause per line, from the same rule the motion engine uses, with the spoken word
   // highlighted. Word times are absolute in the plan, like the component cues; the caption compares

@@ -69,7 +69,6 @@ describe('a full scenes headline next to a long mark', () => {
             const fitted = await page.evaluate(() => {
                 const topic = document.querySelector<HTMLElement>('.topic')!;
                 const mark = document.getElementById('channel-mark')!;
-                const counter = document.querySelector('.counter')!;
                 const section = document.querySelector('.sect')!;
                 const range = document.createRange();
                 range.selectNodeContents(topic);
@@ -79,14 +78,16 @@ describe('a full scenes headline next to a long mark', () => {
                 const bottom = Math.max(...r.map((box) => box.bottom));
                 return {text:topic.textContent, lines:new Set(r.map((box) => box.y)).size,
                     font:parseFloat(getComputedStyle(topic).fontSize), overflow:getComputedStyle(topic).overflow,
-                    gap:mark.getBoundingClientRect().left - right, counterGap:left - counter.getBoundingClientRect().right,
+                    gap:mark.getBoundingClientRect().left - right,
                     sectionGap:section.getBoundingClientRect().top - bottom };
             });
             expect(fitted.text).toBe(headline);
             expect(fitted.lines).toBeLessThanOrEqual(2);
             expect(fitted.overflow).toBe('visible');
             expect(fitted.gap).toBeGreaterThan(0);
-            expect(fitted.counterGap).toBeGreaterThan(0);
+            // The scene counter is gone from the picture (Ali, 17 Dec: a delivered film must not carry a
+            // scene index), so the header no longer reserves a lane for it. Nothing replaces that check:
+            // the title's own room against the mark is what the rest of this test measures.
             expect(fitted.sectionGap).toBeGreaterThan(0);
             if (w === 576) {
                 expect(fitted.lines).toBe(2);

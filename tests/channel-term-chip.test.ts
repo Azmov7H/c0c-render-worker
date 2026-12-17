@@ -110,7 +110,9 @@ describe('the term chip on a scenes video', () => {
         const document = html([kinetic, term('المريخ')], words(['كان', 'في', 'حياة']), false);
 
         expect(document).toContain("const chip = document.querySelector('[data-chip=\"' + sc.id + '\"]');");
-        expect(document).toContain('if (chip) chip.style.display = \'none\';');
+        // The hide moved inside the block that measures the chip's lane, so the assertion follows the
+        // rule rather than the line it used to sit on.
+        expect(document).toContain("chip.style.display = 'none';");
         expect(document).toContain("if (s.chip) s.chip.style.display = on ? 'block' : 'none';");
         // The chip is drawn on the picture, not laid out in the scene column.
         expect(document).toContain("const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {");
