@@ -1754,7 +1754,14 @@ function seek(t) {
     caps.style.opacity = 1;
     const key = active.idx + ':' + start + ':' + count;
     if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
-    [...capPill.children].forEach((s, k) => { s.className = start + k === wi ? 'on' : ''; }); }
+    // A caption word appears when the voice reaches it. The whole clause used to be drawn from its
+    // first word, so the line carried the number and the rest of the sentence seconds before they
+    // were spoken: Ali, 17 Dec, watching "700" sit in the subtitle before the narrator said it. The
+    // span keeps its space so the line cannot reflow mid-clause, and only its visibility changes.
+    [...capPill.children].forEach((s, k) => {
+      s.className = start + k === wi ? 'on' : '';
+      s.style.visibility = start + k <= wi ? 'visible' : 'hidden';
+    }); }
   }
 }
 /* ---------- text fit: measured once after fonts load; pure afterwards ---------- */
