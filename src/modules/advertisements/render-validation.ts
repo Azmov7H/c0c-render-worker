@@ -61,8 +61,13 @@ const MAX_SAMPLE_BYTES = 8 * 1024 * 1024;
 const MAX_SCENE_SAMPLES = 6;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-const fail = (code: string, message: string, retryable = true): never => {
-    throw Object.assign(new Error(message), { code, retryable });
+const fail = (
+    code: string,
+    message: string,
+    retryable = true,
+    extra?: Record<string, unknown>
+): never => {
+    throw Object.assign(new Error(message), { code, retryable, ...(extra ?? {}) });
 };
 
 /** A frame whose content band is one flat colour carries nothing; this is the luma spread that counts as flat. */
@@ -517,9 +522,21 @@ export const validateRenderedVideo = async (
         const openings = sceneOpeningInk(parseFrameInkShare(openingScan.stdout.toString('utf8')), starts);
         const blank = openings.find((opening) => opening.ink < MIN_SCENE_OPENING_INK);
         if (blank) {
+            // Every scene's number, not only the first offender: one refusal that carries the whole
+            // table can be acted on, and a second render spent finding the next thin scene cannot.
+            const table = openings
+                .map(
+                    (opening) =>
+                        `${opening.timeSec.toFixed(2)}s ${(opening.ink * 100).toFixed(2)}%${
+                            opening === blank ? ' (refused)' : ''
+                        }`
+                )
+                .join(', ');
             fail(
                 'SCENE_OPENING_EMPTY',
-                `The scene at ${blank.timeSec.toFixed(2)}s draws ${(blank.ink * 100).toFixed(2)}% of the frame once its entrance has finished (measured ${SCENE_SETTLE_SEC}s to ${(SCENE_SETTLE_SEC + SCENE_SETTLE_WINDOW_SEC).toFixed(2)}s into it), under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor`
+                `The scene at ${blank.timeSec.toFixed(2)}s draws ${(blank.ink * 100).toFixed(2)}% of the frame once its entrance has finished (measured ${SCENE_SETTLE_SEC}s to ${(SCENE_SETTLE_SEC + SCENE_SETTLE_WINDOW_SEC).toFixed(2)}s into it), under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor. Every scene: ${table}`,
+                true,
+                { frameTimeSec: blank.timeSec, sceneOpenings: openings }
             );
         }
     }

@@ -73,6 +73,30 @@ const WORKER_ID =
 const POLL_INTERVAL_MS = Number(process.env.AD_RENDER_POLL_MS ?? 2_000);
 const SWEEP_INTERVAL_MS = Number(process.env.AD_RENDER_SWEEP_MS ?? 60_000);
 const TEMP_ROOT = process.env.AD_RENDER_TMP_DIR ?? join(tmpdir(), 'ad-renders');
+/** One frame out of an encoded render as a JPEG, for a refusal that has to show what it refused. */
+const grabFrame = (path: string, timeSec: number): Promise<Buffer | null> =>
+    new Promise((resolve) => {
+        const child = spawn('ffmpeg', [
+            '-v',
+            'error',
+            '-ss',
+            String(Math.max(0, timeSec)),
+            '-i',
+            path,
+            '-frames:v',
+            '1',
+            '-f',
+            'image2pipe',
+            '-vcodec',
+            'mjpeg',
+            '-',
+        ]);
+        const chunks: Buffer[] = [];
+        child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+        child.on('error', () => resolve(null));
+        child.on('close', () => resolve(chunks.length > 0 ? Buffer.concat(chunks) : null));
+    });
+
 const MAX_AUDIO_BYTES = MAX_NARRATION_BYTES;
 
 const sleep = (ms: number): Promise<void> =>
@@ -1106,7 +1130,31 @@ export const executeRenderJob = async (
             sceneBoundarySec,
             timeoutMs: 60_000,
         };
-        const localValidation = await validateRenderedVideo(outputPath, validationOptions);
+        const localValidation = await validateRenderedVideo(outputPath, validationOptions).catch(
+            async (error: unknown) => {
+                // A refusal is only useful if it carries what it refused. The film is deleted with
+                // the job's temporary directory, so the frame the gate measured is taken out of the
+                // encoded file here and kept, and its URL goes into the refusal itself.
+                const blankAt = (error as { frameTimeSec?: number }).frameTimeSec;
+                if ((error as { code?: string }).code === 'SCENE_OPENING_EMPTY' && typeof blankAt === 'number') {
+                    const frame = await grabFrame(outputPath, blankAt + 0.95);
+                    if (frame) {
+                        try {
+                            const shot = await storageService.uploadPosterBuffer(frame, {
+                                advertisementId: String(job.advertisementId),
+                                jobId,
+                            });
+                            (error as Error).message += ` The frame it refused: ${shot.secureUrl}`;
+                        } catch (uploadError) {
+                            logger.warn(
+                                `render job ${jobId}: the refused frame could not be kept: ${String(uploadError)}`
+                            );
+                        }
+                    }
+                }
+                throw error;
+            }
+        );
         const videoBuffer = await readFile(outputPath);
         const localHash = createHash('sha256').update(videoBuffer).digest('hex');
 
