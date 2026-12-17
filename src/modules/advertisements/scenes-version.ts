@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'f93259363f80b918', // a stated number appears at its value, never counting through numbers nobody said
     'a53954f6e8d657ff', // no scene counter on a film, a mark that repeats the title is not drawn, a channel moves its own accent
     'c8e17356793a38b9', // the figure frame's maxHeight line is gone; fitScene owns the budget
     'bbb3eaaf52006526', // a figure is drawn in the picture area, not a strip inside it

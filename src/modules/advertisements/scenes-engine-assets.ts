@@ -616,7 +616,10 @@ C.bars = (props, ctx) => {
   return { el: box, update(u) { rows.forEach((o, i) => { // The rows are on screen within a third of a second; only the growth waits for its word, so the\n    // first thing the eye meets in this scene is never a near-black frame.\n    const pe = ramp(u, Math.min(g - 0.4, 0.05) + i * 0.1, 0.3); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
     const settle = ramp(u, g + 0.2 + i * 0.5 + 0.9, 0.55); const over = settle > 0 ? 1 + 0.035 * Math.sin(Math.PI * eOut(settle)) : 1;
-    o.fill.style.width = (frac * 100 * p * over) + '%'; const v = o.r.value * p; o.val.textContent = (o.r.value < 1 ? v.toFixed(2) : fmt(v)) + ' ' + o.r.unit; }); } };
+    o.fill.style.width = (frac * 100 * p * over) + '%';
+    // Same rule as the single figure: the row's number is its number from the moment it appears, and
+    // only the bar grows. A value scaled by the animation shows figures nobody said.
+    o.val.textContent = (o.r.value < 1 ? o.r.value.toFixed(2) : fmt(o.r.value)) + ' ' + o.r.unit; }); } };
 };
 
 
@@ -1273,9 +1276,16 @@ const boardQuantity = (props, ctx) => {
     glyph.style.opacity = pg;
     glyph.style.transform = 'scale(' + (0.6 + 0.4 * eBack(pg)) + ') rotate(' + ((1 - eOut(pg)) * -14).toFixed(1) + 'deg)';
     num.style.opacity = p; track.style.opacity = 0.9 * p;
-    const g = eOut(bramp(u, t, 1.4));
-    val.textContent = fmt(props.value * g);
-    fill.style.width = 100 * g + '%';
+    // The number is drawn at its value, on its cue, and holds. It used to count up from zero over
+    // 1.4s, which put numbers on the picture that the narration never says: on 17 Dec a film showed
+    // 326 and then 428 while the voice said seven hundred (Ali: "700 and 450 are not aligned with the
+    // narration"). A factual figure is not an animation. The motion is the digits arriving - a short
+    // fade and a small settle - and the bar behind them still fills, because a bar is a shape.
+    const g = eOut(bramp(u, t, 0.45));
+    val.textContent = fmt(props.value);
+    val.style.opacity = g;
+    val.style.transform = 'scale(' + (0.92 + 0.08 * g).toFixed(3) + ')';
+    fill.style.width = 100 * eOut(bramp(u, t, 1.4)) + '%';
     const pn = bramp(u, t + 0.6, 0.5); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
   } };
 };
