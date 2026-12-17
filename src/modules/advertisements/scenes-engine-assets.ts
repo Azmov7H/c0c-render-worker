@@ -325,7 +325,10 @@ const AR = (n) => String(n).replace(/\\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const el = (tag, cls, parent, css) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) Object.assign(e.style, css); if (parent) parent.appendChild(e); return e; };
 const svgEl = (tag, attrs, parent) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) { if (String(attrs[k]).startsWith('var(')) e.style[k] = attrs[k]; else e.setAttribute(k, attrs[k]); } if (parent) parent.appendChild(e); return e; };
 const setIn = (e, p, dy = 26, extra = '') => { e.style.opacity = p; e.style.transform = \`translateY(\${(1 - eOut(p)) * dy}px)\${extra}\`; };
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
+// A figure is drawn at the value the narration states, so a value that is not a whole number keeps
+// its fraction: Math.round turned 2.5 tons into "3 طن" on 17 Dec, and the card held that wrong number
+// for 28 seconds while the voice said two and a half. Integers keep the grouped form (2,300,000).
+const fmt = (n) => (Number.isInteger(n) ? Math.round(n) : n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const hash = (n) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; return x >>> 0; };
 const NAMES = ['ahmed', 'sara', 'omar', 'mona', 'youssef', 'nour', 'hassan', 'laila', 'karim', 'dina'];
 
