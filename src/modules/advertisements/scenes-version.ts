@@ -14,21 +14,15 @@
  * When you change any file in SCENES_ENGINE_FILES, run the test, take the digest it prints for the
  * other repository, and bump the constant in both.
  */
-
 /**
  * Every version this engine has shipped, newest first.
  *
- * The version was a bare constant and so was the one it accepted before it, which meant the
- * "previous" the worker tolerates could be any string a person typed: a stale one would let a job
- * from a genuinely different engine draw a different video, and a wrong one would kill in-flight
- * renders that were fine. Keeping the history in one list makes the previous version the entry
- * that was actually the head before this release, and the digest test below pins the head to the
- * files on disk, so the list cannot silently drift from the engine it describes.
- *
- * A bump means adding the new digest at the top. Nothing is ever removed.
+ * A bump means adding the new digest at the top; nothing is removed. The worker reads the entry
+ * under the head as the one version it may still accept from a job queued a release behind, so the
+ * history has to be the real one rather than a string typed in beside the constant.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    '413939661745ec84', // a part's size follows the part count: 0.8 for one, 1/sqrt(n) for more
+    '26b7c18065099406', // a part's size follows the part count: 0.8 for one, 1/sqrt(n) for more
     'a9561c904b0b8f7d', // the part fills its plate: footprint 0.8, the limit the frame sets
     'e629605a05fd696e', // a part is drawn from the one footprint constant, at 0.62 rather than 0.45
     '8ff534984dea131f', // a caption word appears when the voice reaches it, not with its clause
@@ -51,8 +45,6 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
 
 export const SCENES_ENGINE_VERSION: string = SCENES_ENGINE_VERSION_HISTORY[0];
 
-
-
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [
     'identity.ts',
@@ -72,27 +64,11 @@ export const SCENES_ENGINE_FILES = [
 ] as const;
 
 /**
- * A render job carries the scenes engine version the API queued it with. A worker whose copy of the
- * engine is a different version would draw a different video for the same plan, which is how the
- * newspaper filler and the empty notification survived a fix that had already merged. So the worker
- * refuses the job and says both versions: the person reading it at eleven at night is one of us.
- *
- * Absent means the job was queued before the field existed; it is drawn as before rather than
- * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
+ * The fields every scenes job carries, written once. The worker refuses a job queued on a different
+ * copy of the scenes engine, so the version has to ride on every job, and the chunk spec spreads
+ * this same object into each chunk rather than rebuilding it per path.
  */
-/**
- * The version this worker accepted before the current one.
- *
- * The two repositories deploy separately, so for a few minutes a job queued by the newer API meets
- * an older worker. One version back draws the plan the same way for everything the plan itself
- * carries, so it is accepted instead of killing an in-flight render with a message nobody can act
- * on. Two versions back is a real drift and still refused, with both versions named.
- */
-export const SCENES_ENGINE_VERSION_PREVIOUS: string = SCENES_ENGINE_VERSION_HISTORY[1];
-
-export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
-    if (!jobScenesVersion) return null;
-    if (jobScenesVersion === SCENES_ENGINE_VERSION) return null;
-    if (jobScenesVersion === SCENES_ENGINE_VERSION_PREVIOUS) return null;
-    return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
-};
+export const scenesJobFields = <I>(identity: I): { identity: I; scenesVersion: string } => ({
+    identity,
+    scenesVersion: SCENES_ENGINE_VERSION,
+});

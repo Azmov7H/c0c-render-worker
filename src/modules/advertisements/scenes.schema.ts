@@ -654,6 +654,16 @@ export const planHoldErrors = (scene: Scene): string[] => {
  * stored projects at render time.
  */
 export const MIN_FIGURE_AREA = 0.2;
+
+/**
+ * How much of a part another part may cover before the figure is a pile.
+ *
+ * Set from the frame, not from what the current plans happen to do: at a quarter covered the shape
+ * underneath stops reading as its own thing, and the sky film's planet over the stars disc measured
+ * 43% of the smaller box, which is the overlap Ali pointed at. A rule tuned until the existing plans
+ * passed would have rubber-stamped that picture.
+ */
+export const MAX_FIGURE_PART_OVERLAP = 0.25;
 export const MIN_FIGURE_MOVE_SECONDS = 1;
 
 /**
@@ -757,6 +767,32 @@ export const figurePlanErrors = (scene: Scene): string[] => {
             errors.push(
                 `components.${index} figure covers ${(area * 100).toFixed(0)}% of the frame (parts and scales too small): at least ${MIN_FIGURE_AREA * 100}% is required, so raise the scale or add a part`
             );
+        }
+        // Two parts drawn on top of each other are one shape, not a figure: the validator checked the
+        // frame edges and the coverage floor and never whether the parts sit on each other, so a plan
+        // that placed every part at the same point passed and drew a pile. The limit is set from what
+        // the frame can show: a quarter of the smaller part covered is already a part the viewer
+        // cannot read, and the sky film's 43% was the one Ali pointed at.
+        const boxes = props.parts.map((part) => {
+            const scale = typeof part.scale === 'number' ? part.scale : 0.8;
+            const half = 50 * footprint * scale;
+            const x = typeof part.x === 'number' ? part.x : 50;
+            const y = typeof part.y === 'number' ? part.y : 50;
+            return { left: x - half, right: x + half, top: y - half, bottom: y + half, area: (2 * half) ** 2 };
+        });
+        for (let a = 0; a < boxes.length; a += 1) {
+            for (let b = a + 1; b < boxes.length; b += 1) {
+                const overlapWidth = Math.min(boxes[a].right, boxes[b].right) - Math.max(boxes[a].left, boxes[b].left);
+                const overlapHeight = Math.min(boxes[a].bottom, boxes[b].bottom) - Math.max(boxes[a].top, boxes[b].top);
+                if (overlapWidth <= 0 || overlapHeight <= 0) continue;
+                const smaller = Math.min(boxes[a].area, boxes[b].area);
+                const share = smaller > 0 ? (overlapWidth * overlapHeight) / smaller : 1;
+                if (share > MAX_FIGURE_PART_OVERLAP) {
+                    errors.push(
+                        `components.${index} figure parts ${a} and ${b} overlap by ${(share * 100).toFixed(0)}% of the smaller one: at most ${MAX_FIGURE_PART_OVERLAP * 100}% is allowed, so move them apart or drop one`
+                    );
+                }
+            }
         }
         const moves = props.parts.some((part) => {
             const word = scene.words[Math.min(Math.max(0, part.at), scene.words.length - 1)];
