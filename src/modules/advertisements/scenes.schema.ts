@@ -745,6 +745,34 @@ export const figureArea = (parts: ReadonlyArray<{ scale?: number; x?: number; y?
     return Math.max(0, Math.min(1, total / 10000));
 };
 
+/**
+ * A number on the frame has to say what it counts.
+ *
+ * A quantity board draws its shape, its unit, its noun and a bar; with no noun the only thing before
+ * its cue is a small glyph and an empty track, and the scene opens on what looks like an empty card.
+ * On 17 Dec a film's second scene opened with 0.27% of the frame drawn for that reason. The rule is a
+ * planning rule: a stored plan written before it existed must still draw, so it stays out of
+ * validateScene and the planner answers it with a bounded retry, then the scene falls back to its own
+ * words if the noun never comes.
+ */
+export const quantityBoardErrors = (scene: Scene): string[] => {
+    const errors: string[] = [];
+    scene.components.forEach((entry, index) => {
+        if (entry.kind !== 'board') return;
+        const props = entry.props as { relation?: unknown; value?: unknown; noun?: unknown; unit?: unknown };
+        const relation = String(props.relation ?? '');
+        if (relation !== 'quantity' && relation !== 'n') return;
+        if (typeof props.value !== 'number') return;
+        const noun = String(props.noun ?? '').trim();
+        const unit = String(props.unit ?? '').trim();
+        if (noun.length > 0) return;
+        errors.push(
+            `components.${index} is a number board with no noun: name what the number counts, in the narration's own words (unit "${unit || 'none'}" is not a name for the thing)`
+        );
+    });
+    return errors;
+};
+
 export const figurePlanErrors = (scene: Scene): string[] => {
     const errors: string[] = [];
     scene.components.forEach((entry, index) => {
