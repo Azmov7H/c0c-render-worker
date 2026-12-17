@@ -73,8 +73,8 @@ const WORKER_ID =
 const POLL_INTERVAL_MS = Number(process.env.AD_RENDER_POLL_MS ?? 2_000);
 const SWEEP_INTERVAL_MS = Number(process.env.AD_RENDER_SWEEP_MS ?? 60_000);
 const TEMP_ROOT = process.env.AD_RENDER_TMP_DIR ?? join(tmpdir(), 'ad-renders');
-/** One frame out of an encoded render as a JPEG, for a refusal that has to show what it refused. */
-const grabFrame = (path: string, timeSec: number): Promise<Buffer | null> =>
+/** One frame out of an encoded render as a JPEG, and the reason when there is none. */
+export const grabFrame = (path: string, timeSec: number): Promise<{ frame: Buffer | null; reason: string }> =>
     new Promise((resolve) => {
         const child = spawn('ffmpeg', [
             '-v',
@@ -92,9 +92,19 @@ const grabFrame = (path: string, timeSec: number): Promise<Buffer | null> =>
             '-',
         ]);
         const chunks: Buffer[] = [];
+        let stderr = '';
         child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
-        child.on('error', () => resolve(null));
-        child.on('close', () => resolve(chunks.length > 0 ? Buffer.concat(chunks) : null));
+        child.stderr.on('data', (chunk: Buffer) => {
+            stderr += chunk.toString('utf8');
+        });
+        child.on('error', (error: Error) => resolve({ frame: null, reason: error.message }));
+        child.on('close', (code) =>
+            resolve(
+                chunks.length > 0
+                    ? { frame: Buffer.concat(chunks), reason: '' }
+                    : { frame: null, reason: `ffmpeg exited ${code}: ${stderr.trim().slice(-200) || 'no output'}` }
+            )
+        );
     });
 
 const MAX_AUDIO_BYTES = MAX_NARRATION_BYTES;
@@ -1136,19 +1146,24 @@ export const executeRenderJob = async (
                 // the job's temporary directory, so the frame the gate measured is taken out of the
                 // encoded file here and kept, and its URL goes into the refusal itself.
                 const blankAt = (error as { frameTimeSec?: number }).frameTimeSec;
-                if ((error as { code?: string }).code === 'SCENE_OPENING_EMPTY' && typeof blankAt === 'number') {
-                    const frame = await grabFrame(outputPath, blankAt + 0.95);
-                    if (frame) {
+                if (typeof blankAt === 'number') {
+                    const grabbed = await grabFrame(outputPath, blankAt + 0.95);
+                    // A refusal says whether it kept its evidence and, when it did not, why. Silence
+                    // here cost a render and told nobody anything on 17 Dec.
+                    if (!grabbed.frame) {
+                        (error as Error).message += ` The frame it refused could not be taken out of the file: ${grabbed.reason}`;
+                    } else {
                         try {
-                            const shot = await storageService.uploadPosterBuffer(frame, {
+                            const shot = await storageService.uploadPosterBuffer(grabbed.frame, {
                                 advertisementId: String(job.advertisementId),
                                 jobId,
                             });
                             (error as Error).message += ` The frame it refused: ${shot.secureUrl}`;
                         } catch (uploadError) {
-                            logger.warn(
-                                `render job ${jobId}: the refused frame could not be kept: ${String(uploadError)}`
-                            );
+                            (error as Error).message += ` The frame it refused was taken but could not be kept: ${String(
+                                uploadError
+                            ).slice(0, 200)}`;
+                            logger.warn(`render job ${jobId}: the refused frame was not kept: ${String(uploadError)}`);
                         }
                     }
                 }
