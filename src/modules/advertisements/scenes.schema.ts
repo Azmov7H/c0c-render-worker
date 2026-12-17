@@ -387,6 +387,7 @@ const processProps = z.discriminatedUnion('relation', [
  */
 export const FIGURE_PARTS = [
     'flag',
+    'pyramid',
     'person',
     'city',
     'atom',

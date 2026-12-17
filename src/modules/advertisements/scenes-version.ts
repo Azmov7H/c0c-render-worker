@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '33040772300b2ce2', // a pyramid is a part the schema knows, and the caption rule reads every row
     '8474721d6e309cf9', // a pyramid is a drawing the engine holds: courses, two faces and a plateau
     '3ffba296a5c24f5a', // a board that says the sentence wins, and the caption band stays quiet
     '9388d0c02f2ed1d7', // a date draws a clock and a block draws a cube: the words the film needed

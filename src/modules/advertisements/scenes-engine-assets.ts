@@ -1792,7 +1792,8 @@ function seek(t) {
   // large in the picture and once small in the band - is never right: where the row carries every word
   // the scene says, the board wins and the band stays quiet for that scene. The band comes back for
   // the next scene that does not speak its own sentence.
-  const speaksWholeSentence = (sc.components || []).some((c) => c && c.kind === 'kinetic' && c.props && Array.isArray(c.props.words) && sc.words && sc.words.length > 0 && c.props.words.length === sc.words.length && c.props.words.every((w, i) => String(w.text).trim() === String(sc.words[i][0]).trim()));
+  const rowWords = (sc.components || []).filter((c) => c && c.kind === 'kinetic' && c.props && Array.isArray(c.props.words)).flatMap((c) => c.props.words);
+  const speaksWholeSentence = sc.words && sc.words.length > 0 && rowWords.length === sc.words.length && rowWords.every((w, i) => String(w.text).trim() === String(sc.words[i][0]).trim());
   if (window.__CAPTIONS__ === false || speaksWholeSentence) { caps.style.display = 'none'; prog.style.display = 'none'; }
   else {
   caps.style.display = ''; prog.style.display = '';
