@@ -660,11 +660,14 @@ export const MIN_FIGURE_MOVE_SECONDS = 1;
  * What a part covers of the frame, from its nominal footprint and the scale it was placed at.
  *
  * One number, two consumers: the planner's coverage rule and the engine's drawing (which used to
- * carry its own literal 0.45). Raised from 0.45 to 0.62 on 17 Dec because the drawing read as a
- * small icon in a large plate on a phone and Ali asked for it larger in his own words, "the current
- * size will not suit YouTube".
+ * carry its own literal 0.45). Raised from 0.45 to 0.62, then to 0.8, on 17 Dec because the drawing
+ * read as a small icon in a large plate on a phone and Ali asked for it larger in his own words,
+ * "the current size will not suit YouTube". 0.8 is the point where the part fills its 16:9 plate
+ * rather than sitting inside it; the plate's own size is set by the scene column, which the chrome
+ * above and the caption band below bound, so this is the lever that changes how big the drawing
+ * reads on the picture.
  */
-export const FIGURE_PART_FOOTPRINT = 0.62;
+export const FIGURE_PART_FOOTPRINT = 0.8;
 
 /**
  * The share of the frame a figure actually covers: the UNION of its parts' boxes, not the sum.
