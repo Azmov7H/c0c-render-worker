@@ -32,6 +32,16 @@ export interface ValidatedVideoOutput {
     blackDetectSeconds: number;
     sampledScenes: number;
     frameSamples: VideoFrameSample[];
+    /**
+     * How much of the content band each scene had drawn once its entrance finished.
+     *
+     * Reported, not enforced. A single ink percentage cannot tell a bare scene from a line drawing:
+     * a stroked ring needs about 730px of diameter at a 4px stroke to reach 1% of the frame, so a
+     * clean figure and a word-only scene can never pass a 1% floor however well they are composed.
+     * The flat-run check above is the guard for a scene that draws nothing; these numbers are what a
+     * person reads to judge whether a scene is thin.
+     */
+    sceneOpeningInk?: { timeSec: number; ink: number }[];
 }
 
 export interface ValidateVideoOptions {
@@ -73,12 +83,19 @@ const fail = (
 /** A frame whose content band is one flat colour carries nothing; this is the luma spread that counts as flat. */
 const EMPTY_FRAME_RANGE_FLOOR = 8;
 /**
- * The least ink a scene may open with, as a share of the content band.
+ * The ink a thin scene is measured against, as a share of the content band. A reference, not a gate.
  *
- * The flat-run check below asks whether a stretch of frames is one colour; it cannot see a card that
- * carries its background, its grid and a chip and nothing else, which is what a board whose value is
- * cued four seconds in looks like. Ali read that as a frozen frame and a blank slide. One percent of
- * the band drawn is the floor: below it the scene opens on an empty card, whatever is in the corner.
+ * This started as a pass mark: a scene below 1% refused the film. It was retired on 17 Dec, when the
+ * refused frame was looked at. The scene that failed held a clock ring, the word it labels, a rule,
+ * the section badges and the caption band - bare, but nothing like blank - and two word-only scenes
+ * measured 0.06% because their content is words timed to the voice. The arithmetic says why: a
+ * stroked ring needs about 730px of diameter at a 4px stroke to reach 1% of a 1280x720 band, so no
+ * clean line drawing can pass the floor, and the only way to satisfy it is to draw thick blobs.
+ *
+ * The guard for a scene that draws nothing is the flat-run check, which reads the band's luma spread
+ * and cannot be fooled by a card that carries only its background. That was proven before this floor
+ * came down: tests/empty-scene-guard.test.ts builds a picture that draws and then goes flat, and the
+ * same with a caption sliding under it, and both are refused.
  */
 export const MIN_SCENE_OPENING_INK = 0.01;
 /**
@@ -501,6 +518,7 @@ export const validateRenderedVideo = async (
     // Every scene is checked on the frame it opens with, before its first cue has had time to arrive:
     // a scene that draws almost nothing there is an empty card with a moving caption, whatever it
     // draws later. Measured on a thresholded frame so the background and the grid cannot pass it.
+    let openingInk: { timeSec: number; ink: number }[] | undefined;
     const openingScan = await runCaptured(
         'ffmpeg',
         [
@@ -520,25 +538,10 @@ export const validateRenderedVideo = async (
     if (openingScan.code === 0 && options.sceneBoundarySec?.length) {
         const starts = [0, ...options.sceneBoundarySec].filter((time) => time < durationSec);
         const openings = sceneOpeningInk(parseFrameInkShare(openingScan.stdout.toString('utf8')), starts);
-        const blank = openings.find((opening) => opening.ink < MIN_SCENE_OPENING_INK);
-        if (blank) {
-            // Every scene's number, not only the first offender: one refusal that carries the whole
-            // table can be acted on, and a second render spent finding the next thin scene cannot.
-            const table = openings
-                .map(
-                    (opening) =>
-                        `${opening.timeSec.toFixed(2)}s ${(opening.ink * 100).toFixed(2)}%${
-                            opening === blank ? ' (refused)' : ''
-                        }`
-                )
-                .join(', ');
-            fail(
-                'SCENE_OPENING_EMPTY',
-                `The scene at ${blank.timeSec.toFixed(2)}s draws ${(blank.ink * 100).toFixed(2)}% of the frame once its entrance has finished (measured ${SCENE_SETTLE_SEC}s to ${(SCENE_SETTLE_SEC + SCENE_SETTLE_WINDOW_SEC).toFixed(2)}s into it), under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor. Every scene: ${table}`,
-                true,
-                { frameTimeSec: blank.timeSec, sceneOpenings: openings }
-            );
-        }
+        // Measured and reported, never enforced: see MIN_SCENE_OPENING_INK. A scene that draws
+        // nothing at all is the flat-run check's business above, and it can see one whatever the
+        // scene is made of. A thin scene is a judgement for a person with the number in hand.
+        openingInk = openings;
     }
 
     const frameSamples: VideoFrameSample[] = [];
@@ -598,5 +601,6 @@ export const validateRenderedVideo = async (
         blackDetectSeconds,
         sampledScenes: frameSamples.length,
         frameSamples,
+        sceneOpeningInk: openingInk,
     };
 };
