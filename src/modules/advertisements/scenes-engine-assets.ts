@@ -1294,7 +1294,11 @@ const boardQuantity = (props, ctx) => {
     val.style.opacity = g;
     val.style.transform = 'scale(' + (0.92 + 0.08 * g).toFixed(3) + ')';
     fill.style.width = 100 * eOut(bramp(u, t, 1.4)) + '%';
-    const pn = bramp(u, t + 0.6, 0.5); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
+    // The noun is part of the board's structure, not of its number: it belongs on the first frame,
+    // with the shape and the unit, and only the digits wait for the word that states them. It used to
+    // arrive after the number, so a scene whose number is cued four seconds in opened on a blank card
+    // with a moving caption - Ali's "الفريمات بتقف" in its strongest form.
+    const pn = bramp(u, 0.2, 0.4); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
   } };
 };
 
