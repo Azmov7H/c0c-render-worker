@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '9388d0c02f2ed1d7', // a date draws a clock and a block draws a cube: the words the film needed
     '1d3e6d1c9b7c02aa', // a photograph is matched on whole words, in Arabic as well as Latin
     'db2b078af572a41e', // a board's glyph is chosen by the word, not by a substring inside it
     '0ed5cc7136355116', // a figure's parts are drawn from the scene's first frame, motion lands on the cue
