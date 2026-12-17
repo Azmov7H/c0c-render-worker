@@ -1113,6 +1113,9 @@ bstyle.textContent = [
 '.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
 '.brd-map{position:relative;width:100%;max-width:calc(820px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--accent) 7%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
 '.brd-map svg{display:block;width:100%;height:auto}',
+'.brd-route{position:relative;width:100%;max-width:calc(1040px * var(--bs));aspect-ratio:16 / 9;border-radius:calc(18px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-route svg{display:block;width:100%;height:100%}',
+'.brd-route-name{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text)}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
 '.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:color-mix(in srgb,var(--text) 14%,transparent)}',
 '.brd-fill{position:absolute;inset-block:0;left:0;border-radius:3px;background:var(--accent);width:0}',
@@ -1688,6 +1691,60 @@ const figurePart = (props, ctx) => {
   } };
 };
 
+/**
+ * The route: a path across the frame with the sentence's own thing travelling along it.
+ *
+ * Drawn at scene scale - the frame is the picture, not a plate in the middle of one - because a route
+ * that fits in a small box reads as an icon of a route rather than as the journey the voice describes.
+ * Each item arrives on its own beat after the component's cue, so the picture keeps moving while the
+ * sentence is being said instead of arriving once and holding.
+ */
+const routePart = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-route', wrap);
+  const svg = bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' }, frame);
+  svg.style.width = '100%';
+  svg.style.height = '100%';
+  const across = props.direction === 'across';
+  const rising = props.direction !== 'down';
+  const x0 = across ? 6 : (rising ? 10 : 90);
+  const x1 = across ? 94 : (rising ? 90 : 10);
+  const y0 = across ? 50 : 78;
+  const y1 = across ? 50 : 24;
+  // The path itself: a thin line, the thing the sentence says the movement happens on.
+  bsvg('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: 'var(--accent)', 'stroke-width': 1.1, 'stroke-linecap': 'round', opacity: 0.55 }, svg);
+  // The surface: short ticks under the line, so it reads as ground rather than as a graph.
+  const ticks = 9;
+  for (let i = 0; i < ticks; i += 1) {
+    const t = i / (ticks - 1);
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    bsvg('line', { x1: cx, y1: cy + 1.6, x2: cx, y2: cy + (across ? 5 : 4.4), stroke: 'var(--text)', 'stroke-width': 0.5, opacity: 0.18 }, svg);
+  }
+  const count = typeof props.items === 'number' ? props.items : 4;
+  const cue = ctx.T(typeof props.at === 'number' ? props.at : 0);
+  const marks = [];
+  for (let i = 0; i < count; i += 1) {
+    const t = (i + 0.5) / count;
+    const cx = x0 + (x1 - x0) * t;
+    const cy = y0 + (y1 - y0) * t;
+    const mark = bsvg('rect', { x: (cx - 2.4).toFixed(2), y: (cy - 2.4).toFixed(2), width: 4.8, height: 4.8, rx: 0.9, fill: 'var(--accent)' }, svg);
+    marks.push({ mark, at: cue + i * 0.45 });
+  }
+  const label = props.label ? el('div', 'brd-lab brd-route-name', wrap) : null;
+  if (label) label.textContent = props.label;
+  return { el: wrap, update(u) {
+    marks.forEach(({ mark, at }) => {
+      // Each one slides a short way and settles where it belongs, in step with the voice.
+      const p = eOut(bramp(u, at, 0.45));
+      mark.style.opacity = p;
+      mark.setAttribute('transform', 'translate(0 ' + ((1 - p) * -3).toFixed(2) + ')');
+    });
+    if (label) label.style.opacity = '0.9';
+  } };
+};
+
+C.route = (props, ctx) => routePart(props, ctx);
 C.figure = (props, ctx) => figurePart(props, ctx);
 
 const scenes = PLAN.scenes.map((sc, idx) => {

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '8305c5237e25d557', // a route draws a path across the frame with the sentence's thing on it
     'a2fb1545d7b437fa', // a kinetic row's word cap is a constant the caller reads
     '33040772300b2ce2', // a pyramid is a part the schema knows, and the caption rule reads every row
     '8474721d6e309cf9', // a pyramid is a drawing the engine holds: courses, two faces and a plateau

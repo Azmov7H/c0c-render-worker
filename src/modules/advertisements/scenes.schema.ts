@@ -19,6 +19,7 @@ export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 export const SCENE_COMPONENT_KINDS = [
     'cta',
     'board',
+    'route',
     'process',
     'figure',
     'kinetic',
@@ -437,12 +438,31 @@ const termProps = z.object({
     text: txt(24),
 });
 
+/**
+ * The route: a thing travelling from one place to another.
+ *
+ * The relation the plan could not draw. "البلوكات دي بتتسحب على منحازر" names no noun the figure
+ * palette knows, and no number a board can hold, so the scene arrived empty and refused the film
+ * twice. What the sentence does carry is movement along a path, and that is what this draws: a slope
+ * across the frame with the sentence's own thing travelling along it, one item per beat.
+ */
+const routeProps = z.object({
+    at,
+    /** The sentence's own word for the thing that moves. A route with no word for it is a line. */
+    label: txt(40).optional(),
+    /** How many travel. Each one arrives on its own beat, so the picture moves while the voice does. */
+    items: z.number().int().min(2).max(8).default(4),
+    /** Which way they go: up an incline, down it, or across the frame. */
+    direction: z.enum(['up', 'down', 'across']).default('up'),
+});
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('cta', ctaProps),
     component('board', boardProps),
+    component('route', routeProps),
     component('process', processProps),
     component('figure', figureProps),
     component('kinetic', kineticProps),
