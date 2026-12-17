@@ -91,8 +91,11 @@ const txt = (n: number) => z.string().trim().min(1).max(n);
 const at = z.number().int().min(0).max(200);
 const tone = z.enum(['good', 'bad', 'warn']);
 
+/** How many words one kinetic row may hold. The caller that builds a row reads this, never a literal. */
+export const KINETIC_MAX_WORDS = 5;
+
 const kineticProps = z.object({
-    words: z.array(z.object({ text: txt(24), at, accent: z.boolean().optional() })).min(1).max(5),
+    words: z.array(z.object({ text: txt(24), at, accent: z.boolean().optional() })).min(1).max(KINETIC_MAX_WORDS),
     size: z.number().min(36).max(170).default(84),
     /** A short label above the punch line. Muted and small; it names the subject, not the sentence. */
     kicker: txt(28).optional(),
