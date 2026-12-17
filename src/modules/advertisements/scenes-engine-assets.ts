@@ -1584,6 +1584,21 @@ const PARTS = {
     pts.forEach(([x, y], i) => out.push(['circle', { cx: x, cy: y, r: i % 3 === 0 ? 2.4 : 1.4, fill: tone }]));
     return out;
   },
+  pyramid: (tone) => {
+    // A pyramid, not a triangle: courses of stone, a shadow on one face and the plateau it stands on.
+    // The narration of the film this was written for says the pyramids are still standing, and no
+    // picture in the film said it.
+    const out = [
+      ['path', { d: 'M50 8 L92 88 L8 88 Z', fill: tone, opacity: '0.92' }],
+      ['path', { d: 'M50 8 L92 88 L50 88 Z', fill: tone, opacity: '0.6' }],
+    ];
+    for (let y = 24; y < 84; y += 8) {
+      const half = ((y - 8) / 80) * 42;
+      out.push(['line', { x1: 50 - half, y1: y, x2: 50 + half, y2: y, stroke: 'var(--bg)', 'stroke-width': '0.9', opacity: '0.55' }]);
+    }
+    out.push(['rect', { x: 2, y: 88, width: 96, height: 4, fill: tone, opacity: '0.5' }]);
+    return out;
+  },
   book: (tone) => [
     ['path', { d: 'M50 24 C40 18 26 18 14 22 L14 78 C26 74 40 74 50 80 Z', fill: tone, opacity: '0.9' }],
     ['path', { d: 'M50 24 C60 18 74 18 86 22 L86 78 C74 74 60 74 50 80 Z', fill: tone, opacity: '0.7' }],
