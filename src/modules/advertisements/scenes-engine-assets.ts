@@ -1622,7 +1622,7 @@ const figurePart = (props, ctx) => {
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
-    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (${FIGURE_PART_FOOTPRINT} * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
+    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (${FIGURE_PART_FOOTPRINT} / Math.sqrt(Math.max(1, parts.length)) * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
     label.textContent = p.label || '';

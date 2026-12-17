@@ -670,6 +670,18 @@ export const MIN_FIGURE_MOVE_SECONDS = 1;
 export const FIGURE_PART_FOOTPRINT = 0.8;
 
 /**
+ * The footprint a part is drawn at when the figure has `count` parts.
+ *
+ * One part fills the frame; n parts share it, so the size falls as 1/sqrt(n). A single global 0.8
+ * was a regression the moment a figure had two parts: two boxes of 64 units of a 100-unit frame
+ * cannot be placed without at least 28 units of overlap, which the repair's own allowance forbids,
+ * so every multi-part figure was refused, and three parts drew as a 100.7% pile. 0.8 for one part,
+ * 0.57 for two and 0.46 for three are the sizes at which a legal placement exists.
+ */
+export const figurePartFootprint = (count: number): number =>
+    FIGURE_PART_FOOTPRINT / Math.sqrt(Math.max(1, count));
+
+/**
  * The share of the frame a figure actually covers: the UNION of its parts' boxes, not the sum.
  *
  * The sum was a truth bug. Three parts stacked on one point each contributed their own footprint,
@@ -681,9 +693,12 @@ export const FIGURE_PART_FOOTPRINT = 0.8;
  * enough for a percentage, deterministic, and cheap for at most three parts.
  */
 export const figureArea = (parts: ReadonlyArray<{ scale?: number; x?: number; y?: number }>): number => {
+    // The footprint follows the part count, so the union the validator measures is the union the
+    // engine draws: a flat 0.8 made every two-part figure geometrically impossible.
+    const footprint = figurePartFootprint(parts.length);
     const boxes = parts.map((part) => {
         const scale = typeof part.scale === 'number' ? part.scale : 0.8;
-        const half = 50 * FIGURE_PART_FOOTPRINT * scale;
+        const half = 50 * footprint * scale;
         const x = typeof part.x === 'number' ? part.x : 50;
         const y = typeof part.y === 'number' ? part.y : 50;
         // Clipped to the frame: the share of the picture a part covers, not the share of its own
@@ -725,9 +740,10 @@ export const figurePlanErrors = (scene: Scene): string[] => {
     scene.components.forEach((entry, index) => {
         if (entry.kind !== 'figure') return;
         const props = entry.props as { parts: { at: number; scale?: number; x?: number; y?: number }[]; at: number };
+        const footprint = figurePartFootprint(props.parts.length);
         props.parts.forEach((part, partIndex) => {
             const scale = typeof part.scale === 'number' ? part.scale : 0.8;
-            const half = 50 * FIGURE_PART_FOOTPRINT * scale;
+            const half = 50 * footprint * scale;
             const x = typeof part.x === 'number' ? part.x : 50;
             const y = typeof part.y === 'number' ? part.y : 50;
             if (x - half < 0 || x + half > 100 || y - half < 0 || y + half > 100) {

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'd0f1386e40cd5c95', // a part's size follows the part count: 0.8 for one, 1/sqrt(n) for more
     'a9561c904b0b8f7d', // the part fills its plate: footprint 0.8, the limit the frame sets
     'e629605a05fd696e', // a part is drawn from the one footprint constant, at 0.62 rather than 0.45
     '8ff534984dea131f', // a caption word appears when the voice reaches it, not with its clause
