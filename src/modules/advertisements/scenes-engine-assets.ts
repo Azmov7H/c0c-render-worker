@@ -1236,7 +1236,7 @@ const GLYPHS = {
   cell: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 };
 const GLYPH_WORDS = [
-  [['روح','أشخاص','اشخاص','شخص','نسمة','نسمه','قتيل','قتلى','ضحايا','سكان','ناس','حياة'], 'person'],
+  [['روح','أشخاص','اشخاص','شخص','نسمة','نسمه','قتيل','قتلى','ضحايا','سكان','ناس','حياة','عامل','عمال','عاملين','عاملون','موظف','موظفين','صنايعي','صنايعية'], 'person'],
   [['ميجاوات','ميجاواط','جيجاوات','كيلووات','واط','طاقة','كهرباء','قدرة'], 'bolt'],
   [['طن','أطنان','اطنان','حديد','غاز','وقود','فحم','نفط','بضاعة'], 'cube'],
   [['متر','كم','كيلومتر','كيلومترين','ميل','مسافة','قطر','ارتفاع'], 'ruler'],
@@ -1244,15 +1244,27 @@ const GLYPH_WORDS = [
   [['دولار','جنيه','ريال','يورو','درهم','تكلفة','سعر','مليار','مليون'], 'coin'],
   [['انفجار','قنبلة','ذرية','انشطار','إشعاع','اشعاع','مفاعل','ذرة'], 'atom'],
 ];
-/** The glyph a piece of text names, or null when it names nothing the board knows. */
+/* A glyph is chosen by the word a board names, and it has to be that word. Matching on substrings
+   put a clock over the word "عامل" on 17 Dec, because "عام" (a year) sits inside it, so a board
+   counting workers drew a watch face. Arabic builds words by prefix and suffix, so the comparison is
+   on whole words with the article allowed in front, not on whether one string occurs in another. */
+const glyphWords = (text) =>
+  String(text || '')
+    .split(/[^\\p{L}\\p{N}]+/u)
+    .map((token) => token.replace(/^ال/u, ''))
+    .filter(Boolean);
 const glyphKindOf = (text) => {
-  const hay = String(text || '');
-  for (const [words, kind] of GLYPH_WORDS) { if (words.some((w) => hay.indexOf(w) >= 0)) return kind; }
+  const tokens = glyphWords(text);
+  for (const [words, kind] of GLYPH_WORDS) {
+    if (tokens.some((token) => words.indexOf(token) >= 0)) return kind;
+  }
   return null;
 };
 const glyphFor = (text, fallback) => {
-  const hay = String(text || '');
-  for (const [words, kind] of GLYPH_WORDS) { if (words.some((w) => hay.indexOf(w) >= 0)) return kind; }
+  const tokens = glyphWords(text);
+  for (const [words, kind] of GLYPH_WORDS) {
+    if (tokens.some((token) => words.indexOf(token) >= 0)) return kind;
+  }
   return fallback;
 };
 const glyphSvg = (kind) => {
