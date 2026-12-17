@@ -111,6 +111,98 @@ export const MIN_SCENE_OPENING_INK = 0.01;
 export const SCENE_SETTLE_SEC = 0.45;
 export const SCENE_SETTLE_WINDOW_SEC = 1;
 
+/**
+ * How far a pixel has to sit from the band's own median before it counts as drawn.
+ *
+ * The absolute threshold this replaces asked whether a pixel was brighter than a fixed luma, so a
+ * scene whose background is a gradient scored as "drawn" everywhere and nowhere: on the film of
+ * 17 Dec a blank stretch held the band at 0.06% absolute ink for 5.75 seconds while its luma range
+ * stayed at 119, because the gradient alone cleared every threshold. Measured against the band's own
+ * median, the same stretch reads 0.08% and a scene carrying words reads 0.62%.
+ */
+export const SCENE_INK_LUMA_DEVIATION = 12;
+/**
+ * The share of the band that has to sit off the median for a scene to be drawing something.
+ *
+ * Chosen from the film it was built for, not from taste: the blank stretch measured 0.08%, the word
+ * scenes 0.62% and 2.81%, and the boards between them. A third of a percent sits in the gap with room
+ * on both sides.
+ */
+export const SCENE_INK_FLOOR = 0.003;
+/** How long a scene may sit under the floor before it counts as blank rather than arriving. */
+export const SCENE_BLANK_MIN_RUN_SEC = 1.5;
+/** Frames per second the span measurement reads. Two is enough to see a blank second and cheap. */
+export const SCENE_SPAN_FPS = 2;
+/** The band the span measurement reads, as a share of the frame: the same band the flat run uses. */
+export const SCENE_BAND = { x: 0.05, y: 0.14, w: 0.9, h: 0.6 } as const;
+/** The size the band is reduced to before its median is taken. Small enough to read every frame. */
+export const SCENE_BAND_SAMPLE = { width: 192, height: 108 } as const;
+
+/** The share of a band frame that sits off that frame's own median, 0-1. */
+export const bandInkShare = (gray: Uint8Array): number => {
+    if (gray.length === 0) return 0;
+    const histogram = new Uint32Array(256);
+    for (const value of gray) histogram[value] += 1;
+    const half = gray.length / 2;
+    let seen = 0;
+    let median = 0;
+    for (let value = 0; value < 256; value += 1) {
+        seen += histogram[value];
+        if (seen >= half) {
+            median = value;
+            break;
+        }
+    }
+    let drawn = 0;
+    for (const value of gray) if (Math.abs(value - median) > SCENE_INK_LUMA_DEVIATION) drawn += 1;
+    return drawn / gray.length;
+};
+
+/**
+ * The longest stretch of one scene that draws less than the floor, in seconds, or null.
+ *
+ * A scene is checked across its whole span, not only where it opens: the film that prompted this had
+ * six seconds of blank middle inside a scene whose first frame drew, so an opening-only check could
+ * not see it. A stretch shorter than SCENE_BLANK_MIN_RUN_SEC is a scene arriving, not a blank scene.
+ */
+export const blankRunInScene = (
+    frames: readonly { timeSec: number; ink: number }[],
+    start: number,
+    end: number
+): { startSec: number; seconds: number; lowest: number } | null => {
+    const inside = frames.filter((frame) => frame.timeSec >= start - 0.001 && frame.timeSec < end - 0.001);
+    if (inside.length === 0) return null;
+    let runStart: number | null = null;
+    let last = 0;
+    let lowest = 1;
+    let worst: { startSec: number; seconds: number; lowest: number } | null = null;
+    for (const frame of inside) {
+        if (frame.ink < SCENE_INK_FLOOR) {
+            if (runStart === null) {
+                runStart = frame.timeSec;
+                lowest = frame.ink;
+            }
+            lowest = Math.min(lowest, frame.ink);
+            last = frame.timeSec;
+            continue;
+        }
+        if (runStart !== null) {
+            const seconds = last - runStart;
+            if (seconds >= SCENE_BLANK_MIN_RUN_SEC && (!worst || seconds > worst.seconds)) {
+                worst = { startSec: runStart, seconds, lowest };
+            }
+        }
+        runStart = null;
+    }
+    if (runStart !== null) {
+        const seconds = last - runStart;
+        if (seconds >= SCENE_BLANK_MIN_RUN_SEC && (!worst || seconds > worst.seconds)) {
+            worst = { startSec: runStart, seconds, lowest };
+        }
+    }
+    return worst;
+};
+
 export interface FrameInkShare {
     timeSec: number;
     /** Share of the content band drawn: pixels above the background's luma, 0-1. */
@@ -518,8 +610,11 @@ export const validateRenderedVideo = async (
     // Every scene is checked on the frame it opens with, before its first cue has had time to arrive:
     // a scene that draws almost nothing there is an empty card with a moving caption, whatever it
     // draws later. Measured on a thresholded frame so the background and the grid cannot pass it.
-    let openingInk: { timeSec: number; ink: number }[] | undefined;
-    const openingScan = await runCaptured(
+    // Every scene is measured across its whole span, against the band's own median rather than a
+    // fixed luma, because the film that prompted this held a blank stretch for 5.75 seconds inside a
+    // scene whose opening frame drew. The flat-run check above stays as the second net.
+    let spanInk: { timeSec: number; ink: number }[] | undefined;
+    const spanScan = await runCaptured(
         'ffmpeg',
         [
             '-hide_banner',
@@ -527,21 +622,53 @@ export const validateRenderedVideo = async (
             '-i',
             path,
             '-vf',
-            "fps=4,crop=trunc(iw*0.9/2)*2:trunc(ih*0.6/2)*2:trunc(iw*0.05/2)*2:trunc(ih*0.14/2)*2,format=gray,lut=y='if(gt(val,60),255,0)',signalstats,metadata=print:file=-",
+            `fps=${SCENE_SPAN_FPS},crop=trunc(iw*${SCENE_BAND.w}/2)*2:trunc(ih*${SCENE_BAND.h}/2)*2:trunc(iw*${SCENE_BAND.x}/2)*2:trunc(ih*${SCENE_BAND.y}/2)*2,format=gray,scale=${SCENE_BAND_SAMPLE.width}:${SCENE_BAND_SAMPLE.height}`,
             '-an',
             '-f',
-            'null',
+            'rawvideo',
+            '-pix_fmt',
+            'gray',
             '-',
         ],
-        timeoutMs * 2
+        timeoutMs * 2,
+        // Raw band frames are the payload here, not a text report: a minute of film at two frames a
+        // second is a couple of megabytes, and the default cap is a quarter of one.
+        32 * 1024 * 1024
     );
-    if (openingScan.code === 0 && options.sceneBoundarySec?.length) {
-        const starts = [0, ...options.sceneBoundarySec].filter((time) => time < durationSec);
-        const openings = sceneOpeningInk(parseFrameInkShare(openingScan.stdout.toString('utf8')), starts);
-        // Measured and reported, never enforced: see MIN_SCENE_OPENING_INK. A scene that draws
-        // nothing at all is the flat-run check's business above, and it can see one whatever the
-        // scene is made of. A thin scene is a judgement for a person with the number in hand.
-        openingInk = openings;
+    if (spanScan.code === 0) {
+        const frameBytes = SCENE_BAND_SAMPLE.width * SCENE_BAND_SAMPLE.height;
+        const raw = spanScan.stdout;
+        const measured: { timeSec: number; ink: number }[] = [];
+        for (let offset = 0; offset + frameBytes <= raw.length; offset += frameBytes) {
+            const gray = new Uint8Array(raw.subarray(offset, offset + frameBytes));
+            measured.push({ timeSec: measured.length / SCENE_SPAN_FPS, ink: bandInkShare(gray) });
+        }
+        spanInk = measured;
+        const starts = [0, ...(options.sceneBoundarySec ?? []).filter((time) => time > 0 && time < durationSec)];
+        if (starts.length > 1 && measured.length > 0) {
+            const bounds = [...starts, durationSec];
+            const table: string[] = [];
+            let blank: { sceneStart: number; startSec: number; seconds: number; lowest: number } | null = null;
+            for (let index = 0; index < bounds.length - 1; index += 1) {
+                const sceneStart = bounds[index];
+                const sceneEnd = bounds[index + 1];
+                const inside = measured.filter((frame) => frame.timeSec >= sceneStart && frame.timeSec < sceneEnd);
+                const lowest = inside.reduce((min, frame) => Math.min(min, frame.ink), 1);
+                table.push(`${sceneStart.toFixed(2)}s ${(lowest * 100).toFixed(2)}%`);
+                const run = blankRunInScene(measured, sceneStart, sceneEnd);
+                if (run && (!blank || run.seconds > blank.seconds)) {
+                    blank = { sceneStart, ...run };
+                }
+            }
+            if (blank) {
+                fail(
+                    'SCENE_BLANK',
+                    `The scene at ${blank.sceneStart.toFixed(2)}s draws nothing for ${blank.seconds.toFixed(2)}s from ${blank.startSec.toFixed(2)}s: ${(blank.lowest * 100).toFixed(2)}% of the band sits off its own median, under the ${(SCENE_INK_FLOOR * 100).toFixed(2)}% floor. Every scene, lowest: ${table.join(', ')}`,
+                    true,
+                    { frameTimeSec: blank.startSec + Math.min(0.5, blank.seconds / 2) }
+                );
+            }
+        }
     }
 
     const frameSamples: VideoFrameSample[] = [];
@@ -601,6 +728,6 @@ export const validateRenderedVideo = async (
         blackDetectSeconds,
         sampledScenes: frameSamples.length,
         frameSamples,
-        sceneOpeningInk: openingInk,
+        sceneOpeningInk: spanInk,
     };
 };
