@@ -55,7 +55,10 @@ const queryWords = (query: string): string[] =>
         new Set(
             query
                 .toLowerCase()
-                .split(/[^a-z0-9]+/)
+                // Letters and digits in any script. Splitting on [^a-z0-9] threw away every Arabic
+                // word, so an Arabic query produced no words at all and every photograph scored -1:
+                // the picture behind a scene was the provider's first result, never the script's.
+                .split(/[^\p{L}\p{N}]+/u)
                 .filter((word) => word.length > 2 && !BACKDROP_STOPWORDS.has(word))
         )
     );
@@ -72,7 +75,16 @@ export const backdropScore = (query: string, hit: { alt?: string; tags?: string[
     if (!text) return -1;
     const words = queryWords(query);
     if (!words.length) return -1;
-    return words.filter((word) => text.includes(word)).length;
+    // Whole words, not substrings. A description containing عامل (a worker) also contains عام (a
+    // year), so substring matching scored a picture of workers against a query about years and put
+    // the wrong photograph behind the scene. This is the same defect the board glyph had.
+    const tokens = new Set(
+        text
+            .split(/[^\p{L}\p{N}]+/u)
+            .map((token) => token.replace(/^ال/u, ''))
+            .filter(Boolean)
+    );
+    return words.filter((word) => tokens.has(word.replace(/^ال/u, ''))).length;
 };
 
 /**
