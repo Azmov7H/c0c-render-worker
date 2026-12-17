@@ -67,6 +67,66 @@ const fail = (code: string, message: string, retryable = true): never => {
 
 /** A frame whose content band is one flat colour carries nothing; this is the luma spread that counts as flat. */
 const EMPTY_FRAME_RANGE_FLOOR = 8;
+/**
+ * The least ink a scene may open with, as a share of the content band.
+ *
+ * The flat-run check below asks whether a stretch of frames is one colour; it cannot see a card that
+ * carries its background, its grid and a chip and nothing else, which is what a board whose value is
+ * cued four seconds in looks like. Ali read that as a frozen frame and a blank slide. One percent of
+ * the band drawn is the floor: below it the scene opens on an empty card, whatever is in the corner.
+ */
+export const MIN_SCENE_OPENING_INK = 0.01;
+
+export interface FrameInkShare {
+    timeSec: number;
+    /** Share of the content band drawn: pixels above the background's luma, 0-1. */
+    ink: number;
+}
+
+/**
+ * Reads the per-frame ink share out of ffmpeg's signalstats, on a frame already thresholded so that
+ * only drawn pixels survive. The mean luma of that image is the share drawn, because every kept pixel
+ * is 255 and every dropped one is 0.
+ */
+export const parseFrameInkShare = (text: string): FrameInkShare[] => {
+    const frames: FrameInkShare[] = [];
+    let timeSec: number | null = null;
+    let sum: number | null = null;
+    let count: number | null = null;
+    const flush = (): void => {
+        if (timeSec !== null && sum !== null && count !== null && count > 0) {
+            frames.push({ timeSec, ink: sum / count / 255 });
+        }
+        sum = null;
+        count = null;
+    };
+    for (const line of text.split(/\r?\n/u)) {
+        const time = /pts_time:([\d.]+)/u.exec(line);
+        if (time) {
+            flush();
+            timeSec = Number(time[1]);
+            continue;
+        }
+        const avg = /lavfi\.signalstats\.YAVG=([\d.]+)/u.exec(line);
+        if (avg) {
+            sum = Number(avg[1]);
+            count = 1;
+        }
+    }
+    flush();
+    return frames;
+};
+
+/** The first frame at or after each scene start, which is the frame that scene opens on. */
+export const sceneOpeningInk = (
+    frames: readonly FrameInkShare[],
+    sceneStarts: readonly number[]
+): { timeSec: number; ink: number }[] =>
+    sceneStarts
+        .map((start) => frames.find((frame) => frame.timeSec >= start - 0.001))
+        .filter((frame): frame is FrameInkShare => Boolean(frame))
+        .map((frame) => ({ timeSec: frame.timeSec, ink: frame.ink }));
+
 /** A fade passes through flat frames, a scene that draws nothing stays flat, so only a run counts. */
 const EMPTY_FRAME_MIN_RUN_SECONDS = 1;
 
@@ -405,6 +465,37 @@ export const validateRenderedVideo = async (
             fail(
                 'EMPTY_FRAMES',
                 `The frame from ${empty.startSec.toFixed(2)}s holds no content for ${empty.seconds.toFixed(1)}s`
+            );
+        }
+    }
+
+    // Every scene is checked on the frame it opens with, before its first cue has had time to arrive:
+    // a scene that draws almost nothing there is an empty card with a moving caption, whatever it
+    // draws later. Measured on a thresholded frame so the background and the grid cannot pass it.
+    const openingScan = await runCaptured(
+        'ffmpeg',
+        [
+            '-hide_banner',
+            '-nostats',
+            '-i',
+            path,
+            '-vf',
+            "fps=4,crop=trunc(iw*0.9/2)*2:trunc(ih*0.6/2)*2:trunc(iw*0.05/2)*2:trunc(ih*0.14/2)*2,format=gray,lut=y='if(gt(val,60),255,0)',signalstats,metadata=print:file=-",
+            '-an',
+            '-f',
+            'null',
+            '-',
+        ],
+        timeoutMs * 2
+    );
+    if (openingScan.code === 0 && options.sceneBoundarySec?.length) {
+        const starts = [0, ...options.sceneBoundarySec].filter((time) => time < durationSec);
+        const openings = sceneOpeningInk(parseFrameInkShare(openingScan.stdout.toString('utf8')), starts);
+        const blank = openings.find((opening) => opening.ink < MIN_SCENE_OPENING_INK);
+        if (blank) {
+            fail(
+                'SCENE_OPENING_EMPTY',
+                `The scene at ${blank.timeSec.toFixed(2)}s opens with ${(blank.ink * 100).toFixed(2)}% of the frame drawn, under the ${(MIN_SCENE_OPENING_INK * 100).toFixed(0)}% floor`
             );
         }
     }
