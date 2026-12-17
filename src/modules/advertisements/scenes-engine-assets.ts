@@ -1773,8 +1773,14 @@ function seek(t) {
   // matched a word and every later scene drew an empty caption band.
   // Captions off hides the band and the progress rule together, so the underline cannot outlive the
   // text it belongs to.
-  if (window.__CAPTIONS__ === false) { caps.style.display = 'none'; prog.style.display = 'none'; }
+  // A board that says the sentence is the caption. Printing the same words twice on one frame - once
+  // large in the picture and once small in the band - is never right: where the row carries every word
+  // the scene says, the board wins and the band stays quiet for that scene. The band comes back for
+  // the next scene that does not speak its own sentence.
+  const speaksWholeSentence = (sc.components || []).some((c) => c && c.kind === 'kinetic' && c.props && Array.isArray(c.props.words) && sc.words && sc.words.length > 0 && c.props.words.length === sc.words.length && c.props.words.every((w, i) => String(w.text).trim() === String(sc.words[i][0]).trim()));
+  if (window.__CAPTIONS__ === false || speaksWholeSentence) { caps.style.display = 'none'; prog.style.display = 'none'; }
   else {
+  caps.style.display = ''; prog.style.display = '';
   const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
   let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
   if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
