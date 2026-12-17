@@ -1732,7 +1732,16 @@ function seek(t) {
 // sharp, large enough that the last second of a scene is visibly not its first.
     // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    // The push is an entrance, not a drift: it lands by sixty percent of the scene and holds, and the
     // motion from then on is the content's own (a cursor, a beat, a typing line).
-    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * E * eOut(Math.min(1, prog / (0.6 / E)))) / (1 + 0.12 * E); s.sceneEl.style.opacity = 1 - ex; s.sceneEl.style.transform = \`translateY(\${-ex * 24}px) translateX(\${(1 - prog) * 14 * DIR}px) scale(\${push - ex * 0.02})\`;
+    const prog = clamp(u / Math.max(dur, 0.001)); const push = (1 + 0.12 * E * eOut(Math.min(1, prog / (0.6 / E)))) / (1 + 0.12 * E);
+    // A drift that never stops, on top of the entrance push. The push lands by sixty percent of the
+    // scene and holds, so after that the only thing moving was the caption, and Ali read the frame as
+    // frozen: "الفريمات بتقف". The whole composition travels a little for the entire scene - a slow
+    // pan, no zoom, so nothing is cropped and no label leaves the frame it was laid out in - and the
+    // frame at any second is measurably not the frame at the one before it.
+    const driftX = (prog - 0.5) * 26 * DIR;
+    const driftY = (0.5 - prog) * 12;
+    s.sceneEl.style.opacity = 1 - ex;
+    s.sceneEl.style.transform = \`translate(\${driftX.toFixed(2)}px, \${(driftY - ex * 24).toFixed(2)}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
   sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
