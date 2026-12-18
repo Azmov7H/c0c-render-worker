@@ -2001,7 +2001,9 @@ const PHOTO_COHESION_GRADE = 0.15;
 const photoGradeFor = () => PHOTO_COHESION_GRADE;
 
 const bd = el('div', 'bd', root);
-  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  // The plate runs to the foot of the frame when there is a caption band: a plate that stops at the band's
+  // top edge leaves a line across the picture that no fade can hide, because the fade is over the plate.
+  if (CAP_BAND > 0) bd.style.bottom = '0px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
