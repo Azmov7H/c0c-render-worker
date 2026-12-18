@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '8bb97a72486cd887', // the grade keeps a contrast floor and drops a plate it cannot place, and a fallback is never cached
     '5d5cc79e75f7957d', // the plates are graded together, so a film with ten photographs still reaches its first frame
     'f2df2c0698085b79', // a plate is measured before the film is ready, so no frame carries the wrong grade
     '84c49b5f0f50bbf1', // a photograph is graded by its own brightness, and dropped when no grade fits

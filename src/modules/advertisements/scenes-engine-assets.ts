@@ -1981,40 +1981,43 @@ const scenes = PLAN.scenes.map((sc, idx) => {
  * shade takes, or null when the plate has to go.
  */
 const PHOTO_LUMA_CACHE = {};
-const photoGrade = (src, planned) => {
-  if (PHOTO_LUMA_CACHE[src] !== undefined) return PHOTO_LUMA_CACHE[src];
-  const fallback = typeof planned === 'number' ? planned : 0.72;
-  let grade = fallback;
-  try {
-    const probe = document.createElement('canvas');
-    probe.width = 8; probe.height = 8;
-    const ctx = probe.getContext('2d');
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.src = src;
-    // A plate the browser has not decoded yet cannot be measured here: the grade is applied by the
-    // pass that runs once every plate has decoded, and the planned dim stands until then.
-    if (!img.complete || !img.naturalWidth) return fallback;
-    ctx.drawImage(img, 0, 0, 8, 8);
-    const data = ctx.getImageData(0, 0, 8, 8).data;
-    let total = 0;
-    for (let i = 0; i < data.length; i += 4) total += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-    const luma = total / (data.length / 4);
-    // The ground's own luminance, so the target is the film's ground and not a number of mine.
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    const hex = /^#([0-9a-f]{6})$/i.exec(raw);
-    const ground = hex
-      ? (0.2126 * parseInt(hex[1].slice(0, 2), 16) + 0.7152 * parseInt(hex[1].slice(2, 4), 16) + 0.0722 * parseInt(hex[1].slice(4, 6), 16)) / 255
-      : 0;
-    const target = Math.max(0.07, ground + 0.05);
-    const needed = luma > 0.001 ? 1 - target / luma : 1;
-    grade = Math.min(0.92, Math.max(0.55, needed));
-    if (needed > 0.92) grade = null;
-  } catch (error) {
-    grade = fallback;
-  }
-  PHOTO_LUMA_CACHE[src] = grade;
-  return grade;
+// The two numbers the grade obeys, stated here rather than hidden in an expression.
+// A plate keeps at least this share of its own contrast: below it the photograph is a smudge.
+const PHOTO_CONTRAST_FLOOR = 0.3;
+// And it lands within this much luminance of the film's ground, so it belongs to the same film.
+const PHOTO_GROUND_BAND = 0.06;
+/**
+ * The opacity a plate takes, or null when no opacity satisfies both numbers and the plate has to go.
+ *
+ * The shade is the ground laid over the plate, so a plate of luminance L over a ground of luminance G
+ * comes out at L*(1-d) + G*d and keeps (1-d) of its own contrast. Both requirements are therefore about
+ * one number: the plate lands inside the band when (1-d)*|L-G| <= PHOTO_GROUND_BAND, and it keeps its
+ * contrast when (1-d) >= PHOTO_CONTRAST_FLOOR. When those two cannot both hold - a bright plate in a
+ * near-black film - the answer is no photograph, not a smeared one. With the numbers above the drop
+ * fires for any plate more than 0.20 luma from the ground, which is most bright photography on this
+ * theme, and that is the honest outcome: a photograph that cannot be seen is not a photograph.
+ */
+const photoGradeFor = (luma, ground) => {
+  const delta = Math.abs(luma - ground);
+  const needed = delta <= PHOTO_GROUND_BAND ? 1 - PHOTO_CONTRAST_FLOOR : 1 - PHOTO_GROUND_BAND / delta;
+  if (needed > 1 - PHOTO_CONTRAST_FLOOR + 1e-9) return null;
+  return Math.min(1 - PHOTO_CONTRAST_FLOOR, Math.max(1 - PHOTO_CONTRAST_FLOOR, needed));
+};
+const groundLuma = () => {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const hex = /^#([0-9a-f]{6})$/i.exec(raw);
+  if (!hex) return 0;
+  return (0.2126 * parseInt(hex[1].slice(0, 2), 16) + 0.7152 * parseInt(hex[1].slice(2, 4), 16) + 0.0722 * parseInt(hex[1].slice(4, 6), 16)) / 255;
+};
+const plateLuma = (image) => {
+  const probe = document.createElement('canvas');
+  probe.width = 8; probe.height = 8;
+  const ctx = probe.getContext('2d');
+  ctx.drawImage(image, 0, 0, 8, 8);
+  const data = ctx.getImageData(0, 0, 8, 8).data;
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) total += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+  return total / (data.length / 4);
 };
 
 const bd = el('div', 'bd', root);
@@ -2426,34 +2429,44 @@ window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => 
 // The grade a photograph gets depends on how bright it is, and a plate cannot be measured until it has
 // decoded. So every plate is measured here, before the film is declared ready: the worker waits on
 // __ready, which means no frame is ever captured with a plate at the wrong grade.
-const photoGradeAsync = (src, planned) => new Promise((resolve) => {
+const measurePlate = (src) => new Promise((resolve) => {
+  // A plate is measured only once it has decoded: the old probe opened an Image, found it not yet
+  // complete, returned the planned dim, and cached that fallback as if it were a grade.
   if (PHOTO_LUMA_CACHE[src] !== undefined) { resolve(PHOTO_LUMA_CACHE[src]); return; }
   const image = new Image();
-  // A data URI is already in the document; asking for it with CORS can leave it never loading, which is
-  // what hung the first version of this pass.
   if (!/^data:/.test(src)) image.crossOrigin = 'anonymous';
-  const done = (value) => { PHOTO_LUMA_CACHE[src] = value; resolve(value); };
-  const timer = setTimeout(() => done(typeof planned === 'number' ? planned : 0.72), 1500);
-  image.onload = () => { clearTimeout(timer); done(photoGrade(src, planned)); };
-  image.onerror = () => { clearTimeout(timer); done(typeof planned === 'number' ? planned : 0.72); };
+  let settled = false;
+  const finish = (value) => {
+    if (settled) return;
+    settled = true;
+    if (value === null) resolve(null);
+    else { PHOTO_LUMA_CACHE[src] = value; resolve(value); }
+  };
+  const timer = setTimeout(() => finish(null), 4000);
+  image.onload = () => { clearTimeout(timer); try { finish(plateLuma(image)); } catch (error) { finish(null); } };
+  image.onerror = () => { clearTimeout(timer); finish(null); };
   image.src = src;
 });
 const gradePlates = async () => {
   // Every plate at once: a pass that waited on each in turn spent the worker's ready timeout on a film
   // with ten photographs, and the render failed before its first frame.
+  const ground = groundLuma();
   await Promise.all([...document.querySelectorAll('.bd')].map(async (plate) => {
     const shade = plate.querySelector('.shade');
     const raw = plate.style.backgroundImage || '';
     const url = raw.replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
     if (!shade || !url) return;
-    const grade = await photoGradeAsync(url, Number(plate.dataset.dim) || 0.72);
+    const luma = await measurePlate(url);
+    const grade = luma === null ? null : photoGradeFor(luma, ground);
     if (grade === null) {
-      // No grade lands this plate inside the film's ground, so the scene keeps its plain panel.
+      // No grade keeps the plate's contrast and lands it in the film's ground: the scene keeps its panel.
       plate.style.display = 'none';
       shade.style.opacity = '0';
+      plate.dataset.grade = 'dropped';
     } else {
       shade.style.opacity = String(grade);
       plate.dataset.dim = String(grade);
+      plate.dataset.grade = String(Math.round(luma * 1000) / 1000) + '/' + String(Math.round(grade * 1000) / 1000);
     }
   }));
 };
