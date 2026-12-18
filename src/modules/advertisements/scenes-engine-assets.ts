@@ -15,6 +15,16 @@ import { captionGroupSource } from './caption-lines';
 // into the engine source below.
 import { FIGURE_PART_FOOTPRINT } from './scenes.schema';
 
+/**
+ * How tall an object stands in the band, in the drawing's own 100-unit height.
+ *
+ * FIGURE_PART_FOOTPRINT is the planner's composition unit for deciding what fits in a scene. Drawn at
+ * that unit in a wide picture a figure filled a third of the frame with dead ground around it, which is
+ * what Ali called the drawings and the way they are drawn. In the band an object is sized to the band's
+ * height instead, and the band itself runs edge to edge.
+ */
+const FIGURE_BAND_HEIGHT = 0.78;
+
 export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
@@ -1645,7 +1655,15 @@ const figurePart = (props, ctx) => {
   // A 16:9 box, not a square one. A square drawing letterboxed inside a wide frame left a centred shape
   // with empty ground either side of it, which is the widget he was looking at. The parts are placed in
   // a 160-wide box now, so the drawing spreads across the frame and can bleed off an edge.
-  const svg = bsvg('svg', { viewBox: '0 0 160 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  // The band. A figure scene composes as a landscape: ground and a horizon that run the frame's full
+  // width, with the objects standing on the horizon at the band's own height. They are HTML boxes rather
+  // than SVG shapes so they reach both edges exactly - a square view box letterboxes inside a wide frame,
+  // which is what left a horizon that stopped short of the edge.
+  const ground = el('div', 'fig-ground', frame);
+  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:30%;background:linear-gradient(to bottom,transparent,currentColor 55%);opacity:.16;z-index:0;pointer-events:none';
+  const horizon = el('div', 'fig-horizon', frame);
+  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:30%;height:1px;background:currentColor;opacity:.30;z-index:1;pointer-events:none';
+  const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
   // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
   // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.
   svg.style.width = '100%';
@@ -1661,11 +1679,17 @@ const figurePart = (props, ctx) => {
     const tone = PART_TONE[p.tone || 'accent'];
     const box = 100 / Math.max(1, parts.length);
     // Off centre by default: the composition is pushed left of the middle rather than centred in it.
-    const x = (typeof p.x === 'number' ? p.x : (100 / parts.length) * parts.indexOf(p) + 2) * 1.6 - 14;
+    // Spread along the horizon rather than stacked in the middle: one object stands right of centre and
+    // may run off the edge; several distribute across the band, the outermost bleeding past it.
+    const n = Math.max(1, parts.length);
+    const x = n === 1 ? 186 : 24 + (parts.indexOf(p) * 252) / (n - 1);
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
-    const inner = bsvg('g', { transform: 'translate(' + x + ' ' + (p.y || 50) + ') scale(' + (${FIGURE_PART_FOOTPRINT} / Math.sqrt(Math.max(1, parts.length)) * scale).toFixed(3) + ') translate(-50 -50)' }, grp);
+    // The base sits on the horizon: the art is drawn in a 100-unit box, so its bottom is placed at y = 74
+    // and the object stands on the ground instead of floating over it.
+    const size = (${FIGURE_BAND_HEIGHT} * scale) / Math.sqrt(Math.max(1, parts.length));
+    const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' 74) scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
     label.textContent = p.label || '';
@@ -1980,8 +2004,10 @@ function fitScene(s) {
       // Full width, and pushed off centre: the drawing runs to one edge instead of floating in the
       // middle of the frame with empty ground on both sides. The frame clips, so it bleeds rather than
       // stops short of the edge.
-      frame.style.width = Math.round(W * 1.04) + 'px';
-      frame.style.margin = '0 0 0 ' + Math.round(-W * 0.04) + 'px';
+      // The band reaches the picture's own edges, not the scene box's: a horizon that stops 32px short of
+      // each edge is a panel again, whatever its corners look like.
+      frame.style.width = Math.round(W * 1.18) + 'px';
+      frame.style.margin = '0 0 0 ' + Math.round(-W * 0.09) + 'px';
       frame.style.overflow = 'hidden';
       const art = frame.querySelector('svg');
       if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
