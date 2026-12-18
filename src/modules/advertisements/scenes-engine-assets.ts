@@ -1561,9 +1561,11 @@ const PARTS = {
     ['line', { x1: 62, y1: 30, x2: 62, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
   ],
   person: (tone) => [
-    // A head and a pair of shoulders: a semicircle under a circle reads as an icon, not a figure.
-    ['circle', { cx: 50, cy: 22, r: 13, fill: tone }],
-    ['path', { d: 'M31 92 L33 58 Q34 36 50 35 Q66 36 67 58 L69 92 Z', fill: tone }],
+    // Proportion, not detail: a head, a neck narrower than both, shoulders wider than the head, and a
+    // stance. A circle on a rounded slab reads as a bowling pin at this size.
+    ['circle', { cx: 50, cy: 14, r: 11, fill: tone }],
+    ['rect', { x: 46, y: 24, width: 8, height: 10, fill: tone }],
+    ['polygon', { points: '30,92 33,42 42,36 58,36 67,42 70,92 58,92 56,64 44,64 42,92', fill: tone }],
   ],
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
@@ -1860,7 +1862,7 @@ const scalePart = (props, ctx) => {
   const subjectH = Math.min(66, REF * (physical ?? ratio));
   // The reference first, small and plain, where the eye can take it in one look.
   const refGrp = bsvg('g', { transform: 'translate(112 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
-  PARTS.person('var(--text)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.75 }, refGrp));
+  PARTS.person('color-mix(in srgb, var(--accent) 34%, var(--text))').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.9 }, refGrp));
   // The subject, drawn at its proportion beside it, standing on the same ground.
   const subjGrp = bsvg('g', { transform: 'translate(176 ' + GROUND + ') scale(' + (subjectH / 100) + ') translate(-50 -100)' }, svg);
   const art = PARTS[props.subject] || PARTS.block || PARTS.person;

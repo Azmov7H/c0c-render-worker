@@ -30,6 +30,7 @@ const twoParts = [{ kind: 'figure', props: { at: 0, parts: [
     { part: 'stars', at: 1, x: 75, y: 58, scale: 0.9 },
 ] } }];
 const board = [{ kind: 'board', props: { relation: 'quantity', at: 2, value: 2.5, unit: 'طن', noun: 'البلوكة' } }];
+const scaleWeight = [{ kind: 'scale', props: { at: 2, subject: 'block', reference: 'person', ratio: 6, value: 2.5, unit: 'طن' } }];
 
 let browser: Browser;
 beforeAll(async () => { browser = await chromium.launch({ args: ['--no-sandbox'] }); }, 30_000);
@@ -122,6 +123,32 @@ describe('a part sits where its own x says, and nothing draws a label or an orna
             }));
             expect(counts.glyphs).toBe(0);
             expect(counts.visibleLabels).toBe(0);
+        } finally {
+            await page.close();
+        }
+    });
+});
+
+describe('a scale draws the size the quantity has', () => {
+    it('draws a 2.5-tonne stone block knee-high on a person, not twice their height', async () => {
+        const page = await browser.newPage({ viewport: { width, height } });
+        try {
+            await page.setContent(renderScenesHtml(scene(scaleWeight), { width, height }));
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            await page.waitForFunction(() => (window as unknown as { __ready: boolean }).__ready === true, null, { timeout: 3000 });
+            // After the cue: the subject grows to its proportion on the word that states it, so measuring
+            // at the top of the scene reads the reference's own height and nothing else.
+            await page.evaluate(() => (window as unknown as { __seek: (t: number) => void }).__seek(3.5));
+            const heights = await page.evaluate(() =>
+                [...document.querySelectorAll('.brd-map svg > g')].map((g) => Math.round(g.getBoundingClientRect().height)),
+            );
+            expect(heights).toHaveLength(2);
+            const [person, block] = heights;
+            // 2.5 t of limestone is 1 m3, its edge is 1 m, and 1 m against a 1.7 m person is 0.59. The
+            // ratio prop asks for 6 and must be ignored: a mass is not a height.
+            const proportion = block / person;
+            expect(proportion).toBeGreaterThan(0.45);
+            expect(proportion).toBeLessThan(0.75);
         } finally {
             await page.close();
         }
