@@ -2053,8 +2053,6 @@ const scenes = PLAN.scenes.map((sc, idx) => {
       inst.el.style.width = isCard ? side + 'px' : 'auto';
       if (!isCard) {
         inst.el.style.flex = '1 1 ' + expl + 'px';
-);
-        }
       }
       if (isCard) {
         // Inline, because the board's own column rules would otherwise clip the name below the frame.
