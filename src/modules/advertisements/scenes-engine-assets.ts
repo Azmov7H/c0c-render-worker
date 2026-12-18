@@ -2429,20 +2429,23 @@ window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => 
 const photoGradeAsync = (src, planned) => new Promise((resolve) => {
   if (PHOTO_LUMA_CACHE[src] !== undefined) { resolve(PHOTO_LUMA_CACHE[src]); return; }
   const image = new Image();
-  image.crossOrigin = 'anonymous';
+  // A data URI is already in the document; asking for it with CORS can leave it never loading, which is
+  // what hung the first version of this pass.
+  if (!/^data:/.test(src)) image.crossOrigin = 'anonymous';
   const done = (value) => { PHOTO_LUMA_CACHE[src] = value; resolve(value); };
-  const timer = setTimeout(() => done(typeof planned === 'number' ? planned : 0.72), 5000);
+  const timer = setTimeout(() => done(typeof planned === 'number' ? planned : 0.72), 1500);
   image.onload = () => { clearTimeout(timer); done(photoGrade(src, planned)); };
   image.onerror = () => { clearTimeout(timer); done(typeof planned === 'number' ? planned : 0.72); };
   image.src = src;
 });
 const gradePlates = async () => {
-  const plates = [...document.querySelectorAll('.bd')];
-  for (const plate of plates) {
+  // Every plate at once: a pass that waited on each in turn spent the worker's ready timeout on a film
+  // with ten photographs, and the render failed before its first frame.
+  await Promise.all([...document.querySelectorAll('.bd')].map(async (plate) => {
     const shade = plate.querySelector('.shade');
     const raw = plate.style.backgroundImage || '';
     const url = raw.replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
-    if (!shade || !url) continue;
+    if (!shade || !url) return;
     const grade = await photoGradeAsync(url, Number(plate.dataset.dim) || 0.72);
     if (grade === null) {
       // No grade lands this plate inside the film's ground, so the scene keeps its plain panel.
@@ -2452,7 +2455,7 @@ const gradePlates = async () => {
       shade.style.opacity = String(grade);
       plate.dataset.dim = String(grade);
     }
-  }
+  }));
 };
 document.fonts.ready.then(async () => { await gradePlates(); fitAll(); seek(0); window.__ready = true; });
 })();
