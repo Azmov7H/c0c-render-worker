@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'ea41dda0dd3e7b0d', // the fade multiplies the plate's own pixels, and the caption and credit are one column
     'eb75730c10c6f7dc', // the plate runs under the caption band, so the fade has something to fade into
     '1b3a02a018edd9ad', // the band is a fade in the caption's own element, the credit has its line, the square is gone
     'dc36ff9ac7b3144c', // the caption band is opaque: the worst pixel behind the type is the band
