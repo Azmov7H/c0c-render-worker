@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '994c5c757e8ae1f8', // a board proves on the rendered frame that its number and its unit have ink, and a number scene begins at its cue
     'b12dfb7d3f2d5bfa', // a board arrives with its number, on its cue, and leaves with its scene
     'da61794d43c4c9a6', // a quantity board shows its unit with its number, and the unit never breaks mid-word
     'a325277d348928ce', // the number rule runs once, where a plan is finalised, after the retime and the merges
