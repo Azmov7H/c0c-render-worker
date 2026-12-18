@@ -28,7 +28,8 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    '0c4bbd4d6b71fcf5', // one quantity board per scene, and a board whose number its scene never says is dropped
+    '6443ba72342fcaab', // a board whose number its scene never says is dropped; two stated numbers in one scene are allowed
+    '0c4bbd4d6b71fcf5', // (superseded: refusing a second quantity board also refused a scene that states two numbers)
     'a644c1352646d60e', // a scene shows the number it speaks: a board whose value its caption never says is refused
     '347868c5a2e3e10a', // the title and the chip share one line at the top of the caption column
     'fcbd667bc8fde3e3', // (superseded: two stacked lines took 90px of the band)
