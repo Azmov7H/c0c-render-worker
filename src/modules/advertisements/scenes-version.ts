@@ -28,7 +28,8 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'fcbd667bc8fde3e3', // the title and the chip are the caption column's first two lines, title first
+    '347868c5a2e3e10a', // the title and the chip share one line at the top of the caption column
+    'fcbd667bc8fde3e3', // (superseded: two stacked lines took 90px of the band)
     'bf581f73bf38525a', // (superseded: the chip was stacked above the title)
     'faaf8bc05febdbcf', // (superseded: the size was read before the constant that holds it)
     'b3718c76fd27e151', // the caption band scales with the frame instead of rounding, so a merge cannot differ by size
