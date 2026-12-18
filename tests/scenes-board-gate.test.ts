@@ -51,6 +51,11 @@ describe('the frames a board has to answer for', () => {
         expect(targets[0].beforeSec).toBeNull();
     });
 
+    it('names the board by its own address, so the gate measures that board and no other', () => {
+        const targets = boardGateTargets(project('quantity', 2));
+        expect(targets[0].componentIndex).toBe(0);
+    });
+
     it('leaves a change board alone: it carries words, not a value that can fail to draw', () => {
         expect(boardGateTargets(project('change', 2))).toHaveLength(0);
     });
@@ -128,6 +133,20 @@ describe('a board that has to prove it drew its number', () => {
 
     it('refuses a number with no unit', () => {
         expect(() => checkBoardFrame(measurement(60, 40, 0))).toThrow(/no ink where its unit goes/);
+    });
+
+    it('refuses when the board it names never drew at all', () => {
+        expect(() =>
+            checkBoardFrame({
+                target,
+                root: null,
+                value: null,
+                unit: null,
+                valueInside: true,
+                unitInside: true,
+                expectAbsent: false,
+            })
+        ).toThrow(/not on the frame at its cue/);
     });
 
     it('refuses a board on the frame with no ink at all', () => {

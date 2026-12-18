@@ -24,6 +24,8 @@ import type { ScenesProject } from './scenes.schema';
 /** A board the film has to prove: the scene, when it must be there, and when it must not be. */
 export interface BoardGateTarget {
     sceneId: string;
+    /** Its position in the scene's component list: the plan's own address for this board. */
+    componentIndex: number;
     /** Its position in the film, 1-based, as the panel numbers it. */
     sceneNumber: number;
     /** When the board is fully on the frame: its cue plus the entrance. */
@@ -60,6 +62,8 @@ export interface FrameRect {
 
 /** What the page says about one board at the frame being measured. */
 export interface BoardBoxes {
+    /** The plan's address for this element, `sceneId:componentIndex`. */
+    comp: string;
     root: FrameRect | null;
     value: FrameRect | null;
     unit: FrameRect | null;
@@ -77,24 +81,31 @@ export const boardGateTargets = (project: ScenesProject): BoardGateTarget[] => {
     const targets: BoardGateTarget[] = [];
     const offset = project.sceneOffset ?? 0;
     project.scenes.forEach((scene, index) => {
-        const boards = scene.components.filter(
-            (entry): entry is Extract<typeof entry, { kind: 'board' }> =>
-                entry.kind === 'board' && (entry.props as { relation?: string }).relation === 'quantity'
-        );
+        const boards = scene.components
+            .map((entry, componentIndex) => ({ entry, componentIndex }))
+            .filter(
+                (row): row is { entry: Extract<typeof row.entry, { kind: 'board' }>; componentIndex: number } =>
+                    row.entry.kind === 'board' &&
+                    (row.entry.props as { relation?: string }).relation === 'quantity'
+            );
         if (!boards.length) return;
         // A scene may state two numbers and carry two boards; each is measured at its own cue, and the
         // scene's clear frame is the first of them.
-        const cues = boards.map((entry) => {
-            const at = Math.min(Math.max((entry.props as { at?: number }).at ?? 0, 0), scene.words.length - 1);
-            return scene.words[at][1] - scene.start;
+        const cues = boards.map((row) => {
+            const at = Math.min(
+                Math.max((row.entry.props as { at?: number }).at ?? 0, 0),
+                scene.words.length - 1
+            );
+            return { cue: scene.words[at][1] - scene.start, componentIndex: row.componentIndex };
         });
-        for (const cue of cues) {
+        for (const { cue, componentIndex } of cues) {
             const atSec = Math.min(
                 Math.max(scene.start + cue + ENTRANCE_SEC, scene.start + 0.05),
                 scene.end - 0.05
             );
             targets.push({
                 sceneId: scene.id,
+                componentIndex,
                 sceneNumber: index + 1 + offset,
                 atSec,
                 beforeSec:
@@ -256,6 +267,13 @@ export const checkBoardFrame = (measurement: BoardMeasurement): void => {
         }
         return;
     }
+    if (!root) {
+        throw refusal(
+            target,
+            'board-missing',
+            'the board this scene draws its number on is not on the frame at its cue: nothing of it drew at all'
+        );
+    }
     if (ink(root) < MIN_INK_COLUMNS) {
         throw refusal(
             target,
@@ -295,6 +313,7 @@ const readBoardBoxes = async (page: Pick<Page, 'evaluate'>): Promise<BoardBoxes[
             return { x: box.x, y: box.y, width: box.width, height: box.height };
         };
         return Array.from(document.querySelectorAll('.brd')).map((root) => ({
+            comp: (root as HTMLElement).dataset.comp ?? '',
             root: rect(root),
             value: rect(root.querySelector('.brd-val')),
             unit: rect(root.querySelector('.brd-unit')),
@@ -316,15 +335,20 @@ export const measureBoardFrame = async (
     expectAbsent: boolean
 ): Promise<BoardMeasurement> => {
     const boards = await readBoardBoxes(page);
-    const present = boards.filter(
-        (board) =>
-            board.root !== null &&
-            board.root.width >= 1 &&
-            board.root.height >= 1 &&
-            Number.isFinite(board.opacity) &&
-            board.opacity > (expectAbsent ? 0.02 : 0.5)
-    );
-    const boxes = present[0] ?? null;
+    // The board this target names, not the first board on screen: a film with two number scenes
+    // merged into one frame drew the second board and none of the first, and a gate that measured the
+    // first visible board passed it.
+    const address = `${target.sceneId}:${target.componentIndex}`;
+    const boxes =
+        boards.find(
+            (board) =>
+                board.comp === address &&
+                board.root !== null &&
+                board.root.width >= 1 &&
+                board.root.height >= 1 &&
+                Number.isFinite(board.opacity) &&
+                board.opacity > (expectAbsent ? 0.02 : 0.5)
+        ) ?? null;
     if (!boxes) {
         return { target, root: null, value: null, unit: null, valueInside: true, unitInside: true, expectAbsent };
     }

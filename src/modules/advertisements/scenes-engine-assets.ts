@@ -1269,6 +1269,32 @@ const boardTime = (props, ctx) => {
   for (let i = 1; i <= 4; i += 1) { const tick = el('i', '', ticks); tick.style.left = 78 * (i / 5) + '%'; minor.push(tick); }
   const mark = el('div', 'brd-mark', wrap); mark.textContent = props.date;
   const t = ctx.T(props.at);
+  /**
+   * The unit is one word and never breaks: it is sized to the width it is given instead.
+   *
+   * "نانومتر" came out as "نا" and "نومتر" whenever the slot narrowed - two boards in one scene split
+   * the drawing share, and the unit's box shrank under the type. A word that measures a number cannot
+   * be cut in half, so the type gives way: the unit starts at its own size and steps down until the
+   * whole word fits on one line inside the slot.
+   */
+  const fitUnit = () => {
+    if (!unit.textContent) return;
+    unit.style.whiteSpace = 'nowrap';
+    unit.style.overflowWrap = 'normal';
+    unit.style.wordBreak = 'keep-all';
+    const slot = num.clientWidth;
+    if (!slot) return;
+    let size = parseFloat(unit.dataset.base || '') || parseFloat(getComputedStyle(unit).fontSize) || 20;
+    if (!unit.dataset.base) unit.dataset.base = String(size);
+    unit.style.fontSize = size + 'px';
+    let guard = 0;
+    while (unit.scrollWidth > slot && size > 9 && guard++ < 30) {
+      size = Math.floor(size * 0.94);
+      unit.style.fontSize = size + 'px';
+    }
+  };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitUnit).observe(num);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitUnit);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.45);
     lab.style.opacity = 0.85 * p; track.style.opacity = p; t1.style.opacity = 0.7 * p;
@@ -2103,6 +2129,7 @@ const bd = el('div', 'bd', root);
       c.props.parts = parts.map((part) => ({ ...part, scale: (Number(part.scale) || 1) * factor }));
     });
   }
+  const componentIndex = new Map(sc.components.map((c, i) => [c, i]));
   const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
@@ -2127,6 +2154,11 @@ const bd = el('div', 'bd', root);
         if (frame) { frame.style.width = side + 'px'; frame.style.height = side + 'px'; }
       }
     }
+    // Which component this element is, by the plan's own addressing: the scene's id and the
+    // component's position in it. A board has to be findable as itself, not as "the first board on
+    // screen": the pixel gate checked the first visible board and passed a film whose 700 board never
+    // drew at all, because the 450 board beside it had ink.
+    if (inst.el) inst.el.dataset.comp = sc.id + ':' + componentIndex.get(c);
     content.appendChild(inst.el); return inst;
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
