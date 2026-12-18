@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '68a0a51636c23480', // a person with arms, a band that reaches the edge, a soft horizon
     'eb6b4a9becf4ab9d', // the horizon is where two values meet, and the band runs past both edges
     'a7d23a2aa0b84a03', // the reference is a person: head, neck, shoulders, stance
     '9fe9a85df19b3b04', // a closer camera: the pair fills the band, the horizon at their feet

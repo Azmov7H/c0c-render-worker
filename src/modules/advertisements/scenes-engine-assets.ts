@@ -1561,11 +1561,18 @@ const PARTS = {
     ['line', { x1: 62, y1: 30, x2: 62, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
   ],
   person: (tone) => [
-    // Proportion, not detail: a head, a neck narrower than both, shoulders wider than the head, and a
-    // stance. A circle on a rounded slab reads as a bowling pin at this size.
-    ['circle', { cx: 50, cy: 14, r: 11, fill: tone }],
-    ['rect', { x: 46, y: 24, width: 8, height: 10, fill: tone }],
-    ['polygon', { points: '30,92 33,42 42,36 58,36 67,42 70,92 58,92 56,64 44,64 42,92', fill: tone }],
+    // Proportion, not detail, and the right two or three shapes: a whole head, shoulders wider than it,
+    // arms at the sides, and legs that are two shapes rather than a notch. A flat-topped head on a narrow
+    // neck with a split trapezoid under it reads as a mannequin.
+    ['circle', { cx: 50, cy: 16, r: 9, fill: tone }],
+    // Torso and shoulders, one shape, wider at the shoulders than the head.
+    ['polygon', { points: '36,52 40,34 60,34 64,52 64,64 36,64', fill: tone }],
+    // Arms, one each side, hanging to the hip.
+    ['polygon', { points: '30,40 36,36 36,70 30,70', fill: tone }],
+    ['polygon', { points: '64,36 70,40 70,70 64,70', fill: tone }],
+    // Legs, two shapes with a gap that belongs to the stance.
+    ['polygon', { points: '38,64 48,64 48,92 39,92', fill: tone }],
+    ['polygon', { points: '52,64 62,64 61,92 52,92', fill: tone }],
   ],
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
@@ -1661,7 +1668,7 @@ const drawPart = (parent, name, tone, opts) => {
  */
 const bandLayers = (frame) => {
   const ground = el('div', 'fig-ground', frame);
-  ground.style.cssText = 'position:absolute;left:-40%;right:-40%;bottom:0;height:30%;background:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.34) 14%,rgba(0,0,0,.66) 100%);z-index:0;pointer-events:none';
+  ground.style.cssText = 'position:absolute;left:-40%;right:-40%;bottom:0;height:30%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 22%,rgba(0,0,0,.34) 55%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   return { ground };
 };
 
@@ -2124,6 +2131,9 @@ function fitScene(s) {
       // each edge is a panel again, whatever its corners look like.
       frame.style.width = Math.round(W * 1.18) + 'px';
       frame.style.margin = '0 0 0 ' + Math.round(-W * 0.09) + 'px';
+      // The frame no longer clips: it was the box cutting the ground 31px short of the picture's edge.
+      // The drawing clips itself - the SVG has its own viewport - so nothing spills that should not.
+      frame.style.overflow = 'visible';
       frame.style.overflow = 'hidden';
       const art = frame.querySelector('svg');
       if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
