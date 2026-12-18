@@ -1179,8 +1179,8 @@ bstyle.textContent = [
 '.brd-cur{position:absolute;top:calc(-15px * var(--bs));width:calc(4px * var(--bs));height:calc(36px * var(--bs));border-radius:calc(2px * var(--bs));background:var(--accent);left:0;transform:translateX(-2px)}',
 '.brd-tick{position:absolute;top:calc(18px * var(--bs));font-family:var(--font-mono);font-size:calc(17px * var(--bs));color:var(--muted);transform:translateX(-50%)}',
 '.brd-mark{font-family:var(--font-display);font-size:calc(40px * var(--bs));font-weight:700;color:var(--accent-text)}',
-'.brd-num{font-family:var(--font-mono);font-size:calc(188px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(16px * var(--bs));line-height:.9}',
-'.brd-unit{font-size:calc(56px * var(--bs));color:var(--accent-text)}',
+'.brd-num{font-family:var(--font-mono);font-size:calc(188px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(16px * var(--bs));line-height:.9;white-space:nowrap;flex-wrap:nowrap}',
+'.brd-unit{font-size:calc(56px * var(--bs));color:var(--accent-text);white-space:nowrap;overflow-wrap:normal;word-break:keep-all}',
 '.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
 '.scene-content .brd-bar{flex-shrink:0}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
@@ -1361,6 +1361,10 @@ const boardQuantity = (props, ctx) => {
     const g = eOut(bramp(u, t, 0.45));
     val.textContent = fmt(props.value);
     val.style.opacity = g;
+    // The unit belongs to the number, not to the card: "نانومتر" on its own is a word with nothing
+    // to measure, and a frame that shows it for seconds before the digits arrive reads as a figure
+    // whose number failed to draw. The two appear together, when the voice reaches the number.
+    unit.style.opacity = g;
     val.style.transform = 'scale(' + (0.92 + 0.08 * g).toFixed(3) + ')';
     // The noun is part of the board's structure, not of its number: it belongs on the first frame,
     // with the shape and the unit, and only the digits wait for the word that states them. It used to
