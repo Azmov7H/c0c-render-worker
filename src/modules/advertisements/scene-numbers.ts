@@ -124,6 +124,78 @@ export const quantityBoardDecision = (text: string, value: number): QuantityBoar
     return sharesDigits ? 'keep' : 'drop';
 };
 
+/**
+ * The unit a sentence counts in, when it names one.
+ *
+ * A board's number can match its sentence and still be wrong: on 19 Dec a card read "2.5 بلوكة" in a
+ * sentence counting tons. The number rule compared values only, so it kept the card - the sentence
+ * says 2.5 and the card says 2.5 - while the card measured blocks in a sentence about tonnage. The
+ * unit is half of what a figure states, so the rule has to read it.
+ *
+ * A family is what makes "كيلومتر" and "كم" the same word: the card may abbreviate what the voice
+ * says. Words are compared with their own noise stripped (the article, the case endings, the Arabic
+ * letters that alternate in speech), which is the same treatment the number parse gives its digits.
+ */
+const UNIT_FAMILIES: Record<string, string[]> = {
+    mass: ['طن', 'اطنان', 'كيلو', 'كيلوجرام', 'كجم', 'كج', 'جرام', 'جم', 'ton', 'tons', 'kg', 'kilogram', 'kilogramme', 'gram', 'g'],
+    length: ['متر', 'امتار', 'كيلومتر', 'كم', 'سنتيمتر', 'سم', 'مليمتر', 'ملم', 'mile', 'meter', 'metre', 'kilometer', 'kilometre', 'centimeter', 'millimeter', 'mm', 'cm', 'km'],
+    time: ['ثانية', 'ثواني', 'دقيقة', 'دقائق', 'ساعة', 'ساعات', 'يوم', 'ايام', 'اسبوع', 'اسابيع', 'شهر', 'شهور', 'سنة', 'سنوات', 'عام', 'اعوام', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year'],
+    power: ['واط', 'كيلوواط', 'ميجاواط', 'جيجاواط', 'واطس', 'watt', 'kilowatt', 'megawatt', 'gigawatt', 'kw', 'mw', 'gw'],
+    wavelength: ['نانومتر', 'ميكرومتر', 'nanometer', 'nanometre', 'micrometer', 'nm'],
+    area: ['مترمربع', 'كيلومترمربع', 'هكتار', 'فدان', 'squaremeter', 'hectare', 'acre'],
+    volume: ['لتر', 'مليلتر', 'جالون', 'مترمكعب', 'litre', 'liter', 'milliliter', 'gallon', 'cubicmeter'],
+};
+
+/** A word with the noise the voice does not say taken off: the article, the endings, the variants. */
+const normalizeUnitWord = (value: string): string =>
+    String(value ?? '')
+        .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/[ىي]/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/^ال/, '')
+        .replace(/[^\p{L}\p{N}]/gu, '')
+        .toLowerCase();
+
+/** The family a word belongs to, or null when it names no unit this rule knows. */
+const unitFamilyOf = (value: string): string | null => {
+    const word = normalizeUnitWord(value);
+    if (!word) return null;
+    for (const [family, words] of Object.entries(UNIT_FAMILIES)) {
+        if (words.some((candidate) => normalizeUnitWord(candidate) === word)) return family;
+    }
+    return null;
+};
+
+/**
+ * Whether the sentence says the unit its card prints.
+ *
+ * Three answers, and the same discipline as the number rule: `spoken` when the unit or a word of its
+ * own family is in the sentence, `absent` when the sentence names units and none of them is this one,
+ * `silent` when the sentence names no unit at all. Only `absent` drops the card, because a sentence
+ * that counts nothing in particular cannot contradict the unit printed on it.
+ */
+export const unitSpokenInSentence = (text: string, unit: string): 'spoken' | 'absent' | 'silent' => {
+    const wanted = normalizeUnitWord(unit);
+    if (!wanted) return 'spoken';
+    const tokens = String(text ?? '')
+        .split(/[^\p{L}\p{N}]+/u)
+        .map((token) => normalizeUnitWord(token))
+        .filter(Boolean);
+    const families = new Set(tokens.map((token) => unitFamilyOf(token)).filter((family): family is string => Boolean(family)));
+    if (!families.size) {
+        // A sentence that counts nothing in particular cannot contradict a card: the unit is spoken
+        // when the words are there, and silent when they are not.
+        return tokens.includes(wanted) ? 'spoken' : 'silent';
+    }
+    const own = unitFamilyOf(unit);
+    // The sentence counts in a unit, and this card does not count in that unit. Whether the word is
+    // printed in the sentence or not, the figure is about something else: "2.5 بلوكة" inside a
+    // sentence about tonnage is a number that answers a different question.
+    if (!own) return 'absent';
+    return families.has(own) ? 'spoken' : 'absent';
+};
+
 /** The shape the enforcement needs: a scene with words and components, and nothing else. */
 interface NumberedScene {
     id?: string;
@@ -163,9 +235,18 @@ export const enforceSceneNumbers = <T extends NumberedProject>(project: T): { pr
             if (relation !== 'quantity' && relation !== 'n') return true;
             const value = entry.props?.value;
             if (typeof value !== 'number') return true;
-            if (quantityBoardDecision(text, value) !== 'drop') return true;
-            dropped.push(`${scene.id ?? '?'}:${value}`);
-            return false;
+            if (quantityBoardDecision(text, value) === 'drop') {
+                dropped.push(`${scene.id ?? '?'}:${value}`);
+                return false;
+            }
+            // The unit is the other half of what the card states. A card in a sentence counting tons
+            // that prints blocks is a figure about something else, however well its number matches.
+            const unit = (entry.props as { unit?: unknown }).unit;
+            if (typeof unit === 'string' && unitSpokenInSentence(text, unit) === 'absent') {
+                dropped.push(`${scene.id ?? '?'}:${value} ${unit}`);
+                return false;
+            }
+            return true;
         });
     }
     return { project, dropped };

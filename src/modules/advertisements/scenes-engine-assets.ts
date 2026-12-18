@@ -403,8 +403,12 @@ const chromeForScene = (index, total) => { const first = index === 0; const last
 topic.style.cssText = 'min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15';
 const fitTopic = () => {
   if (channelMark) head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px';
-  let size = 24;
-  const min = 14;
+  // The title is type on a film, so it scales with the frame like every other piece of type here. It
+  // used to be a fixed 24px with a 14px floor, which made it the same size at 720 and at 1080: on
+  // 19 Dec the glyphs measured 26px of ink tall and 155px wide at both, so a 1080 film carried a
+  // 720 title. SCALE is the frame's own measure, and the floor scales with it.
+  let size = Math.round(24 * SCALE);
+  const min = Math.round(14 * SCALE);
   topic.style.fontSize = size + 'px';
   // Keep all the words. At ordinary render sizes the planned title fits in at most
   // two lines; an old title outside that budget is never clipped at render time.
