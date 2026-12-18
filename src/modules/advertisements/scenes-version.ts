@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'bca7ee6a60093a90', // the band fades into the picture, and the credit keeps its own baseline
     'dc36ff9ac7b3144c', // the caption band is opaque: the worst pixel behind the type is the band
     'b73ee87b5ceb47f1', // the caption band carries its own ground, the accent tint is derived to a margin, 45px captions
     '2d8e6b90c9861184', // a photograph keeps its own contrast: one mild grade, no target luma, no drop
