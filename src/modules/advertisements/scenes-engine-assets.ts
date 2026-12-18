@@ -188,7 +188,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
-.credit{position:absolute;left:32px;right:32px;bottom:18px;text-align:center;font-size:18px;font-weight:600;color:#fff;opacity:.88;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
+.credit{position:absolute;left:32px;right:32px;bottom:6px;text-align:right;font-size:15px;font-weight:600;color:#fff;opacity:.6;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
@@ -408,7 +408,7 @@ fitTopic();
 document.fonts.ready.then(fitTopic);
 if (channelMark) new ResizeObserver(fitTopic).observe(channelMark);
 const sect = el('div', 'sect', chrome);
-const sq = el('span', 'sq', sect); if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
+if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
 // The band is measured in the same units as the rest of the frame. It used to be a fixed 34px type
@@ -422,7 +422,15 @@ const CAP_FS = Math.max(14, Math.round(H * 0.0625)), CAP_BOTTOM = Math.round(H *
    edge instead. Both read the same number, so the two can never disagree. */
 const CAP_BAND = Number(window.__CAP_BAND__ || 0);
 caps.style.fontSize = CAP_FS + 'px';
-if (CAP_BAND > 0) { caps.style.bottom = '0px'; caps.style.height = CAP_BAND + 'px'; caps.style.alignItems = 'center'; caps.style.padding = '0 6%'; caps.style.background = 'var(--bg)'; }
+if (CAP_BAND > 0) {
+  // The band is a fade, not a bar: it starts transparent a quarter of the frame up and reaches the
+  // ground under the type, so a vertical column through it falls with no step a viewer can point at.
+  const fadeH = Math.round(H * 0.26);
+  caps.style.bottom = '0px'; caps.style.height = fadeH + 'px';
+  caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'center';
+  caps.style.padding = '0 6% ' + Math.round(H * 0.014) + 'px';
+  caps.style.background = 'linear-gradient(180deg,transparent 0%,color-mix(in srgb,var(--bg) 55%,transparent) 42%,var(--bg) 68%,var(--bg) 100%)';
+}
 else { caps.style.bottom = CAP_BOTTOM + 'px'; }
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
 function fitCaps() { const avail = (root.clientWidth || W) - 2 * Math.round(40 * SCALE) - 2 * Math.round(30 * SCALE); let fs = CAP_FS; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > CAP_MIN && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
