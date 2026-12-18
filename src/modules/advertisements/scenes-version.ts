@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '2cfff4c76c52000e', // a one-word last line joins the line before it when it fits at the band's own size
     'e6242d580905e79c', // the chrome has no ground band: the title and chip carry their own scrim, at the 64px margin
     '27edf9a9a8120d93', // no stage grid, the chip on the first scene only, and the caption line drawn whole
     '83e3c928746ec24c', // the chrome carries its own ground, like the caption

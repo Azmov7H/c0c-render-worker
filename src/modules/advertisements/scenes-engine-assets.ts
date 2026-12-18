@@ -2200,15 +2200,32 @@ function seek(t) {
     // is a pause in the voice now, from captionLines, the same rule the motion engine ends a line
     // on. The character budget only decides how far a line may reach, never where it ends.
     const groups = captionLines(relWords.map((w) => ({ text: w[0], start: w[1], end: w[2] })));
-    let start = 0, count = relWords.length, seen = 0;
+    let start = 0, count = relWords.length, seen = 0, prevStart = -1, prevCount = 0;
     for (let g = 0; g < groups.length; g += 1) {
       if (wi < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
+      prevStart = seen; prevCount = groups[g].length;
       seen += groups[g].length;
     }
-    const grp = relWords.slice(start, start + count);
+    // A one-word line at the end of a scene is a lone word on a black band. Take it back into the
+    // line before it when the two still fit one line at the caption's own size; a fragment that
+    // genuinely cannot fit keeps its own line rather than shrinking the band's type.
+    let merged = count === 1 && prevStart >= 0 && start + count === relWords.length;
+    if (merged) { start = prevStart; count = prevCount + 1; }
+    const drawRange = (s0, n0) => {
+      capPill.innerHTML = '';
+      relWords.slice(s0, s0 + n0).forEach((w) => { const sp = el('span', '', capPill); sp.textContent = w[0] + ' '; });
+      const fit = fitCaps();
+      window.__CAPFIT__ = window.__CAPFIT__ || [];
+      window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: relWords.slice(s0, s0 + n0).map((w) => w[0]).join(' ') }, fit));
+      return fit;
+    };
     caps.style.opacity = 1;
-    const key = active.idx + ':' + start + ':' + count;
-    if (key !== capKey) { capKey = key; capPill.innerHTML = ''; grp.forEach((w) => { const s = el('span', '', capPill); s.textContent = w[0] + ' '; }); window.__CAPFIT__ = window.__CAPFIT__ || []; window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: grp.map((w) => w[0]).join(' ') }, fitCaps())); }
+    let key = active.idx + ':' + start + ':' + count;
+    if (key !== capKey) {
+      capKey = key;
+      const fit = drawRange(start, count);
+      if (merged && (fit.wrapped || fit.fs !== CAP_FS)) { start = prevStart + prevCount; count = 1; capKey = active.idx + ':' + start + ':' + count; drawRange(start, count); }
+    }
     // A caption word appears when the voice reaches it. The whole clause used to be drawn from its
     // first word, so the line carried the number and the rest of the sentence seconds before they
     // were spoken: Ali, 17 Dec, watching "700" sit in the subtitle before the narrator said it. The
