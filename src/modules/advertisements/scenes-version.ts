@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '8d7b963be7e17afd', // a weight is annotated, not measured, and the band runs off the frame
     '916eb051aecb78d5', // a scale draws the subject against a person, the number as annotation
     '42ff4a313c79d444', // the number is the board, and two objects stand in opposite thirds
     'a388b79ec8c8bccd', // no cube, no label line, a part at its own x, and a ground that recedes

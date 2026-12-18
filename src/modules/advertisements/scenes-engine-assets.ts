@@ -1817,13 +1817,18 @@ const routePart = (props, ctx) => {
  * number with a unit. Drawn against a person it becomes a size the eye can feel, and the number, when
  * there is one, is an annotation on the dimension line rather than the picture.
  */
+/** Units of mass: a weight is never drawn as a measured length. */
+const MASS_UNITS = /(طن|كجم|كيلو|جرام|gram|kg|ton|t\b)/i;
+
 const scalePart = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
   const ground = el('div', 'fig-ground', frame);
-  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
+  // Past the frame's own edges, so the surface runs off the picture instead of ending in a visible
+  // left and right end inside it.
+  ground.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   const horizon = el('div', 'fig-horizon', frame);
-  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
+  horizon.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
   const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
   svg.style.width = '100%';
   svg.style.height = '100%';
@@ -1834,19 +1839,29 @@ const scalePart = (props, ctx) => {
   // The reference first, small and plain, where the eye can take it in one look.
   const refGrp = bsvg('g', { transform: 'translate(74 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
   PARTS.person('var(--text)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.75 }, refGrp));
-  const refLabel = bsvg('text', { x: 74, y: GROUND + 9, 'text-anchor': 'middle', 'font-size': 5, fill: 'var(--text)', opacity: 0.55, 'font-family': 'var(--font-display)' }, svg);
-  refLabel.textContent = 'إنسان';
   // The subject, drawn at its proportion beside it, standing on the same ground.
   const subjGrp = bsvg('g', { transform: 'translate(168 ' + GROUND + ') scale(' + (subjectH / 100) + ') translate(-50 -100)' }, svg);
   const art = PARTS[props.subject] || PARTS.block || PARTS.person;
   art('var(--accent)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs }, subjGrp));
   // The dimension line: how tall, marked against the subject's own height, with the sentence's number
   // as an annotation on it.
+  // A dimension line measures a length. A weight is not a length: writing tonnes on a height is a wrong
+  // drawing, not a loose one. So the line is drawn only when the sentence measures distance, height or
+  // time, and a weight is an annotation beside the subject with nothing measuring it.
+  const measured = !MASS_UNITS.test(String(props.unit || ''));
   const dimX = 232;
-  const dim = bsvg('line', { x1: dimX, y1: GROUND, x2: dimX, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.6, 'stroke-dasharray': '2 1.6' }, svg);
-  bsvg('line', { x1: dimX - 4, y1: GROUND, x2: dimX + 4, y2: GROUND, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
-  bsvg('line', { x1: dimX - 4, y1: GROUND - subjectH, x2: dimX + 4, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
-  const num = bsvg('text', { x: dimX + 7, y: GROUND - subjectH / 2, 'font-size': 11, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'start' }, svg);
+  const dim = measured
+    ? bsvg('line', { x1: dimX, y1: GROUND, x2: dimX, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.6, 'stroke-dasharray': '2 1.6' }, svg)
+    : null;
+  if (measured) {
+    bsvg('line', { x1: dimX - 4, y1: GROUND, x2: dimX + 4, y2: GROUND, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
+    bsvg('line', { x1: dimX - 4, y1: GROUND - subjectH, x2: dimX + 4, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
+  }
+  // Clear space on the left of the subject - the reading side of an RTL frame - never over it.
+  // Inside the visible frame: the drawing is cropped top and bottom by the slice, so an annotation at
+  // the subject's full height fell off the top of the picture.
+  const annotationY = GROUND - Math.min(subjectH, 54) - 4;
+  const num = bsvg('text', { x: 116, y: annotationY, 'font-size': 11, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'end' }, svg);
   num.textContent = typeof props.value === 'number' ? fmt(props.value) + (props.unit ? ' ' + props.unit : '') : '×' + ratio;
   const t = ctx.T(typeof props.at === 'number' ? props.at : 0);
   return { el: wrap, update(u) {
@@ -1856,9 +1871,9 @@ const scalePart = (props, ctx) => {
     const h = REF + (subjectH - REF) * p;
     subjGrp.setAttribute('transform', 'translate(168 ' + GROUND + ') scale(' + (h / 100) + ') translate(-50 -100)');
     subjGrp.style.opacity = String(0.35 + 0.65 * p);
-    dim.style.opacity = String(p);
+    if (dim) dim.style.opacity = String(p);
     num.style.opacity = String(p);
-    num.setAttribute('y', String(GROUND - h / 2));
+    num.setAttribute('y', String(GROUND - Math.min(h, 54) - 4));
   } };
 };
 
@@ -2052,7 +2067,9 @@ function fitScene(s) {
     // leaving the labels outside it is what cut the noun in half and left a sliver of the date.
     wrap.style.height = blockShare + 'px';
     wrap.style.maxHeight = blockShare + 'px';
-    wrap.style.overflow = 'hidden';
+    // A board with a drawing frame clips its labels to the frame; a board whose drawing is a band lets it
+    // run past the box, or the ground ends in a visible edge inside the picture.
+    wrap.style.overflow = frame ? 'visible' : 'hidden';
     wrap.style.display = 'flex';
     wrap.style.flexDirection = 'column';
     wrap.style.alignItems = 'flex-start';
