@@ -428,7 +428,9 @@ if (CAP_BAND > 0) {
   // toward the margin instead of into anything.
   const fadeH = Math.round(H * 0.39);
   caps.style.bottom = '0px'; caps.style.height = fadeH + 'px';
-  caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'flex-end';
+  // The document is RTL, so the cross axis runs right to left: flex-start puts the column against the
+  // right margin, which is where the title already sits.
+  caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'flex-start';
   caps.style.textAlign = 'right';
   caps.style.padding = '0 ' + Math.round(64 * (W / 1280)) + 'px ' + Math.round(H * 0.046) + 'px';
   caps.style.maxWidth = '100%';
