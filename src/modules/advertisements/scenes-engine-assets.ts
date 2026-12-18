@@ -175,16 +175,14 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .chrome{position:absolute;top:0;left:0;right:0;z-index:5;padding:34px 64px 46px;background:none}
 /* The chrome carries its own ground for the same reason the caption does: white type on pale cloud is
    the least readable thing in a film, and it only ever appears on the frame the chrome belongs to. */
-.head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px;
- width:max-content;max-width:100%;background:rgba(6,8,12,0.78);border-radius:12px;padding:6px 14px}
+.head{display:flex;justify-content:flex-end;align-items:baseline;gap:14px;font-weight:700;height:auto;color:#fff;margin:0 0 4px 0;max-width:100%}
 .counter{font-size:20px;color:var(--muted);font-weight:600;direction:ltr}
-.sect{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:24px;color:var(--accent-text);font-weight:700;height:34px;position:relative;
- width:max-content;max-width:100%;background:rgba(6,8,12,0.78);border-radius:999px;padding:0 14px}
+.sect{display:flex;align-items:center;gap:10px;color:var(--accent-text);font-weight:700;height:auto;position:relative;margin:0 0 14px 0;max-width:100%}
 .sq{width:12px;height:12px;background:var(--accent);border-radius:3px;display:inline-block}
 .logo{position:absolute;inset-inline-end:0;top:-6px;height:40px;width:96px;object-fit:contain;object-position:left center;display:block}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
-.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;align-items:flex-end;text-align:right;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
+.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:right;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
 .caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;color:var(--cap-text,var(--text));background:var(--cap-bg,linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%));-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:var(--cap-shadow,0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06))}
 .caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
@@ -420,6 +418,12 @@ const sect = el('div', 'sect', chrome);
 if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
+// The chrome is not a band across the top: the title and the chip are the caption column's first
+// two lines, inside the ground the caption already draws. No second background, and the
+// photograph keeps the top of the frame. The space is reserved on every frame, so the ground
+// cannot jump between the frame that carries the title and the frames that do not.
+caps.insertBefore(sect, capPill); caps.insertBefore(head, capPill); if (chrome.parentNode) chrome.remove();
+head.style.fontSize = CAP_FS + 'px'; sect.style.fontSize = Math.round(CAP_FS * 0.62) + 'px';
 // The band is measured in the same units as the rest of the frame. It used to be a fixed 34px type
 // on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
