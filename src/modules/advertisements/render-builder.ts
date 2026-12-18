@@ -1,4 +1,3 @@
-import { undrawableFromValidation } from './scene-refusal';
 import { validateScenesProject, type ScenesProject } from './scenes.schema';
 
 /**
@@ -59,13 +58,12 @@ export const planRender = (
                     : `${NO_SCENES_PLAN}: the ${videoStyle} style has none, and no failure was recorded`,
             };
         }
-        // A plan that exists and breaks the engine's own rules is refused, not drawn by the other
-        // engine. It used to fall back to the motion renderer, which returned a film: a plausible
-        // one, not the one the person asked for, with nothing on screen to say so. On 18 Dec that
-        // silently replaced a scenes film with an 82-second motion film because one scene carried a
-        // number its caption contradicted. An error is honest; a substitution is not.
-        const scenes = (scenesProject as { scenes?: { id?: string }[] } | null)?.scenes ?? [];
-        throw undrawableFromValidation(parsed.errors[0] ?? 'the plan does not validate', scenes);
+        return {
+            builder: 'motion',
+            fallbackReason: `the ${videoStyle} style's scenes plan does not validate (${parsed.errors
+                .slice(0, 3)
+                .join('; ')})`,
+        };
     }
     return { builder: 'scenes', scenes: parsed.project };
 };
