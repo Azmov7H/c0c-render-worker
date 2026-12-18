@@ -1651,6 +1651,20 @@ const drawPart = (parent, name, tone, opts) => {
   return grp;
 };
 
+/**
+ * The ground every drawing stands on.
+ *
+ * Two layers and no line between them: the surface is a gradient that starts at nothing at the horizon
+ * and darkens toward the viewer, so the horizon is where two values meet rather than a rule drawn across
+ * the frame. It runs well past the frame on both sides, because a band that stops short of an edge reads
+ * as a bug at the edge where it stops.
+ */
+const bandLayers = (frame) => {
+  const ground = el('div', 'fig-ground', frame);
+  ground.style.cssText = 'position:absolute;left:-40%;right:-40%;bottom:0;height:30%;background:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.34) 14%,rgba(0,0,0,.66) 100%);z-index:0;pointer-events:none';
+  return { ground };
+};
+
 const figurePart = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
@@ -1668,12 +1682,7 @@ const figurePart = (props, ctx) => {
   // width, with the objects standing on the horizon at the band's own height. They are HTML boxes rather
   // than SVG shapes so they reach both edges exactly - a square view box letterboxes inside a wide frame,
   // which is what left a horizon that stopped short of the edge.
-  const ground = el('div', 'fig-ground', frame);
-  // A surface, not a strip: haze at the horizon, darker toward the viewer, and no hard top edge - the
-  // band fades in where the horizon is rather than starting as a rectangle.
-  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
-  const horizon = el('div', 'fig-horizon', frame);
-  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
+  bandLayers(frame);
   // Slice, not meet: the drawing covers the frame instead of letterboxing inside it, so a part's x is a
   // fraction of the frame's width rather than of a box in the middle of it. Meet was why two objects sat
   // in the left two thirds with the right third empty.
@@ -1831,12 +1840,7 @@ const DENSITY = { block: 2500, pyramid: 2500, city: 600, water: 1000, sand: 1600
 const scalePart = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
-  const ground = el('div', 'fig-ground', frame);
-  // Past the frame's own edges, so the surface runs off the picture instead of ending in a visible
-  // left and right end inside it.
-  ground.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:0;height:20%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
-  const horizon = el('div', 'fig-horizon', frame);
-  horizon.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:20%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
+  bandLayers(frame);
   const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
   svg.style.width = '100%';
   svg.style.height = '100%';
