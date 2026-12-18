@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'b73ee87b5ceb47f1', // the caption band carries its own ground, the accent tint is derived to a margin, 45px captions
     '2d8e6b90c9861184', // a photograph keeps its own contrast: one mild grade, no target luma, no drop
     '8bb97a72486cd887', // the grade keeps a contrast floor and drops a plate it cannot place, and a fallback is never cached
     '5d5cc79e75f7957d', // the plates are graded together, so a film with ten photographs still reaches its first frame

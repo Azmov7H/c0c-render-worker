@@ -415,7 +415,8 @@ const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); l
 // on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
 // every size derived from that column came out non-proportional between the two.
-const CAP_FS = Math.max(14, Math.round(H * 0.047)), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = Math.max(12, Math.round(H * 0.030));
+// 45px at 720p, the reference study's caption size for 1280 wide: 0.0625 of the height.
+const CAP_FS = Math.max(14, Math.round(H * 0.0625)), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = Math.max(12, Math.round(H * 0.030));
 /* A reserved strip under the picture is the caption's own room: the words sit in the middle of it and
    the strip's height is where the picture stopped. Over the picture the pill floats above the bottom
    edge instead. Both read the same number, so the two can never disagree. */
@@ -2400,6 +2401,57 @@ window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => 
 // The grade a photograph gets depends on how bright it is, and a plate cannot be measured until it has
 // decoded. So every plate is measured here, before the film is declared ready: the worker waits on
 // __ready, which means no frame is ever captured with a plate at the wrong grade.
-document.fonts.ready.then(() => { fitAll(); seek(0); window.__ready = true; });
+// The accent word in the caption is the channel's accent, and a channel's accent is chosen to look right
+// as a shape, not to be read as type on a dark band. The engine derives the tint from the accent - same
+// hue, lifted until it can be read - and refuses a tint that cannot reach three to one against the worst
+// pixel the band allows, because a caption nobody can read is not a caption.
+const CAP_WORST_PIXEL = 0.1;
+const CAP_ACCENT_MIN_RATIO = 3;
+// The tint is derived to a margin, not to the line: compression softens an edge and eats a tenth of a ratio.
+const CAP_ACCENT_TARGET_RATIO = 3.6;
+const deriveCapAccent = () => {
+  const read = (name, fallback) => {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const hex = /^#([0-9a-f]{6})$/i.exec(raw);
+    if (!hex) return fallback;
+    return [parseInt(hex[1].slice(0, 2), 16) / 255, parseInt(hex[1].slice(2, 4), 16) / 255, parseInt(hex[1].slice(4, 6), 16) / 255];
+  };
+  const luma = (rgb) => 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const toHsl = (rgb) => {
+    const mx = Math.max(...rgb), mn = Math.min(...rgb), d = mx - mn;
+    let h = 0;
+    if (d !== 0) {
+      if (mx === rgb[0]) h = 60 * (((rgb[1] - rgb[2]) / d) % 6);
+      else if (mx === rgb[1]) h = 60 * ((rgb[2] - rgb[0]) / d + 2);
+      else h = 60 * ((rgb[0] - rgb[1]) / d + 4);
+    }
+    const l = (mx + mn) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    return [h < 0 ? h + 360 : h, s, l];
+  };
+  const fromHsl = (h, s, l) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = l - c / 2;
+    const seg = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return seg.map((v) => Math.min(1, Math.max(0, v + m)));
+  };
+  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const accent = read('--accent', [1, 0.42, 0.21]);
+  const [hue, sat] = toHsl(accent);
+  let lightness = toHsl(accent)[2];
+  let tint = accent;
+  // Lift the same hue until it reads, and stop at the point where it stops looking like the accent.
+  for (let guard = 0; guard < 40; guard += 1) {
+    tint = fromHsl(hue, Math.max(0.55, sat), lightness);
+    if (ratio(luma(tint), CAP_WORST_PIXEL) >= CAP_ACCENT_TARGET_RATIO) break;
+    lightness = Math.min(0.92, lightness + 0.02);
+  }
+  const ok = ratio(luma(tint), CAP_WORST_PIXEL) >= CAP_ACCENT_MIN_RATIO;
+  document.documentElement.style.setProperty('--cap-on', ok ? hexOf(tint) : 'var(--text)');
+  window.__CAP_ACCENT__ = { accent: hexOf(accent), tint: ok ? hexOf(tint) : 'var(--text)', hue: Math.round(hue), ratio: Math.round(ratio(luma(tint), CAP_WORST_PIXEL) * 100) / 100, ok };
+};
+document.fonts.ready.then(() => { deriveCapAccent(); fitAll(); seek(0); window.__ready = true; });
 })();
 `;
