@@ -1561,18 +1561,11 @@ const PARTS = {
     ['line', { x1: 62, y1: 30, x2: 62, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
   ],
   person: (tone) => [
-    // Proportion, not detail, and the right two or three shapes: a whole head, shoulders wider than it,
-    // arms at the sides, and legs that are two shapes rather than a notch. A flat-topped head on a narrow
-    // neck with a split trapezoid under it reads as a mannequin.
-    ['circle', { cx: 50, cy: 16, r: 9, fill: tone }],
-    // Torso and shoulders, one shape, wider at the shoulders than the head.
-    ['polygon', { points: '36,52 40,34 60,34 64,52 64,64 36,64', fill: tone }],
-    // Arms, one each side, hanging to the hip.
-    ['polygon', { points: '30,40 36,36 36,70 30,70', fill: tone }],
-    ['polygon', { points: '64,36 70,40 70,70 64,70', fill: tone }],
-    // Legs, two shapes with a gap that belongs to the stance.
-    ['polygon', { points: '38,64 48,64 48,92 39,92', fill: tone }],
-    ['polygon', { points: '52,64 62,64 61,92 52,92', fill: tone }],
+    // One silhouette, not parts placed beside each other: the arms are part of the outline, the legs meet
+    // the torso, and nothing has a gap to get wrong. The head sits on the shoulders rather than above
+    // them, and low enough that the frame's crop cannot cut it.
+    ['circle', { cx: 50, cy: 26, r: 10, fill: tone }],
+    ['path', { d: 'M36 36 L30 40 L30 72 L35 72 L36 60 L36 64 L39 92 L48 92 L50 66 L52 92 L61 92 L64 64 L64 60 L65 72 L70 72 L70 40 L64 36 Z', fill: tone }],
   ],
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
