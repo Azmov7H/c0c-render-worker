@@ -172,7 +172,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .psig{margin-top:.783em;font-size:.548em;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
-.chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
+.chrome{position:absolute;top:0;left:0;right:0;z-index:5;padding:34px 32px 46px;background:linear-gradient(180deg,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0.72) 45%,rgba(0,0,0,0) 100%)}
+/* The chrome carries its own ground for the same reason the caption does: white type on pale cloud is
+   the least readable thing in a film, and it only ever appears on the frame the chrome belongs to. */
 .head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px}
 .counter{font-size:20px;color:var(--muted);font-weight:600;direction:ltr}
 .sect{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:24px;color:var(--accent-text);font-weight:700;height:34px;position:relative}
