@@ -50,6 +50,8 @@ export interface InkSpan {
     first: number;
     last: number;
     width: number;
+    /** The widest run of empty columns inside the ink: a word broken in two shows up here. */
+    largestGap: number;
 }
 
 /** A rectangle in the frame's own CSS pixels, as the page reports it. */
@@ -158,6 +160,8 @@ export const inkColumns = (
     let first = -1;
     let last = -1;
     let columns = 0;
+    let largestGap = 0;
+    let gap = 0;
     for (let x = 0; x < width; x += 1) {
         let inked = 0;
         for (let y = 0; y < height; y += 1) {
@@ -165,11 +169,17 @@ export const inkColumns = (
         }
         if (inked >= rows) {
             if (first < 0) first = x;
+            // A hole counts only when ink follows it: the empty columns after the last glyph are the
+            // margin of the crop, not a break in the word.
+            if (gap > largestGap) largestGap = gap;
             last = x;
             columns += 1;
+            gap = 0;
+        } else if (first >= 0) {
+            gap += 1;
         }
     }
-    return { columns, first, last, width };
+    return { columns, first, last, width, largestGap };
 };
 
 /** Decode a PNG crop to gray, through the same FFmpeg the encode uses. */
@@ -300,6 +310,15 @@ export const checkBoardFrame = (measurement: BoardMeasurement): void => {
             target,
             'board-no-unit',
             'the board drew no ink where its unit goes: the number is on the frame with nothing measuring it'
+        );
+    }
+    // A unit is one word. Ink with a wide hole in the middle of it is a word broken in two, which is
+    // what "نانومتر" looked like when the row was a flex box and the slot narrowed: "نا" then "نومتر".
+    if (unit && unit.largestGap >= Math.max(6, Math.round(unit.columns * 0.3))) {
+        throw refusal(
+            target,
+            'board-unit-broken',
+            `the board's unit is broken in two on the frame: a ${unit.largestGap}px gap inside a ${unit.columns}px word`
         );
     }
 };

@@ -80,7 +80,7 @@ describe('ink in a cropped frame', () => {
 
     it('counts the columns a glyph occupies', () => {
         const span = inkColumns(gray(40, 20, (x) => x >= 8 && x < 20), 40, 20);
-        expect(span).toEqual({ columns: 12, first: 8, last: 19, width: 40 });
+        expect(span).toEqual({ columns: 12, first: 8, last: 19, width: 40, largestGap: 0 });
     });
 
     it('finds nothing on flat ground, however bright it is', () => {
@@ -112,7 +112,7 @@ describe('the frame a board is measured on', () => {
 
 describe('a board that has to prove it drew its number', () => {
     const target = { sceneId: 's1', sceneNumber: 1, atSec: 11.5, beforeSec: 10.65 };
-    const span = (columns: number) => ({ columns, first: 4, last: 4 + columns, width: 200 });
+    const span = (columns: number, largestGap = 0) => ({ columns, first: 4, last: 4 + columns, width: 200, largestGap });
     const measurement = (root: number, value: number, unit: number) => ({
         target,
         root: span(root),
@@ -133,6 +133,12 @@ describe('a board that has to prove it drew its number', () => {
 
     it('refuses a number with no unit', () => {
         expect(() => checkBoardFrame(measurement(60, 40, 0))).toThrow(/no ink where its unit goes/);
+    });
+
+    it('refuses a unit broken in two on the frame', () => {
+        expect(() =>
+            checkBoardFrame({ ...measurement(60, 40, 40), unit: span(40, 30) })
+        ).toThrow(/broken in two/);
     });
 
     it('refuses when the board it names never drew at all', () => {

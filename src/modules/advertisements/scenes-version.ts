@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '90d85f9c73d4ba42', // a cue follows the words that move, the unit sits inline, and the gate sees a word broken in two
     '29cd1a2700269485', // the gate measures the board it names, and a unit sizes itself to its slot instead of breaking
     'f3b6e44dbd8d15ac', // the title scales with the frame, and a card's unit is read against the sentence's own units
     '994c5c757e8ae1f8', // a board proves on the rendered frame that its number and its unit have ink, and a number scene begins at its cue
