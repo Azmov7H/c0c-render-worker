@@ -1549,6 +1549,17 @@ const PARTS = {
     // No country given or one we do not hold: a plain banner, never a guess at a nation's flag.
     return [['rect', { x: 0, y: 0, width: 100, height: 66, fill: tone }], ['rect', { x: 0, y: 22, width: 100, height: 10, fill: 'var(--bg)', opacity: '0.5' }]];
   },
+  // A stone block: the thing the pyramids are made of, and the subject of the scale sentence in the
+  // film. Drawn with a lit top and a shaded side and two courses, the way the route's marks are, so a
+  // block looks like stone wherever it appears.
+  block: (tone) => [
+    ['rect', { x: 8, y: 30, width: 84, height: 62, fill: tone }],
+    ['polygon', { points: '8,30 92,30 78,18 22,18', fill: tone, opacity: '0.55' }],
+    ['polygon', { points: '92,30 92,92 84,92 84,22', fill: '#000', opacity: '0.25' }],
+    ['line', { x1: 8, y1: 56, x2: 92, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
+    ['line', { x1: 44, y1: 56, x2: 44, y2: 92, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
+    ['line', { x1: 62, y1: 30, x2: 62, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
+  ],
   person: (tone) => [
     ['circle', { cx: 50, cy: 26, r: 15, fill: tone }],
     ['path', { d: 'M22 92 C22 62 34 50 50 50 C66 50 78 62 78 92 Z', fill: tone }],
@@ -1799,6 +1810,59 @@ const routePart = (props, ctx) => {
   } };
 };
 
+/**
+ * The scale: the subject drawn against something the viewer already knows the size of.
+ *
+ * A weight, a height, a distance or a span of years is a magnitude, and a magnitude on a board is a
+ * number with a unit. Drawn against a person it becomes a size the eye can feel, and the number, when
+ * there is one, is an annotation on the dimension line rather than the picture.
+ */
+const scalePart = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  const ground = el('div', 'fig-ground', frame);
+  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
+  const horizon = el('div', 'fig-horizon', frame);
+  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
+  const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
+  svg.style.width = '100%';
+  svg.style.height = '100%';
+  const GROUND = 74;
+  const REF = 22; // the reference's height in the drawing's own units
+  const ratio = Math.max(1, Math.min(40, Number(props.ratio) || 4));
+  const subjectH = Math.min(66, REF * ratio);
+  // The reference first, small and plain, where the eye can take it in one look.
+  const refGrp = bsvg('g', { transform: 'translate(74 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
+  PARTS.person('var(--text)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.75 }, refGrp));
+  const refLabel = bsvg('text', { x: 74, y: GROUND + 9, 'text-anchor': 'middle', 'font-size': 5, fill: 'var(--text)', opacity: 0.55, 'font-family': 'var(--font-display)' }, svg);
+  refLabel.textContent = 'إنسان';
+  // The subject, drawn at its proportion beside it, standing on the same ground.
+  const subjGrp = bsvg('g', { transform: 'translate(168 ' + GROUND + ') scale(' + (subjectH / 100) + ') translate(-50 -100)' }, svg);
+  const art = PARTS[props.subject] || PARTS.block || PARTS.person;
+  art('var(--accent)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs }, subjGrp));
+  // The dimension line: how tall, marked against the subject's own height, with the sentence's number
+  // as an annotation on it.
+  const dimX = 232;
+  const dim = bsvg('line', { x1: dimX, y1: GROUND, x2: dimX, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.6, 'stroke-dasharray': '2 1.6' }, svg);
+  bsvg('line', { x1: dimX - 4, y1: GROUND, x2: dimX + 4, y2: GROUND, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
+  bsvg('line', { x1: dimX - 4, y1: GROUND - subjectH, x2: dimX + 4, y2: GROUND - subjectH, stroke: 'var(--accent)', 'stroke-width': 0.8 }, svg);
+  const num = bsvg('text', { x: dimX + 7, y: GROUND - subjectH / 2, 'font-size': 11, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'start' }, svg);
+  num.textContent = typeof props.value === 'number' ? fmt(props.value) + (props.unit ? ' ' + props.unit : '') : '×' + ratio;
+  const t = ctx.T(typeof props.at === 'number' ? props.at : 0);
+  return { el: wrap, update(u) {
+    // The reference is there from the first frame - it is what the viewer measures with. The subject
+    // grows to its proportion on the cue, so the size arrives with the word that states it.
+    const p = eOut(bramp(u, t, 0.9));
+    const h = REF + (subjectH - REF) * p;
+    subjGrp.setAttribute('transform', 'translate(168 ' + GROUND + ') scale(' + (h / 100) + ') translate(-50 -100)');
+    subjGrp.style.opacity = String(0.35 + 0.65 * p);
+    dim.style.opacity = String(p);
+    num.style.opacity = String(p);
+    num.setAttribute('y', String(GROUND - h / 2));
+  } };
+};
+
+C.scale = (props, ctx) => scalePart(props, ctx);
 C.route = (props, ctx) => routePart(props, ctx);
 C.figure = (props, ctx) => figurePart(props, ctx);
 

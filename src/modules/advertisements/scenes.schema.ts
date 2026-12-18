@@ -20,6 +20,7 @@ export const SCENE_COMPONENT_KINDS = [
     'cta',
     'board',
     'route',
+    'scale',
     'process',
     'figure',
     'kinetic',
@@ -456,6 +457,27 @@ const routeProps = z.object({
     direction: z.enum(['up', 'down', 'across']).default('up'),
 });
 
+/**
+ * A scale: the subject drawn against something the viewer already knows the size of.
+ *
+ * A quantity that is a magnitude - a weight, a height, a distance, a span of time - is not a number on a
+ * board. It is the thing beside a reference, so the viewer feels the size instead of reading it. The
+ * number is an annotation on the drawing when there is one, never the drawing.
+ */
+const scaleProps = z.object({
+    at,
+    /** What is being measured. A part the engine draws, or nothing and the sentence carries it. */
+    subject: txt(24).default('block'),
+    /** What it is measured against: a person is the reference every viewer already knows. */
+    reference: z.enum(['person', 'city']).default('person'),
+    /** How many times the reference the subject is, when the sentence states it. */
+    ratio: z.number().min(1).max(40).default(4),
+    /** The sentence's own number, drawn as an annotation on the dimension line. */
+    value: z.number().optional(),
+    unit: txt(16).optional(),
+    label: txt(40).optional(),
+});
+
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
@@ -463,6 +485,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('cta', ctaProps),
     component('board', boardProps),
     component('route', routeProps),
+    component('scale', scaleProps),
     component('process', processProps),
     component('figure', figureProps),
     component('kinetic', kineticProps),
