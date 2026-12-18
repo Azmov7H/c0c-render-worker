@@ -23,7 +23,7 @@ import { FIGURE_PART_FOOTPRINT } from './scenes.schema';
  * what Ali called the drawings and the way they are drawn. In the band an object is sized to the band's
  * height instead, and the band itself runs edge to edge.
  */
-const FIGURE_BAND_HEIGHT = 0.78;
+const FIGURE_BAND_HEIGHT = 0.72;
 
 export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1119,7 +1119,7 @@ const bstyle = document.createElement('style');
 bstyle.textContent = [
 '.brd{width:100%;display:flex;flex-direction:column;align-items:center;gap:20px}',
 '.brd-lab{font-family:var(--font-display);color:var(--text);text-align:center;line-height:1.25}',
-'.brd-name{font-size:calc(46px * var(--bs));font-weight:700}',
+'.brd-name{font-size:calc(58px * var(--bs));font-weight:700}',
 '.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
 // The frame is the drawing. A rounded panel with a tint and an inner ring made every scene read as a
 // widget: a centred shape with empty ground around it. The box keeps its clipping and nothing else.
@@ -1134,8 +1134,8 @@ bstyle.textContent = [
 '.brd-cur{position:absolute;top:calc(-15px * var(--bs));width:calc(4px * var(--bs));height:calc(36px * var(--bs));border-radius:calc(2px * var(--bs));background:var(--accent);left:0;transform:translateX(-2px)}',
 '.brd-tick{position:absolute;top:calc(18px * var(--bs));font-family:var(--font-mono);font-size:calc(17px * var(--bs));color:var(--muted);transform:translateX(-50%)}',
 '.brd-mark{font-family:var(--font-display);font-size:calc(40px * var(--bs));font-weight:700;color:var(--accent-text)}',
-'.brd-num{font-family:var(--font-mono);font-size:calc(104px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(10px * var(--bs))}',
-'.brd-unit{font-size:calc(40px * var(--bs));color:var(--accent-text)}',
+'.brd-num{font-family:var(--font-mono);font-size:calc(188px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:flex;align-items:baseline;gap:calc(16px * var(--bs));line-height:.9}',
+'.brd-unit{font-size:calc(56px * var(--bs));color:var(--accent-text)}',
 '.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
 '.scene-content .brd-bar{flex-shrink:0}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
@@ -1301,11 +1301,12 @@ const boardQuantity = (props, ctx) => {
   // like a caption the reader has to reconcile with the figure.
   const repeated = String(props.noun || '') === String(props.unit || '');
   const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = repeated ? '' : props.noun;
-  const track = el('div', 'brd-bar', wrap); const fill = el('div', 'brd-bfill', track);
+  // No bar. A horizontal track with a partial fill under a number is a progress indicator, whatever it
+  // is meant to be: a quantity is carried by the number's size and position, not by a fill.
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.4);
-    num.style.opacity = p; track.style.opacity = 0.9 * p;
+    num.style.opacity = p;
     // The number is drawn at its value, on its cue, and holds. It used to count up from zero over
     // 1.4s, which put numbers on the picture that the narration never says: on 17 Dec a film showed
     // 326 and then 428 while the voice said seven hundred (Ali: "700 and 450 are not aligned with the
@@ -1315,7 +1316,6 @@ const boardQuantity = (props, ctx) => {
     val.textContent = fmt(props.value);
     val.style.opacity = g;
     val.style.transform = 'scale(' + (0.92 + 0.08 * g).toFixed(3) + ')';
-    fill.style.width = 100 * eOut(bramp(u, t, 1.4)) + '%';
     // The noun is part of the board's structure, not of its number: it belongs on the first frame,
     // with the shape and the unit, and only the digits wait for the word that states them. It used to
     // arrive after the number, so a scene whose number is cued four seconds in opened on a blank card
@@ -1660,7 +1660,10 @@ const figurePart = (props, ctx) => {
   ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   const horizon = el('div', 'fig-horizon', frame);
   horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
-  const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  // Slice, not meet: the drawing covers the frame instead of letterboxing inside it, so a part's x is a
+  // fraction of the frame's width rather than of a box in the middle of it. Meet was why two objects sat
+  // in the left two thirds with the right third empty.
+  const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
   // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
   // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.
   svg.style.width = '100%';
@@ -1683,14 +1686,16 @@ const figurePart = (props, ctx) => {
     // horizon. Distributing everything is what drew a planet as a half-disc at the edge of the frame.
     const n = Math.max(1, parts.length);
     const x = typeof p.x === 'number'
-      ? 34 + (Math.max(0, Math.min(100, p.x)) / 100) * 232
-      : (n === 1 ? 186 : 58 + (parts.indexOf(p) * 184) / (n - 1));
+      ? 52 + (Math.max(0, Math.min(100, p.x)) / 100) * 226
+      : (n === 1 ? 186 : 36 + (parts.indexOf(p) * 228) / (n - 1));
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
     // The base sits on the horizon: the art is drawn in a 100-unit box, so its bottom is placed at y = 74
     // and the object stands on the ground instead of floating over it.
-    const size = (${FIGURE_BAND_HEIGHT} * scale) / Math.sqrt(Math.max(1, parts.length));
+    // One or two objects stand at the band's full height and sit in opposite thirds; from three up they
+    // share the band. Smaller objects clustered in the middle left a gap the eye reads as an error.
+    const size = (${FIGURE_BAND_HEIGHT} * scale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 2));
     const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' 74) scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
