@@ -1563,7 +1563,7 @@ const PARTS = {
   person: (tone) => [
     // A head and a pair of shoulders: a semicircle under a circle reads as an icon, not a figure.
     ['circle', { cx: 50, cy: 22, r: 13, fill: tone }],
-    ['path', { d: 'M31 92 L33 62 Q34 50 50 48 Q66 50 67 62 L69 92 Z', fill: tone }],
+    ['path', { d: 'M31 92 L33 58 Q34 36 50 35 Q66 36 67 58 L69 92 Z', fill: tone }],
   ],
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
@@ -1832,14 +1832,20 @@ const scalePart = (props, ctx) => {
   const ground = el('div', 'fig-ground', frame);
   // Past the frame's own edges, so the surface runs off the picture instead of ending in a visible
   // left and right end inside it.
-  ground.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
+  ground.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:0;height:20%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   const horizon = el('div', 'fig-horizon', frame);
-  horizon.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
+  horizon.style.cssText = 'position:absolute;left:-12%;right:-12%;bottom:20%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
   const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
   svg.style.width = '100%';
   svg.style.height = '100%';
-  const GROUND = 74;
-  const REF = 22; // the reference's height in the drawing's own units
+  // A closer camera, not a bigger subject. The pair fills the frame vertically - the person stands about
+  // 60% of the picture's height - and the horizon sits at their feet, so the ground is a floor rather
+  // than a third of the frame. The subject's size is the quantity's business and nothing here changes it.
+  const GROUND = 75;
+  // 80 is the ceiling, not a taste: the person's art spans 83 units of the drawing's 100, the slice shows
+  // about 85 of them, and at 86 the head is cut by the crop. Filling the band whole is about 40% of the
+  // picture's height; the rest of the height is the header and the caption band's clearance.
+  const REF = 80;
   const ratio = Math.max(1, Math.min(40, Number(props.ratio) || 4));
   // A mass is not a height. Where the material is known, the mass divided by its density is a volume,
   // the cube root of that is an edge, and the edge against a person's height is the proportion - so a
@@ -1853,10 +1859,10 @@ const scalePart = (props, ctx) => {
   const physical = edgeMetres !== null ? Math.max(0.3, Math.min(40, edgeMetres / PERSON_HEIGHT_M)) : null;
   const subjectH = Math.min(66, REF * (physical ?? ratio));
   // The reference first, small and plain, where the eye can take it in one look.
-  const refGrp = bsvg('g', { transform: 'translate(74 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
+  const refGrp = bsvg('g', { transform: 'translate(112 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
   PARTS.person('var(--text)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.75 }, refGrp));
   // The subject, drawn at its proportion beside it, standing on the same ground.
-  const subjGrp = bsvg('g', { transform: 'translate(168 ' + GROUND + ') scale(' + (subjectH / 100) + ') translate(-50 -100)' }, svg);
+  const subjGrp = bsvg('g', { transform: 'translate(176 ' + GROUND + ') scale(' + (subjectH / 100) + ') translate(-50 -100)' }, svg);
   const art = PARTS[props.subject] || PARTS.block || PARTS.person;
   art('var(--accent)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs }, subjGrp));
   // The dimension line: how tall, marked against the subject's own height, with the sentence's number
@@ -1878,7 +1884,7 @@ const scalePart = (props, ctx) => {
   // the subject's full height fell off the top of the picture.
   // Near the face it annotates, in clear space to the left of the subject, inside the visible frame.
   const annotationY = GROUND - Math.min(subjectH, 54) - 3;
-  const num = bsvg('text', { x: 158, y: annotationY, 'font-size': 10, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'end' }, svg);
+  const num = bsvg('text', { x: 176, y: annotationY, 'font-size': 9, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'middle' }, svg);
   num.textContent = typeof props.value === 'number' ? fmt(props.value) + (props.unit ? ' ' + props.unit : '') : '×' + ratio;
   const t = ctx.T(typeof props.at === 'number' ? props.at : 0);
   return { el: wrap, update(u) {
@@ -1886,7 +1892,7 @@ const scalePart = (props, ctx) => {
     // grows to its proportion on the cue, so the size arrives with the word that states it.
     const p = eOut(bramp(u, t, 0.9));
     const h = REF + (subjectH - REF) * p;
-    subjGrp.setAttribute('transform', 'translate(168 ' + GROUND + ') scale(' + (h / 100) + ') translate(-50 -100)');
+    subjGrp.setAttribute('transform', 'translate(176 ' + GROUND + ') scale(' + (h / 100) + ') translate(-50 -100)');
     subjGrp.style.opacity = String(0.35 + 0.65 * p);
     if (dim) dim.style.opacity = String(p);
     num.style.opacity = String(p);
