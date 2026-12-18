@@ -669,6 +669,15 @@ export const validateScene = (scene: Scene): string[] => {
     // A quantity board that shows a number the scene never says is a frame that contradicts its own
     // caption. It is checked here, where every plan is validated before it is drawn.
     errors.push(...quantityCaptionErrors(scene));
+    // And one quantity board per scene: two numbers on one frame compete for the same glance, and
+    // only one of them is the number the sentence states. A comparison is a change board, not two
+    // quantity boards side by side.
+    const quantityBoards = scene.components.filter(
+        (entry) => entry.kind === 'board' && ['quantity', 'n'].includes(String((entry.props as { relation?: unknown }).relation ?? ''))
+    );
+    if (quantityBoards.length > 1) {
+        errors.push(`a scene carries ${quantityBoards.length} quantity boards; a scene shows the one number its sentence states`);
+    }
     return errors;
 };
 
