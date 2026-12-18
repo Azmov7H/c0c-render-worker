@@ -2130,7 +2130,6 @@ function fitScene(s) {
       // The frame no longer clips: it was the box cutting the ground 31px short of the picture's edge.
       // The drawing clips itself - the SVG has its own viewport - so nothing spills that should not.
       frame.style.overflow = 'visible';
-      frame.style.overflow = 'hidden';
       const art = frame.querySelector('svg');
       if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
     }
