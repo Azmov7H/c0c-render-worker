@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'b3718c76fd27e151', // the caption band scales with the frame instead of rounding, so a merge cannot differ by size
     '2cfff4c76c52000e', // a one-word last line joins the line before it when it fits at the band's own size
     'e6242d580905e79c', // the chrome has no ground band: the title and chip carry their own scrim, at the 64px margin
     '27edf9a9a8120d93', // no stage grid, the chip on the first scene only, and the caption line drawn whole
@@ -106,6 +107,7 @@ export const SCENES_ENGINE_FILES = [
     'identity.ts',
     'advertisement-limits.ts',
     'caption-lines.ts',
+    'caption-fit.ts',
     'render-builder.ts',
     'render-font-assets.ts',
     'scene-backdrops.ts',

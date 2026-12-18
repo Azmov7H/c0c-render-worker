@@ -25,6 +25,8 @@ import { FIGURE_PART_FOOTPRINT } from './scenes.schema';
  */
 const FIGURE_BAND_HEIGHT = 0.72;
 
+import { captionFitSource, captionFontSize, captionMinFontSize, captionFontStep, captionMergedLineFits } from './caption-fit';
+
 export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes from the theme variables set on :root (see theme.mjs). */
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
@@ -276,6 +278,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 `;
 
 export const SCENES_ENGINE_JS = `/* Scene engine prototype. Pure function of t. Contract with the renderer: window.__seek(t), window.__ready. */
+${captionFitSource}
 (() => {
 const PLAN = window.__PLAN__;
 // The stage is whatever the render asked for (720p, 1080p, or the prototype's 576x1024), so every
@@ -422,7 +425,7 @@ const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); l
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
 // every size derived from that column came out non-proportional between the two.
 // 45px at 720p, the reference study's caption size for 1280 wide: 0.0625 of the height.
-const CAP_FS = Math.max(14, Math.round(H * 0.0625)), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = Math.max(12, Math.round(H * 0.030));
+const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = captionMinFontSize(H);
 /* A reserved strip under the picture is the caption's own room: the words sit in the middle of it and
    the strip's height is where the picture stopped. Over the picture the pill floats above the bottom
    edge instead. Both read the same number, so the two can never disagree. */
@@ -448,7 +451,7 @@ if (CAP_BAND > 0) {
 }
 else { caps.style.bottom = CAP_BOTTOM + 'px'; }
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
-function fitCaps() { const avail = (root.clientWidth || W) - 2 * Math.round(40 * SCALE) - 2 * Math.round(30 * SCALE); let fs = CAP_FS; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > CAP_MIN && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
+function fitCaps() { const avail = (root.clientWidth || W) - 2 * 40 * SCALE - 2 * 30 * SCALE; let fs = CAP_FS; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; const step = captionFontStep(H); while (capPill.scrollWidth > avail && fs > CAP_MIN && guard++ < 30) { fs -= step; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }
 /* A clip backdrop is a video, and a video frame is not ready when currentTime is set. Every seek
    that moved one is collected here so the renderer can wait before it screenshots. */
 const CLIP_SEEKS = [];
@@ -2224,7 +2227,7 @@ function seek(t) {
     if (key !== capKey) {
       capKey = key;
       const fit = drawRange(start, count);
-      if (merged && (fit.wrapped || fit.fs !== CAP_FS)) { start = prevStart + prevCount; count = 1; capKey = active.idx + ':' + start + ':' + count; drawRange(start, count); }
+      if (merged && !captionMergedLineFits(fit, CAP_FS)) { start = prevStart + prevCount; count = 1; capKey = active.idx + ':' + start + ':' + count; drawRange(start, count); }
     }
     // A caption word appears when the voice reaches it. The whole clause used to be drawn from its
     // first word, so the line carried the number and the rest of the sentence seconds before they
