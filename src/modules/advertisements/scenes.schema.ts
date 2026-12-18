@@ -666,6 +666,9 @@ export const validateScene = (scene: Scene): string[] => {
     scene.words.forEach(([, from, to], index) => {
         if (to < from) errors.push(`word ${index} ends before it starts`);
     });
+    // A quantity board that shows a number the scene never says is a frame that contradicts its own
+    // caption. It is checked here, where every plan is validated before it is drawn.
+    errors.push(...quantityCaptionErrors(scene));
     return errors;
 };
 
@@ -829,6 +832,46 @@ export const quantityBoardErrors = (scene: Scene): string[] => {
         if (noun.length > 0) return;
         errors.push(
             `components.${index} is a number board with no noun: name what the number counts, in the narration's own words (unit "${unit || 'none'}" is not a name for the thing)`
+        );
+    });
+    return errors;
+};
+
+/** The digits a line of narration actually says, Arabic-Indic or Latin. */
+const spokenNumbers = (scene: Scene): string[] => {
+    const normalized = scene.words
+        .map((word) => String(word[0]).replace(/[\u0660-\u0669]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))))
+        .join(' ');
+    return normalized.match(/\d+(?:[.,]\d+)?/g) ?? [];
+};
+
+/**
+ * A scene shows the number it speaks.
+ *
+ * A quantity board carries a value the narration states, and the caption is the narration's own
+ * words. When the two disagree, the frame says two different things about the same quantity at the
+ * same moment: on 18 Dec a film carried "700" as a figure and "450" in its caption, in one frame,
+ * about the same light. Neither number was the bug - the plan drawing a board whose number belongs
+ * to the neighbouring scene was - so a board whose value the scene never says is refused here,
+ * naming both, rather than drawn.
+ *
+ * A scene that says no numbers at all is left alone: there is nothing to disagree with.
+ */
+export const quantityCaptionErrors = (scene: Scene): string[] => {
+    const spoken = spokenNumbers(scene);
+    if (spoken.length === 0) return [];
+    const errors: string[] = [];
+    scene.components.forEach((entry, index) => {
+        if (entry.kind !== 'board') return;
+        const props = entry.props as { relation?: unknown; value?: unknown; unit?: unknown };
+        const relation = String(props.relation ?? '');
+        if (relation !== 'quantity' && relation !== 'n') return;
+        if (typeof props.value !== 'number') return;
+        const value = String(props.value);
+        if (spoken.includes(value)) return;
+        const unit = String(props.unit ?? '').trim();
+        errors.push(
+            `components.${index} draws ${value}${unit ? ' ' + unit : ''}, a number this scene never says (it says ${spoken.join(', ')}): a scene shows the number it speaks`
         );
     });
     return errors;

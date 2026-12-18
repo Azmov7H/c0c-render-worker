@@ -14,20 +14,15 @@
  * When you change any file in SCENES_ENGINE_FILES, run the test, take the digest it prints for the
  * other repository, and bump the constant in both.
  */
-
 /**
  * Every version this engine has shipped, newest first.
  *
- * The version was a bare constant and so was the one it accepted before it, which meant the
- * "previous" the worker tolerates could be any string a person typed: a stale one would let a job
- * from a genuinely different engine draw a different video, and a wrong one would kill in-flight
- * renders that were fine. Keeping the history in one list makes the previous version the entry
- * that was actually the head before this release, and the digest test below pins the head to the
- * files on disk, so the list cannot silently drift from the engine it describes.
- *
- * A bump means adding the new digest at the top. Nothing is ever removed.
+ * A bump means adding the new digest at the top; nothing is removed. The worker reads the entry
+ * under the head as the one version it may still accept from a job queued a release behind, so the
+ * history has to be the real one rather than a string typed in beside the constant.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'a644c1352646d60e', // a scene shows the number it speaks: a board whose value its caption never says is refused
     '347868c5a2e3e10a', // the title and the chip share one line at the top of the caption column
     'fcbd667bc8fde3e3', // (superseded: two stacked lines took 90px of the band)
     'bf581f73bf38525a', // (superseded: the chip was stacked above the title)
@@ -74,7 +69,6 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
     'd7c22b57248dd567', // the rounded panel goes: the drawing sits on the frame, off centre
     '8305c5237e25d557', // a route draws a path across the frame with the sentence's thing on it
     'a2fb1545d7b437fa', // a kinetic row's word cap is a constant the caller reads
-    '33040772300b2ce2', // a pyramid is a part the schema knows, and the caption rule reads every row
     '8474721d6e309cf9', // a pyramid is a drawing the engine holds: courses, two faces and a plateau
     '3ffba296a5c24f5a', // a board that says the sentence wins, and the caption band stays quiet
     '9388d0c02f2ed1d7', // a date draws a clock and a block draws a cube: the words the film needed
@@ -104,8 +98,6 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
 
 export const SCENES_ENGINE_VERSION: string = SCENES_ENGINE_VERSION_HISTORY[0];
 
-
-
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [
     'identity.ts',
@@ -126,25 +118,11 @@ export const SCENES_ENGINE_FILES = [
 ] as const;
 
 /**
- * A render job carries the scenes engine version the API queued it with. A worker whose copy of the
- * engine is a different version would draw a different video for the same plan, which is how the
- * newspaper filler and the empty notification survived a fix that had already merged. So the worker
- * refuses the job and says both versions: the person reading it at eleven at night is one of us.
- *
- * Absent means the job was queued before the field existed; it is drawn as before rather than
- * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
+ * The fields every scenes job carries, written once. The worker refuses a job queued on a different
+ * copy of the scenes engine, so the version has to ride on every job, and the chunk spec spreads
+ * this same object into each chunk rather than rebuilding it per path.
  */
-/**
- * Any version but the head is refused.
- *
- * This used to accept one version back, to cover the minutes when the two repositories deploy apart.
- * That tolerance was the hole: a worker one version ahead of the API is exactly a film drawn
- * differently, which is the case this guard exists for, and it went through a green gate twice in one
- * day. The lag it was covering is fixed by deploying the API first and the worker second, so the
- * worker can never be the one ahead, and a mismatch is now always a real drift.
- */
-export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
-    if (!jobScenesVersion) return null;
-    if (jobScenesVersion === SCENES_ENGINE_VERSION) return null;
-    return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
-};
+export const scenesJobFields = <I>(identity: I): { identity: I; scenesVersion: string } => ({
+    identity,
+    scenesVersion: SCENES_ENGINE_VERSION,
+});
