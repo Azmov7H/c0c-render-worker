@@ -49,6 +49,7 @@ import { assertExecutableMotionComposition } from './creative-direction';
 import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { assertSceneDocumentDrawable } from './scene-document-guard';
+import { boardGateTargets, checkBoardFrame, frameFor, measureBoardFrame } from './scenes-board-gate';
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
@@ -1027,6 +1028,26 @@ export const executeRenderJob = async (
             totalFrames,
         });
 
+        // The frames a quantity board has to answer for: the one where its number must be on the
+        // picture, and the one just before it, where nothing of the board may show yet. Measured
+        // from the frame the render is about to encode, because a DOM read cannot tell a card with a
+        // number from a card with a hole where the number goes.
+        const boardGates = new Map<number, { target: ReturnType<typeof boardGateTargets>[number]; expectAbsent: boolean }[]>();
+        if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
+            const push = (frame: number, gate: { target: ReturnType<typeof boardGateTargets>[number]; expectAbsent: boolean }) => {
+                if (frame < 0 || frame >= totalFrames) return;
+                const list = boardGates.get(frame) ?? [];
+                list.push(gate);
+                boardGates.set(frame, list);
+            };
+            for (const target of boardGateTargets(renderDocument.scenes)) {
+                push(frameFor(target.atSec, job.config.fps), { target, expectAbsent: false });
+                if (target.beforeSec !== null) {
+                    push(frameFor(target.beforeSec, job.config.fps), { target, expectAbsent: true });
+                }
+            }
+        }
+
         const startedAt = Date.now();
         logger.info(`render job ${jobId}: page ready, capturing ${totalFrames} frames`);
         let poster: Buffer | null = null;
@@ -1074,6 +1095,22 @@ export const executeRenderJob = async (
                 }
                 const time = frame / job.config.fps;
                 await withFrameTimeout(seek(page, time), frame);
+                const gates = boardGates.get(frame);
+                if (gates) {
+                    for (const gate of gates) {
+                        checkBoardFrame(
+                            await withFrameTimeout(
+                                measureBoardFrame(
+                                    page,
+                                    { width: job.config.width, height: job.config.height },
+                                    gate.target,
+                                    gate.expectAbsent
+                                ),
+                                frame
+                            )
+                        );
+                    }
+                }
                 const screenshot = await withFrameTimeout(
                     page.screenshot({
                         type: 'jpeg',

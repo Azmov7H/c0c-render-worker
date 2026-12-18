@@ -1340,7 +1340,7 @@ const boardQuantity = (props, ctx) => {
   // sat stranded in the corner of the frame answering nothing. The board is the number, its unit, its
   // noun and the bar that gives it scale.
   const num = el('div', 'brd-num', wrap);
-  const val = el('span', '', num);
+  const val = el('span', 'brd-val', num);
   const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
   // The noun and the unit are the same word when nothing named the thing, and the board used to
   // print "1,650 ميجاوات" over the label "ميجاوات": one fact said twice, and the second one looks
