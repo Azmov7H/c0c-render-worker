@@ -7,7 +7,7 @@ import {
     SCENES_ENGINE_FILES,
     SCENES_ENGINE_VERSION,
     SCENES_ENGINE_VERSION_HISTORY,
-    SCENES_ENGINE_VERSION_PREVIOUS,
+    scenesVersionMismatch,
 } from '../src/modules/advertisements/scenes-version';
 
 const DIRECTORY = join(process.cwd(), 'src', 'modules', 'advertisements');
@@ -44,9 +44,9 @@ describe('the recorded version history', () => {
         expect(SCENES_ENGINE_VERSION_HISTORY[0]).toBe(SCENES_ENGINE_VERSION);
     });
 
-    it('accepts one version back, and that version is the one before the head', () => {
-        expect(SCENES_ENGINE_VERSION_PREVIOUS).toBe(SCENES_ENGINE_VERSION_HISTORY[1]);
-        expect(SCENES_ENGINE_VERSION_PREVIOUS).not.toBe(SCENES_ENGINE_VERSION);
+    it('refuses every version but the head, including the one before it', () => {
+        expect(scenesVersionMismatch(SCENES_ENGINE_VERSION)).toBeNull();
+        expect(scenesVersionMismatch(SCENES_ENGINE_VERSION_HISTORY[1])).toContain(SCENES_ENGINE_VERSION);
     });
 
     it('is a list of distinct 16-character digests', () => {

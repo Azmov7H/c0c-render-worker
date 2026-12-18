@@ -129,18 +129,16 @@ export const SCENES_ENGINE_FILES = [
  * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
  */
 /**
- * The version this worker accepted before the current one.
+ * Any version but the head is refused.
  *
- * The two repositories deploy separately, so for a few minutes a job queued by the newer API meets
- * an older worker. One version back draws the plan the same way for everything the plan itself
- * carries, so it is accepted instead of killing an in-flight render with a message nobody can act
- * on. Two versions back is a real drift and still refused, with both versions named.
+ * This used to accept one version back, to cover the minutes when the two repositories deploy apart.
+ * That tolerance was the hole: a worker one version ahead of the API is exactly a film drawn
+ * differently, which is the case this guard exists for, and it went through a green gate twice in one
+ * day. The lag it was covering is fixed by deploying the API first and the worker second, so the
+ * worker can never be the one ahead, and a mismatch is now always a real drift.
  */
-export const SCENES_ENGINE_VERSION_PREVIOUS: string = SCENES_ENGINE_VERSION_HISTORY[1];
-
 export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
     if (!jobScenesVersion) return null;
     if (jobScenesVersion === SCENES_ENGINE_VERSION) return null;
-    if (jobScenesVersion === SCENES_ENGINE_VERSION_PREVIOUS) return null;
     return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
 };
