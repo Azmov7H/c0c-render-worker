@@ -1980,48 +1980,19 @@ const scenes = PLAN.scenes.map((sc, idx) => {
  * is not a photograph, and a photograph that outshines the film is another film. Returns the opacity the
  * shade takes, or null when the plate has to go.
  */
-const PHOTO_LUMA_CACHE = {};
-// The two numbers the grade obeys, stated here rather than hidden in an expression.
-// A plate keeps at least this share of its own contrast: below it the photograph is a smudge.
-const PHOTO_CONTRAST_FLOOR = 0.3;
-// And it lands within this much luminance of the film's ground, so it belongs to the same film.
-const PHOTO_GROUND_BAND = 0.06;
+// A photograph keeps its own contrast. The old grade darkened every plate toward the ground and dropped
+// the ones it could not place, which deleted the sky photograph from a sky film: contrast is a property of
+// the type against the pixels behind it, not of the photograph against the whole frame. What is left here
+// is a mild grade for cohesion across a film, and nothing else - no target luma, no drop.
+const PHOTO_COHESION_GRADE = 0.15;
 /**
- * The opacity a plate takes, or null when no opacity satisfies both numbers and the plate has to go.
- *
- * The shade is the ground laid over the plate, so a plate of luminance L over a ground of luminance G
- * comes out at L*(1-d) + G*d and keeps (1-d) of its own contrast. Both requirements are therefore about
- * one number: the plate lands inside the band when (1-d)*|L-G| <= PHOTO_GROUND_BAND, and it keeps its
- * contrast when (1-d) >= PHOTO_CONTRAST_FLOOR. When those two cannot both hold - a bright plate in a
- * near-black film - the answer is no photograph, not a smeared one. With the numbers above the drop
- * fires for any plate more than 0.20 luma from the ground, which is most bright photography on this
- * theme, and that is the honest outcome: a photograph that cannot be seen is not a photograph.
+ * The shade a plate takes. One number for the whole film so the photographs belong to it, and low enough
+ * that the plate keeps its subject: at 0.15 a plate keeps 85 percent of its own contrast.
  */
-const photoGradeFor = (luma, ground) => {
-  const delta = Math.abs(luma - ground);
-  const needed = delta <= PHOTO_GROUND_BAND ? 1 - PHOTO_CONTRAST_FLOOR : 1 - PHOTO_GROUND_BAND / delta;
-  if (needed > 1 - PHOTO_CONTRAST_FLOOR + 1e-9) return null;
-  return Math.min(1 - PHOTO_CONTRAST_FLOOR, Math.max(1 - PHOTO_CONTRAST_FLOOR, needed));
-};
-const groundLuma = () => {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  const hex = /^#([0-9a-f]{6})$/i.exec(raw);
-  if (!hex) return 0;
-  return (0.2126 * parseInt(hex[1].slice(0, 2), 16) + 0.7152 * parseInt(hex[1].slice(2, 4), 16) + 0.0722 * parseInt(hex[1].slice(4, 6), 16)) / 255;
-};
-const plateLuma = (image) => {
-  const probe = document.createElement('canvas');
-  probe.width = 8; probe.height = 8;
-  const ctx = probe.getContext('2d');
-  ctx.drawImage(image, 0, 0, 8, 8);
-  const data = ctx.getImageData(0, 0, 8, 8).data;
-  let total = 0;
-  for (let i = 0; i < data.length; i += 4) total += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
-  return total / (data.length / 4);
-};
+const photoGradeFor = () => PHOTO_COHESION_GRADE;
 
 const bd = el('div', 'bd', root);
-  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGrade(plate, sc.backdrop.dim); if (grade === null) { bd.style.display = 'none'; } else { bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); } if (grade !== null && sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
@@ -2429,47 +2400,6 @@ window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => 
 // The grade a photograph gets depends on how bright it is, and a plate cannot be measured until it has
 // decoded. So every plate is measured here, before the film is declared ready: the worker waits on
 // __ready, which means no frame is ever captured with a plate at the wrong grade.
-const measurePlate = (src) => new Promise((resolve) => {
-  // A plate is measured only once it has decoded: the old probe opened an Image, found it not yet
-  // complete, returned the planned dim, and cached that fallback as if it were a grade.
-  if (PHOTO_LUMA_CACHE[src] !== undefined) { resolve(PHOTO_LUMA_CACHE[src]); return; }
-  const image = new Image();
-  if (!/^data:/.test(src)) image.crossOrigin = 'anonymous';
-  let settled = false;
-  const finish = (value) => {
-    if (settled) return;
-    settled = true;
-    if (value === null) resolve(null);
-    else { PHOTO_LUMA_CACHE[src] = value; resolve(value); }
-  };
-  const timer = setTimeout(() => finish(null), 4000);
-  image.onload = () => { clearTimeout(timer); try { finish(plateLuma(image)); } catch (error) { finish(null); } };
-  image.onerror = () => { clearTimeout(timer); finish(null); };
-  image.src = src;
-});
-const gradePlates = async () => {
-  // Every plate at once: a pass that waited on each in turn spent the worker's ready timeout on a film
-  // with ten photographs, and the render failed before its first frame.
-  const ground = groundLuma();
-  await Promise.all([...document.querySelectorAll('.bd')].map(async (plate) => {
-    const shade = plate.querySelector('.shade');
-    const raw = plate.style.backgroundImage || '';
-    const url = raw.replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
-    if (!shade || !url) return;
-    const luma = await measurePlate(url);
-    const grade = luma === null ? null : photoGradeFor(luma, ground);
-    if (grade === null) {
-      // No grade keeps the plate's contrast and lands it in the film's ground: the scene keeps its panel.
-      plate.style.display = 'none';
-      shade.style.opacity = '0';
-      plate.dataset.grade = 'dropped';
-    } else {
-      shade.style.opacity = String(grade);
-      plate.dataset.dim = String(grade);
-      plate.dataset.grade = String(Math.round(luma * 1000) / 1000) + '/' + String(Math.round(grade * 1000) / 1000);
-    }
-  }));
-};
-document.fonts.ready.then(async () => { await gradePlates(); fitAll(); seek(0); window.__ready = true; });
+document.fonts.ready.then(() => { fitAll(); seek(0); window.__ready = true; });
 })();
 `;
