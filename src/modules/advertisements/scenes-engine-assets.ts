@@ -30,7 +30,6 @@ export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes fro
 html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 #stage{position:relative;width:576px;height:1024px;overflow:hidden;direction:rtl;font-family:var(--font-display);color:var(--text);
  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 9%,var(--bg)) 0,var(--bg) 60%)}
-#stage::before{content:'';position:absolute;inset:0;background-image:linear-gradient(color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--text) 5%,transparent) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at 50% 40%,black 0,transparent 75%)}
 .mono{font-family:var(--font-mono);direction:ltr}
 /* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
@@ -97,7 +96,6 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
  box-shadow:-3px -3px 12px rgba(0,0,0,.25)}
 .psheet::after{content:'';position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(66% 58% at 12% 90%,color-mix(in srgb,var(--ink) 15%,transparent),transparent 66%),radial-gradient(58% 46% at 88% 6%,color-mix(in srgb,#fff9ea 34%,transparent),transparent 72%)}
-#stage.paperish::before{background-image:none}
 .psheet{box-shadow:inset 0 0 90px color-mix(in srgb,var(--ink) 16%,transparent),inset 0 -18px 40px color-mix(in srgb,var(--ink) 10%,transparent)}
 /* A newspaper is the same stock as the quote sheet, laid out as a page: a masthead, rules, a headline
    that takes the push, columns of type, and a foot margin that belongs to the stamp. */
@@ -361,9 +359,10 @@ const openNode = OPEN ? document.getElementById('opening') : null;
 const openRule = openNode ? openNode.querySelector('.o-rule') : null;
 const openBrand = openNode ? openNode.querySelector('.o-brand') : null;
 const openTitle = openNode ? openNode.querySelector('.o-title') : null;
-// A paper scene carries its own ground: the stage's 48px grid is the opposite of a printed page,
-// so a project that prints anything drops it for the whole video rather than only under the sheet.
-if (PLAN.scenes.some((sc) => sc.components.some((c) => c.kind === 'paper'))) root.classList.add('paperish');
+// No ground grid on the stage. A 48px lattice at 5 percent ink used to sit under everything and
+// read as texture on a flat ground, but it is painted over the plate as well: measured on a
+// delivered film it added 3 luma in both directions at an exact 48px period, invisible on a
+// bright photograph and a visible lattice on a dark one. The stage keeps its radial ground.
 const DIR = PLAN.direction === 'rtl' ? 1 : -1; // +1: things enter from the right (start side) in RTL
 /* The energy the project is drawn at, from what the narration is about. A mournful scene pushes and
    enters slowly and lingers on its exits; a bright one snaps. One multiplier for the whole document,
@@ -2171,7 +2170,10 @@ function seek(t) {
     s.sceneEl.style.transform = \`translate(\${driftX.toFixed(2)}px, \${(driftY - ex * 24).toFixed(2)}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
-  sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
+  // The chip is chrome, so it obeys the title's rule: first scene only. Its own per-scene ramp used
+  // to write the chrome's opacity on every frame, which is why the chip outlived the title and was
+  // still on the picture at 20 seconds while the head was gone.
+  sectText.textContent = sc.section; sect.style.opacity = (active.idx === 0 ? 1 : 0) * clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: one clause per line, from the same rule the motion engine uses, with the spoken word
   // highlighted. Word times are absolute in the plan, like the component cues; the caption compares
   // them with u, the scene's own clock. Left absolute, only the first scene (which starts at 0) ever
@@ -2209,9 +2211,15 @@ function seek(t) {
     // first word, so the line carried the number and the rest of the sentence seconds before they
     // were spoken: Ali, 17 Dec, watching "700" sit in the subtitle before the narrator said it. The
     // span keeps its space so the line cannot reflow mid-clause, and only its visibility changes.
+    // The whole line stands from its first word and the voice moves through it: a word not yet
+    // spoken sits at 35 percent, a spoken word is full white, and the word being spoken carries the
+    // accent. Hiding the unspoken words left one orange word alone on a black band at the top of a
+    // scene, which reads as a fault rather than as a reveal.
     [...capPill.children].forEach((s, k) => {
-      s.className = start + k === wi ? 'on' : '';
-      s.style.visibility = start + k <= wi ? 'visible' : 'hidden';
+      const at = start + k;
+      s.className = at === wi ? 'on' : '';
+      s.style.visibility = 'visible';
+      s.style.opacity = at <= wi ? '1' : '0.35';
     }); }
   }
 }
