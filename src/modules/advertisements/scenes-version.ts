@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '41bbc3ed51a96a11', // the drawing's box does not clip: the ground reaches both edges
     '00e6825c65bc5f9e', // the reference is one silhouette: head on shoulders, arms in the outline
     '68a0a51636c23480', // a person with arms, a band that reaches the edge, a soft horizon
     'eb6b4a9becf4ab9d', // the horizon is where two values meet, and the band runs past both edges

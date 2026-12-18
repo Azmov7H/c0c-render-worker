@@ -1123,7 +1123,10 @@ bstyle.textContent = [
 '.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
 // The frame is the drawing. A rounded panel with a tint and an inner ring made every scene read as a
 // widget: a centred shape with empty ground around it. The box keeps its clipping and nothing else.
-'.brd-map{position:relative;width:100%;overflow:hidden}',
+// No clip on the drawing's box: the box is the scene's content box, inset from the picture, so
+    // clipping here cut the ground 33px short of the picture's right edge while the left edge happened to
+    // land on zero. The SVG clips itself, so the drawing still stays inside the frame.
+    '.brd-map{position:relative;width:100%;overflow:visible}',
 '.brd-map svg{display:block;width:100%;height:auto}',
 '.brd-route{position:relative;width:100%;aspect-ratio:16 / 9;overflow:hidden}',
 '.brd-route svg{display:block;width:100%;height:100%}',
