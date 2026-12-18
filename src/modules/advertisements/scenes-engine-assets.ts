@@ -172,10 +172,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .psig{margin-top:.783em;font-size:.548em;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
 /* chrome */
-.chrome{position:absolute;top:34px;left:32px;right:32px;z-index:5}
-/* The chrome's ground is behind its own box, not across the frame: a full-width gradient either leaves a
-   seam where it stops or veils the sky, and this appears on one frame so a box is enough. */
-.chrome .head{padding:10px 14px;border-radius:12px;background:rgba(6,8,12,0.72);box-shadow:0 2px 12px rgba(0,0,0,0.35)}
+.chrome{position:absolute;top:0;left:0;right:0;z-index:5;padding:34px 32px 46px;background:linear-gradient(180deg,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0.72) 45%,rgba(0,0,0,0) 100%)}
+/* The chrome carries its own ground for the same reason the caption does: white type on pale cloud is
+   the least readable thing in a film, and it only ever appears on the frame the chrome belongs to. */
 .head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:24px;height:34px}
 .counter{font-size:20px;color:var(--muted);font-weight:600;direction:ltr}
 .sect{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:24px;color:var(--accent-text);font-weight:700;height:34px;position:relative}
@@ -2172,7 +2171,7 @@ function seek(t) {
     s.sceneEl.style.transform = \`translate(\${driftX.toFixed(2)}px, \${(driftY - ex * 24).toFixed(2)}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
-  sectText.textContent = sc.section; sect.style.opacity = String((s.idx === 0 ? 1 : 0) * clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5));
+  sectText.textContent = sc.section; sect.style.opacity = clamp(ramp(u, 0, 0.3) * (1 - ramp(u, sc.end - sc.start - 0.25, 0.25)) * 1.5);
   // captions: one clause per line, from the same rule the motion engine uses, with the spoken word
   // highlighted. Word times are absolute in the plan, like the component cues; the caption compares
   // them with u, the scene's own clock. Left absolute, only the first scene (which starts at 0) ever
