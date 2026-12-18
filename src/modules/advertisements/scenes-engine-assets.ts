@@ -423,16 +423,20 @@ const CAP_FS = Math.max(14, Math.round(H * 0.0625)), CAP_BOTTOM = Math.round(H *
 const CAP_BAND = Number(window.__CAP_BAND__ || 0);
 caps.style.fontSize = CAP_FS + 'px';
 if (CAP_BAND > 0) {
-  // The band is a fade, not a bar: it starts transparent a quarter of the frame up and reaches the
-  // ground under the type, so a vertical column through it falls with no step a viewer can point at.
-  const fadeH = Math.round(H * 0.26);
+  // The layout is stated in the frame's own pixels: one right margin, the credit 40px above the bottom,
+  // the caption 22px above the credit, and the type right-aligned to that margin so a long caption grows
+  // toward the margin instead of into anything.
+  const fadeH = Math.round(H * 0.39);
   caps.style.bottom = '0px'; caps.style.height = fadeH + 'px';
   caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'flex-end';
-  caps.style.padding = '0 ' + Math.round(W * 0.025) + 'px ' + Math.round(H * 0.014) + 'px';
-  // A foreign colour composited over a photograph is grey mud: a brown-black over a blue sky loses the
-  // blue. This gradient is black, so it multiplies the plate's own pixels and the hue survives, and it
-  // reaches near-black under the type where the words have to be read.
-  caps.style.background = 'linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.42) 38%,rgba(0,0,0,0.88) 66%,rgba(0,0,0,0.96) 100%)';
+  caps.style.textAlign = 'right';
+  caps.style.padding = '0 ' + Math.round(64 * (W / 1280)) + 'px ' + Math.round(H * 0.046) + 'px';
+  caps.style.maxWidth = '100%';
+  capPill.style.maxWidth = Math.round(W * 0.70) + 'px';
+  // The gradient is fully opaque at the caption's top edge and stays opaque below it, then ramps to
+  // transparent over the rest: the type always sits on the ground, the ramp is long, and there is no edge
+  // anywhere because the only boundary is where the gradient is already opaque.
+  caps.style.background = 'linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0.30) 26%,rgba(0,0,0,0.72) 44%,rgba(0,0,0,0.97) 53%,rgba(0,0,0,0.97) 100%)';
 }
 else { caps.style.bottom = CAP_BOTTOM + 'px'; }
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
@@ -2098,7 +2102,7 @@ const bd = el('div', 'bd', root);
     content.appendChild(inst.el); return inst;
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
-  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', caps) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.marginTop = Math.round(H * 0.031) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; }
+  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', caps) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.marginTop = Math.round(H * 0.031) + 'px'; cr.style.marginBottom = Math.round(H * 0.008) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
     const laneTop = chip.getBoundingClientRect().top;
