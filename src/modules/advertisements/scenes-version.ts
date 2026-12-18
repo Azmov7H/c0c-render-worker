@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'e6242d580905e79c', // the chrome has no ground band: the title and chip carry their own scrim, at the 64px margin
     '27edf9a9a8120d93', // no stage grid, the chip on the first scene only, and the caption line drawn whole
     '83e3c928746ec24c', // the chrome carries its own ground, like the caption
     '32e8db7e07dbdde1', // the credit leaves the pill's box, and the chrome shows on the first and last frames only
