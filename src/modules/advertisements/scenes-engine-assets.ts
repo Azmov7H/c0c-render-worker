@@ -422,7 +422,7 @@ const CAP_FS = Math.max(14, Math.round(H * 0.0625)), CAP_BOTTOM = Math.round(H *
    edge instead. Both read the same number, so the two can never disagree. */
 const CAP_BAND = Number(window.__CAP_BAND__ || 0);
 caps.style.fontSize = CAP_FS + 'px';
-if (CAP_BAND > 0) { caps.style.bottom = '0px'; caps.style.height = CAP_BAND + 'px'; caps.style.alignItems = 'center'; caps.style.padding = '0 6%'; }
+if (CAP_BAND > 0) { caps.style.bottom = '0px'; caps.style.height = CAP_BAND + 'px'; caps.style.alignItems = 'center'; caps.style.padding = '0 6%'; caps.style.background = 'var(--bg)'; }
 else { caps.style.bottom = CAP_BOTTOM + 'px'; }
 /* The caption must never touch the frame edge: shrink the type until the pill fits the safe width, and wrap to a second line only when it still does not. */
 function fitCaps() { const avail = (root.clientWidth || W) - 2 * Math.round(40 * SCALE) - 2 * Math.round(30 * SCALE); let fs = CAP_FS; caps.style.fontSize = fs + 'px'; capPill.style.whiteSpace = 'nowrap'; capPill.style.width = ''; capPill.style.maxWidth = avail + 'px'; let guard = 0; while (capPill.scrollWidth > avail && fs > CAP_MIN && guard++ < 30) { fs -= 1; caps.style.fontSize = fs + 'px'; } if (capPill.scrollWidth > avail) { capPill.style.whiteSpace = 'normal'; capPill.style.width = avail + 'px'; } return { fs, wrapped: capPill.style.whiteSpace === 'normal', width: capPill.scrollWidth, avail }; }

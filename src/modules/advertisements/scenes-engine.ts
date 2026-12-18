@@ -115,7 +115,7 @@ export const renderScenesHtml = (project: ScenesProject, options: ScenesRenderOp
 /* The caption band carries its own ground, near-opaque, so the worst pixel behind the type is the band
    and not whatever the scene happens to be doing underneath it. A scrim under the type costs nothing;
    a scrim over the whole frame costs the picture. */
-#stage.banded .caps{background:color-mix(in srgb,var(--bg) 97%,transparent)}
+#stage.banded .caps{background:var(--bg)}
 #stage.banded .caps .on{text-shadow:none}
 </style>`
             : '';
