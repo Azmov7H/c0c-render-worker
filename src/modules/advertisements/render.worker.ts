@@ -1345,9 +1345,18 @@ export const executeRenderJob = async (
     }
 };
 
-export const runWorkerOnce = async (): Promise<boolean> => {
+/**
+ * One claim-and-render.
+ *
+ * 'failed' is a third outcome on purpose. The job row keeps the error either way, but the caller has to
+ * be able to tell a run that rendered from a run whose job died: it used to return a boolean, so a
+ * failed job and an empty queue were the same answer, and the Actions run went green over both.
+ */
+export type WorkerOutcome = 'idle' | 'rendered' | 'failed';
+
+export const runWorkerOnce = async (): Promise<WorkerOutcome> => {
     const job = await renderService.claimNext(WORKER_ID);
-    if (!job) return false;
+    if (!job) return 'idle';
     const jobId = String(job._id);
     try {
         await executeRenderJob(job);
@@ -1364,9 +1373,11 @@ export const runWorkerOnce = async (): Promise<boolean> => {
             await renderService.fail(jobId, { code, message, retryable }).catch((failError: unknown) => {
                 logger.error(`render job ${jobId}: could not record failure`, failError);
             });
+            // Recorded first, reported second: the job row is the record and the exit code is the alarm.
+            return 'failed';
         }
     }
-    return true;
+    return 'rendered';
 };
 
 const main = async (): Promise<void> => {
@@ -1381,8 +1392,8 @@ const main = async (): Promise<void> => {
                     logger.info('advertisement render sweeper', swept);
                 }
             }
-            const worked = await runWorkerOnce();
-            if (!worked) await sleep(POLL_INTERVAL_MS);
+            const outcome = await runWorkerOnce();
+            if (outcome === 'idle') await sleep(POLL_INTERVAL_MS);
         } catch (error) {
             logger.error('advertisement render worker loop error', error);
             await sleep(POLL_INTERVAL_MS);

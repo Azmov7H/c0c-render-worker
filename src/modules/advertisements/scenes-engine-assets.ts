@@ -1132,7 +1132,7 @@ bstyle.textContent = [
 '.brd-route svg{display:block;width:100%;height:100%}',
 '.brd-route-name{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text)}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
-'.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:color-mix(in srgb,var(--text) 14%,transparent)}',
+'.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 14%,transparent) 70%)}',
 '.brd-fill{position:absolute;inset-block:0;left:0;border-radius:3px;background:var(--accent);width:0}',
 '.brd-cur{position:absolute;top:calc(-15px * var(--bs));width:calc(4px * var(--bs));height:calc(36px * var(--bs));border-radius:calc(2px * var(--bs));background:var(--accent);left:0;transform:translateX(-2px)}',
 '.brd-tick{position:absolute;top:calc(18px * var(--bs));font-family:var(--font-mono);font-size:calc(17px * var(--bs));color:var(--muted);transform:translateX(-50%)}',
@@ -1214,8 +1214,9 @@ const boardTime = (props, ctx) => {
   const track = el('div', 'brd-track', bar);
   const fill = el('div', 'brd-fill', track);
   const cur = el('div', 'brd-cur', track);
-  const from = props.fromYear != null ? props.fromYear : props.year - 6;
-  const t0 = el('div', 'brd-tick', bar); t0.textContent = String(from); t0.style.left = '0%';
+  // One marker and no invented second number: a date is a point, and "2554" was this drawing making up
+  // a year to have something to measure from. The line fades out to the left, which is what says
+  // "before" without pretending the picture is a scale.
   const t1 = el('div', 'brd-tick', bar); t1.textContent = String(props.year); t1.style.left = '78%';
   const ticks = el('div', 'brd-ticks', track);
   const minor = [];
@@ -1224,7 +1225,7 @@ const boardTime = (props, ctx) => {
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.45);
-    lab.style.opacity = 0.85 * p; track.style.opacity = p; t0.style.opacity = 0.7 * p; t1.style.opacity = 0.7 * p;
+    lab.style.opacity = 0.85 * p; track.style.opacity = p; t1.style.opacity = 0.7 * p;
     const g = eInOut(bramp(u, t - 0.3, 1.5));
     fill.style.width = 78 * g + '%';
     cur.style.left = 78 * g + '%';

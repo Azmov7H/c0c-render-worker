@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'd4d785be480398a7', // a date is one marker on a line that fades to the left, not a made-up from-year
     '9c968ead1a2618bc', // the drawing's box does not clip: the ground reaches both edges
     '41bbc3ed51a96a11', // the drawing's box does not clip: the ground reaches both edges
     '00e6825c65bc5f9e', // the reference is one silhouette: head on shoulders, arms in the outline

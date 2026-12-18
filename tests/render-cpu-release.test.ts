@@ -146,8 +146,9 @@ describe('the runner gives a reservation back when a render ends without a video
         // any browser or frame, which is the shape of a render that fails before it draws.
         const id = await insertJob({ cpuReservedSeconds: 90 });
 
-        const worked = await runWorkerOnce();
-        expect(worked).toBe(true);
+        const outcome = await runWorkerOnce();
+        // A failed job is its own outcome now: the row records it and the run exits non-zero.
+        expect(outcome).toBe('failed');
 
         const job = await jobAfter(id);
         expect(job?.status).toBe('failed');

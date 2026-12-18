@@ -35,6 +35,8 @@ jobs:
       # Only to start another run of this same workflow when a job is still
       # queued at the end of this one (see the last step). No other use.
       actions: write
+      # Only to file the issue below when a run fails. No other use.
+      issues: write
     env:
       NODE_ENV: production
       MONGODB_URI: ${{ secrets.MONGODB_URI }}
@@ -135,4 +137,31 @@ jobs:
             echo "dispatch answered $code"
           else
             echo "nothing queued; not dispatching"
+          fi
+
+      # A red run on a schedule is a dashboard nobody opens: on 17 December a broken build stopped every
+      # render for about an hour and forty minutes and the runs that failed told no one. This files one
+      # issue (or comments on the open one) when the run fails, which GitHub emails to the repository's
+      # watchers. It fires for a broken build and for a drain whose job died, because both fail the run.
+      - name: Say so, loudly
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(printf 'The render worker run failed.\n\nRun: %s/%s/actions/runs/%s\nWorkflow: %s\nEvent: %s\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_WORKFLOW" "$GITHUB_EVENT_NAME")
+          open=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues?state=open&labels=render-worker&per_page=1" \
+            | jq -r '.[0].number // empty')
+          if [ -n "$open" ]; then
+            jq -n --arg b "$body" '{body: $b}' | curl -sS -o /dev/null -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              --data-binary @- "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${open}/comments"
+            echo "commented on issue $open"
+          else
+            jq -n --arg b "$body" '{title: "Render worker failing", body: $b, labels: ["render-worker"]}' \
+              | curl -sS -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" --data-binary @- \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/issues"
+            echo "opened an issue"
           fi

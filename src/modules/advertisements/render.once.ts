@@ -56,12 +56,17 @@ const run = async (): Promise<void> => {
         const swept = await renderService.sweepStale();
         if (swept.requeued || swept.failed) logger.info('advertisement render sweeper', swept);
         let rendered = 0;
+        let failed = 0;
         while (Date.now() - startedAt < BUDGET_MS) {
-            const worked = await runWorkerOnce();
-            if (!worked) break;
+            const outcome = await runWorkerOnce();
+            if (outcome === 'idle') break;
             rendered += 1;
+            if (outcome === 'failed') failed += 1;
         }
-        logger.info(`render once: processed ${rendered} job(s)`);
+        logger.info(`render once: processed ${rendered} job(s), ${failed} failed`);
+        // A failed job fails the run. The job row was written before this line, so the record survives
+        // and the run tells the truth: before, a job that died inside a green run left nobody to notice.
+        if (failed > 0) process.exitCode = 1;
     } finally {
         await disconnectDatabase();
     }
@@ -74,7 +79,7 @@ const entry = process.argv.includes('--peek')
       : run;
 
 void entry().then(
-    () => process.exit(0),
+    () => process.exit(process.exitCode ?? 0),
     (error: unknown) => {
         logger.error('render once crashed', error);
         process.exit(1);
