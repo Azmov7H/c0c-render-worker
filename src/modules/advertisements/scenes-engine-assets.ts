@@ -1351,26 +1351,25 @@ const boardQuantity = (props, ctx) => {
   // is meant to be: a quantity is carried by the number's size and position, not by a fill.
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const p = bramp(u, 0, 0.4);
-    num.style.opacity = p;
-    // The number is drawn at its value, on its cue, and holds. It used to count up from zero over
-    // 1.4s, which put numbers on the picture that the narration never says: on 17 Dec a film showed
-    // 326 and then 428 while the voice said seven hundred (Ali: "700 and 450 are not aligned with the
-    // narration"). A factual figure is not an animation. The motion is the digits arriving - a short
-    // fade and a small settle - and the bar behind them still fills, because a bar is a shape.
+    // The board arrives when its number is spoken - the whole board, not only the digits. It used to
+    // fade in on the scene's first frame with its noun and its unit and leave the digits until the
+    // word that states them, so a scene whose number is cued two seconds in showed a card with
+    // "نانومتر" and nothing to measure. Sharing one opacity fixed the half-drawn frame and left an
+    // empty one, which is worse: there was nothing at all to read while the voice was still talking
+    // about something else. One cue, one entrance, and the board leaves with its scene.
     const g = eOut(bramp(u, t, 0.45));
+    wrap.style.opacity = g;
+    num.style.opacity = 1;
     val.textContent = fmt(props.value);
-    val.style.opacity = g;
-    // The unit belongs to the number, not to the card: "نانومتر" on its own is a word with nothing
-    // to measure, and a frame that shows it for seconds before the digits arrive reads as a figure
-    // whose number failed to draw. The two appear together, when the voice reaches the number.
-    unit.style.opacity = g;
+    val.style.opacity = 1;
+    unit.style.opacity = 1;
+    noun.style.opacity = 1;
+    // The number is drawn at its value and holds. It used to count up from zero over 1.4s, which put
+    // numbers on the picture that the narration never says: on 17 Dec a film showed 326 and then 428
+    // while the voice said seven hundred. A factual figure is not an animation; the motion is the
+    // digits arriving, a short fade and a small settle.
     val.style.transform = 'scale(' + (0.92 + 0.08 * g).toFixed(3) + ')';
-    // The noun is part of the board's structure, not of its number: it belongs on the first frame,
-    // with the shape and the unit, and only the digits wait for the word that states them. It used to
-    // arrive after the number, so a scene whose number is cued four seconds in opened on a blank card
-    // with a moving caption - Ali's "الفريمات بتقف" in its strongest form.
-    const pn = bramp(u, 0.2, 0.4); noun.style.opacity = pn; noun.style.transform = 'translateY(' + (1 - eOut(pn)) * 12 + 'px)';
+    noun.style.transform = 'translateY(' + (1 - g) * 12 + 'px)';
   } };
 };
 
