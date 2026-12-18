@@ -1992,7 +1992,9 @@ const photoGrade = (src, planned) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.src = src;
-    if (!img.complete || !img.naturalWidth) { PHOTO_LUMA_CACHE[src] = fallback; return fallback; }
+    // A plate the browser has not decoded yet cannot be measured here: the grade is applied by the
+    // pass that runs once every plate has decoded, and the planned dim stands until then.
+    if (!img.complete || !img.naturalWidth) return fallback;
     ctx.drawImage(img, 0, 0, 8, 8);
     const data = ctx.getImageData(0, 0, 8, 8).data;
     let total = 0;
@@ -2421,6 +2423,37 @@ function layoutReport() {
 }
 window.__layoutReport = layoutReport;
 window.__DURATION__ = TOTAL; window.__seek = seek; window.__seekSettled = () => Promise.all(CLIP_SEEKS.splice(0)).then(() => undefined);
-document.fonts.ready.then(() => { fitAll(); seek(0); window.__ready = true; });
+// The grade a photograph gets depends on how bright it is, and a plate cannot be measured until it has
+// decoded. So every plate is measured here, before the film is declared ready: the worker waits on
+// __ready, which means no frame is ever captured with a plate at the wrong grade.
+const photoGradeAsync = (src, planned) => new Promise((resolve) => {
+  if (PHOTO_LUMA_CACHE[src] !== undefined) { resolve(PHOTO_LUMA_CACHE[src]); return; }
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  const done = (value) => { PHOTO_LUMA_CACHE[src] = value; resolve(value); };
+  const timer = setTimeout(() => done(typeof planned === 'number' ? planned : 0.72), 5000);
+  image.onload = () => { clearTimeout(timer); done(photoGrade(src, planned)); };
+  image.onerror = () => { clearTimeout(timer); done(typeof planned === 'number' ? planned : 0.72); };
+  image.src = src;
+});
+const gradePlates = async () => {
+  const plates = [...document.querySelectorAll('.bd')];
+  for (const plate of plates) {
+    const shade = plate.querySelector('.shade');
+    const raw = plate.style.backgroundImage || '';
+    const url = raw.replace(/^url\(["']?/, '').replace(/["']?\)$/, '');
+    if (!shade || !url) continue;
+    const grade = await photoGradeAsync(url, Number(plate.dataset.dim) || 0.72);
+    if (grade === null) {
+      // No grade lands this plate inside the film's ground, so the scene keeps its plain panel.
+      plate.style.display = 'none';
+      shade.style.opacity = '0';
+    } else {
+      shade.style.opacity = String(grade);
+      plate.dataset.dim = String(grade);
+    }
+  }
+};
+document.fonts.ready.then(async () => { await gradePlates(); fitAll(); seek(0); window.__ready = true; });
 })();
 `;
