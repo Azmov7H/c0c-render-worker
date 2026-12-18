@@ -423,7 +423,6 @@ const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); l
 // photograph keeps the top of the frame. The space is reserved on every frame, so the ground
 // cannot jump between the frame that carries the title and the frames that do not.
 caps.insertBefore(sect, capPill); caps.insertBefore(head, capPill); if (chrome.parentNode) chrome.remove();
-head.style.fontSize = CAP_FS + 'px'; sect.style.fontSize = Math.round(CAP_FS * 0.62) + 'px';
 // The band is measured in the same units as the rest of the frame. It used to be a fixed 34px type
 // on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
@@ -435,6 +434,9 @@ const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN =
    edge instead. Both read the same number, so the two can never disagree. */
 const CAP_BAND = Number(window.__CAP_BAND__ || 0);
 caps.style.fontSize = CAP_FS + 'px';
+// The title takes the caption's own size and the chip a step under it, so the two lines read as the
+// top of the same column rather than as chrome that happens to sit above it.
+head.style.fontSize = CAP_FS + 'px'; sect.style.fontSize = Math.round(CAP_FS * 0.62) + 'px';
 if (CAP_BAND > 0) {
   // The layout is stated in the frame's own pixels: one right margin, the credit 40px above the bottom,
   // the caption 22px above the credit, and the type right-aligned to that margin so a long caption grows

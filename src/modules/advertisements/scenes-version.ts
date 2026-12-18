@@ -28,7 +28,8 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'faaf8bc05febdbcf', // the title and the chip are the caption column's first two lines, inside its ground
+    'bf581f73bf38525a', // the title and the chip are the caption column's first two lines, inside its ground
+    'faaf8bc05febdbcf', // (superseded: the size was read before the constant that holds it)
     'b3718c76fd27e151', // the caption band scales with the frame instead of rounding, so a merge cannot differ by size
     '2cfff4c76c52000e', // a one-word last line joins the line before it when it fits at the band's own size
     'e6242d580905e79c', // the chrome has no ground band: the title and chip carry their own scrim, at the 64px margin
