@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '806a92c51c404755', // the number parse reads Arabic-Indic, multipliers and spoken fractions; only a proven conflict is dropped or refused
     '6443ba72342fcaab', // a board whose number its scene never says is dropped; two stated numbers in one scene are allowed
     '0c4bbd4d6b71fcf5', // (superseded: refusing a second quantity board also refused a scene that states two numbers)
     'a644c1352646d60e', // a scene shows the number it speaks: a board whose value its caption never says is refused
@@ -115,6 +116,7 @@ export const SCENES_ENGINE_FILES = [
     'advertisement-limits.ts',
     'caption-lines.ts',
     'caption-fit.ts',
+    'scene-numbers.ts',
     'render-builder.ts',
     'render-font-assets.ts',
     'scene-backdrops.ts',

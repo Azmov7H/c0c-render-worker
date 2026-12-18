@@ -1,4 +1,5 @@
 import { z } from 'zod/v3';
+import { quantityBoardDecision, spokenNumbers } from './scene-numbers';
 
 import { isAllowedAssetUrl } from './advertisements.constants';
 import { themeTokensSchema } from './scene-theme';
@@ -840,13 +841,8 @@ export const quantityBoardErrors = (scene: Scene): string[] => {
     return errors;
 };
 
-/** The digits a line of narration actually says, Arabic-Indic or Latin. */
-const spokenNumbers = (scene: Scene): string[] => {
-    const normalized = scene.words
-        .map((word) => String(word[0]).replace(/[\u0660-\u0669]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))))
-        .join(' ');
-    return normalized.match(/\d+(?:[.,]\d+)?/g) ?? [];
-};
+/** The sentence's own words, as one line, for the number parse to read. */
+const sceneText = (scene: Scene): string => scene.words.map((word) => String(word[0] ?? '')).join(' ');
 
 /**
  * A scene shows the number it speaks.
@@ -858,23 +854,24 @@ const spokenNumbers = (scene: Scene): string[] => {
  * to the neighbouring scene was - so a board whose value the scene never says is refused here,
  * naming both, rather than drawn.
  *
- * A scene that says no numbers at all is left alone: there is nothing to disagree with.
+ * Only a proven conflict is refused. The parse understands Arabic-Indic digits, multiplier words and
+ * spoken fractions, and when it cannot decide it says so; a board in a scene it cannot read is kept,
+ * because a figure that disappears without a word is worse than one that may not belong.
  */
 export const quantityCaptionErrors = (scene: Scene): string[] => {
-    const spoken = spokenNumbers(scene);
-    if (spoken.length === 0) return [];
     const errors: string[] = [];
+    const text = sceneText(scene);
     scene.components.forEach((entry, index) => {
         if (entry.kind !== 'board') return;
         const props = entry.props as { relation?: unknown; value?: unknown; unit?: unknown };
         const relation = String(props.relation ?? '');
         if (relation !== 'quantity' && relation !== 'n') return;
         if (typeof props.value !== 'number') return;
-        const value = String(props.value);
-        if (spoken.includes(value)) return;
+        if (quantityBoardDecision(text, props.value) !== 'drop') return;
         const unit = String(props.unit ?? '').trim();
+        const said = spokenNumbers(text).values.join(', ');
         errors.push(
-            `components.${index} draws ${value}${unit ? ' ' + unit : ''}, a number this scene never says (it says ${spoken.join(', ')}): a scene shows the number it speaks`
+            `components.${index} draws ${props.value}${unit ? ' ' + unit : ''}, a number this scene never says (it says ${said}): a scene shows the number it speaks`
         );
     });
     return errors;
