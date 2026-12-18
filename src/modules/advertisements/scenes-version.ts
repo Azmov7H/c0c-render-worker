@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '018fbe3ac4cfa4b5', // the portrait leaves ground under itself, and a panel scales what it holds
     'c4c7f14b193df1db', // the two panels fill the padded box, and the card's name is painted
     '4126edb97c1e90a0', // the two-panel arithmetic: card at 38% of the usable box, square
     '41fb1eaf4159275d', // a portrait card, a wave, and the two-panel composition rule

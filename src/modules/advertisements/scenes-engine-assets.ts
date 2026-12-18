@@ -1374,8 +1374,9 @@ const boardPortrait = (props, ctx) => {
     // The same silhouette the scale uses, cropped to head and shoulders: one drawing language across
     // the film, so a person looks like the film's person wherever they appear.
     const tone = 'color-mix(in srgb, var(--accent) 34%, var(--text))';
-    bsvg('circle', { cx: 50, cy: 40, r: 17, fill: tone }, art);
-    bsvg('path', { d: 'M18 100 L22 74 Q50 58 78 74 L82 100 Z', fill: tone }, art);
+    // Inset from the border: a figure that runs into the frame reads as a crop, not a portrait.
+    bsvg('circle', { cx: 50, cy: 36, r: 16, fill: tone }, art);
+    bsvg('path', { d: 'M22 92 L26 68 Q50 53 74 68 L78 92 Z', fill: tone }, art);
   } else {
     frame.style.backgroundImage = 'url(' + props.image + ')';
   }
@@ -2022,6 +2023,21 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     content.dataset.duoCard = String(cardSide);
     content.dataset.duoExpl = String(explW);
   }
+  if (duo) {
+    // Whatever a panel holds is scaled to fill that panel, with the same margin all round. The rule is
+    // applied to the parts before they are drawn, so a wave, a pyramid, a block and a chart all arrive at
+    // the same size in the same panel instead of each carrying the scale it happened to be written with.
+    const panelScale = 0.8;
+    sc.components.forEach((c) => {
+      if (c.kind !== 'figure' || !c.props || !Array.isArray(c.props.parts)) return;
+      const parts = c.props.parts;
+      const largest = Math.max(...parts.map((part) => Number(part.scale) || 1), 0.0001);
+      const factor = panelScale / largest;
+      // The scale is the panel's business; the position is the sentence's. Scaling a position as well
+      // put a part authored at x=60 off the canvas entirely.
+      c.props.parts = parts.map((part) => ({ ...part, scale: (Number(part.scale) || 1) * factor }));
+    });
+  }
   const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
@@ -2035,7 +2051,11 @@ const scenes = PLAN.scenes.map((sc, idx) => {
       inst.el.style.flex = 'none';
       inst.el.style.minWidth = '0';
       inst.el.style.width = isCard ? side + 'px' : 'auto';
-      if (!isCard) inst.el.style.flex = '1 1 ' + expl + 'px';
+      if (!isCard) {
+        inst.el.style.flex = '1 1 ' + expl + 'px';
+);
+        }
+      }
       if (isCard) {
         // Inline, because the board's own column rules would otherwise clip the name below the frame.
         inst.el.style.height = 'auto';
