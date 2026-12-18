@@ -1131,10 +1131,10 @@ bstyle.textContent = [
 '.brd-route{position:relative;width:100%;aspect-ratio:16 / 9;overflow:hidden}',
 '.brd-route svg{display:block;width:100%;height:100%}',
 '.brd-route-name{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text)}',
-'.prt{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:calc(12px * var(--bs));height:100%}',
-'.prt-frame{position:relative;height:100%;aspect-ratio:1 / 1;width:auto;max-height:calc(190px * var(--bs));flex:none;border:calc(3px * var(--bs)) solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:calc(6px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--text) 6%,transparent);background-size:cover;background-position:center}',
+'.prt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(12px * var(--bs));height:auto;overflow:visible}',
+'.prt-frame{position:relative;flex:none;border:calc(3px * var(--bs)) solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:calc(6px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--text) 6%,transparent);background-size:cover;background-position:center}',
 '.prt-frame svg{display:block;width:100%;height:100%}',
-'.prt-name{position:absolute;left:0;right:0;bottom:0;padding:calc(7px * var(--bs)) calc(4px * var(--bs));font-family:var(--font-display);font-size:calc(20px * var(--bs));font-weight:700;color:var(--text);text-align:center;line-height:1.15;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.35))}',
+'.prt-name{position:relative;z-index:3;font-family:var(--font-display);font-size:calc(26px * var(--bs));font-weight:700;color:#fff;text-align:center;line-height:1.2;max-width:100%}',
 '.prt-credit{font-family:var(--font-mono);font-size:calc(15px * var(--bs));color:var(--muted)}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
 '.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 14%,transparent) 70%)}',
@@ -1367,7 +1367,7 @@ const boardChange = (props, ctx) => {
 const boardPortrait = (props, ctx) => {
   const wrap = el('div', 'brd prt', null);
   const frame = el('div', 'prt-frame', wrap);
-  const name = el('div', 'prt-name', frame); name.textContent = props.name || '';
+  const name = el('div', 'prt-name', wrap); name.textContent = props.name || '';
   if (props.credit) { const cr = el('div', 'prt-credit', wrap); cr.textContent = props.credit; }
   const art = props.image ? null : bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
   if (art) {
@@ -1997,9 +1997,20 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   const duo = sc.components.length === 2
     && sc.components.some((c) => c.kind === 'board' && c.props && c.props.relation === 'portrait');
   if (duo) {
+    // The arithmetic under the rule, in pixels of the usable box rather than fractions of a column:
+    // the card is 38% of the usable width and square, capped by the usable height so the name below it
+    // always has room; the explanation takes 56%; the gap is what is left over.
+    const usableW = W - 2 * SCENE_INSET_X;
+    const usableH = H - SCENE_INSET_Y - SCENE_BOTTOM;
+    const cardW = Math.round(usableW * 0.38);
+    const explW = Math.round(usableW * 0.56);
+    const cardSide = Math.min(cardW, usableH - Math.round(usableH * 0.18));
     content.style.flexDirection = 'row';
     content.style.alignItems = 'center';
-    content.style.gap = Math.round(W * 0.035) + 'px';
+    content.style.justifyContent = 'center';
+    content.style.gap = (usableW - cardW - explW) + 'px';
+    content.dataset.duoCard = String(cardSide);
+    content.dataset.duoExpl = String(explW);
   }
   const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
     const draw = C[c.kind];
@@ -2009,9 +2020,18 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     const inst = draw(c.props, ctx);
     if (duo) {
       const isCard = c.kind === 'board' && c.props && c.props.relation === 'portrait';
-      // PORTRAIT_SHARE: the card keeps two fifths of the width; the drawing scales into the other three.
-      inst.el.style.flex = isCard ? '0 0 38%' : '1 1 58%';
+      const side = Number(content.dataset.duoCard || 0);
+      const expl = Number(content.dataset.duoExpl || 0);
+      inst.el.style.flex = 'none';
       inst.el.style.minWidth = '0';
+      inst.el.style.width = (isCard ? side : expl) + 'px';
+      if (isCard) {
+        // Inline, because the board's own column rules would otherwise clip the name below the frame.
+        inst.el.style.height = 'auto';
+        inst.el.style.overflow = 'visible';
+        const frame = inst.el.querySelector('.prt-frame');
+        if (frame) { frame.style.width = side + 'px'; frame.style.height = side + 'px'; }
+      }
     }
     content.appendChild(inst.el); return inst;
   });
