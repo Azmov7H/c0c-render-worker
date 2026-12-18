@@ -1131,6 +1131,11 @@ bstyle.textContent = [
 '.brd-route{position:relative;width:100%;aspect-ratio:16 / 9;overflow:hidden}',
 '.brd-route svg{display:block;width:100%;height:100%}',
 '.brd-route-name{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text)}',
+'.prt{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:calc(12px * var(--bs));height:100%}',
+'.prt-frame{position:relative;height:100%;aspect-ratio:1 / 1;width:auto;max-height:calc(190px * var(--bs));flex:none;border:calc(3px * var(--bs)) solid color-mix(in srgb,var(--accent) 60%,transparent);border-radius:calc(6px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--text) 6%,transparent);background-size:cover;background-position:center}',
+'.prt-frame svg{display:block;width:100%;height:100%}',
+'.prt-name{position:absolute;left:0;right:0;bottom:0;padding:calc(7px * var(--bs)) calc(4px * var(--bs));font-family:var(--font-display);font-size:calc(20px * var(--bs));font-weight:700;color:var(--text);text-align:center;line-height:1.15;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.35))}',
+'.prt-credit{font-family:var(--font-mono);font-size:calc(15px * var(--bs));color:var(--muted)}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
 '.brd-track{position:relative;height:calc(6px * var(--bs));border-radius:calc(3px * var(--bs));background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 14%,transparent) 70%)}',
 '.brd-fill{position:absolute;inset-block:0;left:0;border-radius:3px;background:var(--accent);width:0}',
@@ -1350,6 +1355,41 @@ const boardChange = (props, ctx) => {
   } };
 };
 
+/**
+ * A framed portrait with the name set beneath it.
+ *
+ * The first template that composes two things side by side needs one half that does not change: this
+ * is that half. It is a card - a border, a stylised head and shoulders, the name under the frame -
+ * because a real photograph of a named person is usually not licensed, and the wrong face is worse
+ * than no face. When a licensed image is supplied it fills the frame and the credit carries it; the
+ * drawing stays the fallback, never a stock photograph of somebody else.
+ */
+const boardPortrait = (props, ctx) => {
+  const wrap = el('div', 'brd prt', null);
+  const frame = el('div', 'prt-frame', wrap);
+  const name = el('div', 'prt-name', frame); name.textContent = props.name || '';
+  if (props.credit) { const cr = el('div', 'prt-credit', wrap); cr.textContent = props.credit; }
+  const art = props.image ? null : bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid slice' }, frame);
+  if (art) {
+    // The same silhouette the scale uses, cropped to head and shoulders: one drawing language across
+    // the film, so a person looks like the film's person wherever they appear.
+    const tone = 'color-mix(in srgb, var(--accent) 34%, var(--text))';
+    bsvg('circle', { cx: 50, cy: 40, r: 17, fill: tone }, art);
+    bsvg('path', { d: 'M18 100 L22 74 Q50 58 78 74 L82 100 Z', fill: tone }, art);
+  } else {
+    frame.style.backgroundImage = 'url(' + props.image + ')';
+  }
+  const t = ctx.T(props.at);
+  return { el: wrap, update(u) {
+    const p = bramp(u, 0, 0.5);
+    frame.style.opacity = p;
+    frame.style.transform = 'scale(' + (0.94 + 0.06 * eOut(p)).toFixed(3) + ')';
+    const pn = bramp(u, t + 0.2, 0.5);
+    name.style.opacity = pn;
+    name.style.transform = 'translateY(' + (1 - eOut(pn)) * 8 + 'px)';
+  } };
+};
+
 const boardCause = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const row = el('div', 'brd-chain', wrap);
@@ -1390,6 +1430,7 @@ const boardCause = (props, ctx) => {
 
 C.board = (props, ctx) => {
   if (props.relation === 'place') return boardPlace(props, ctx);
+  if (props.relation === 'portrait') return boardPortrait(props, ctx);
   if (props.relation === 'time') return boardTime(props, ctx);
   if (props.relation === 'quantity') return boardQuantity(props, ctx);
   if (props.relation === 'change') return boardChange(props, ctx);
@@ -1571,6 +1612,18 @@ const PARTS = {
     ['circle', { cx: 50, cy: 26, r: 10, fill: tone }],
     ['path', { d: 'M36 36 L30 40 L30 72 L35 72 L36 60 L36 64 L39 92 L48 92 L50 66 L52 92 L61 92 L64 64 L64 60 L65 72 L70 72 L70 40 L64 36 Z', fill: tone }],
   ],
+  // A wave with its wavelength marked: the thing a sentence about light actually names.
+  wave: (tone) => {
+    const out = [['line', { x1: 2, y1: 62, x2: 98, y2: 62, stroke: tone, 'stroke-width': 1.2, opacity: '0.35' }]];
+    const d = [];
+    for (let i = 0; i <= 100; i += 2) d.push((i === 0 ? 'M' : 'L') + i + ' ' + (62 - 26 * Math.sin((i / 100) * Math.PI * 4)).toFixed(2));
+    out.push(['path', { d: d.join(' '), fill: 'none', stroke: tone, 'stroke-width': 3.4, 'stroke-linecap': 'round' }]);
+    // One wavelength, marked between two crests.
+    out.push(['line', { x1: 25, y1: 30, x2: 75, y2: 30, stroke: tone, 'stroke-width': 1.4, opacity: '0.8' }]);
+    out.push(['line', { x1: 25, y1: 26, x2: 25, y2: 34, stroke: tone, 'stroke-width': 1.4, opacity: '0.8' }]);
+    out.push(['line', { x1: 75, y1: 26, x2: 75, y2: 34, stroke: tone, 'stroke-width': 1.4, opacity: '0.8' }]);
+    return out;
+  },
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
     // ground line. Evenly spaced bars of one width read as data, which is a different sentence.
@@ -1938,12 +1991,29 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
   const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start };
+  // A scene that pairs a portrait card with a drawing is composed as two panels: the card is the fixed
+  // half and the explanation takes the rest. The share lives here, once, rather than in each template -
+  // the first composition rule in the engine, and the one every later two-panel scene will use.
+  const duo = sc.components.length === 2
+    && sc.components.some((c) => c.kind === 'board' && c.props && c.props.relation === 'portrait');
+  if (duo) {
+    content.style.flexDirection = 'row';
+    content.style.alignItems = 'center';
+    content.style.gap = Math.round(W * 0.035) + 'px';
+  }
   const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
     // but it is said out loud now, where the worker can read it.
     if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', content), update() {} }; }
-    const inst = draw(c.props, ctx); content.appendChild(inst.el); return inst;
+    const inst = draw(c.props, ctx);
+    if (duo) {
+      const isCard = c.kind === 'board' && c.props && c.props.relation === 'portrait';
+      // PORTRAIT_SHARE: the card keeps two fifths of the width; the drawing scales into the other three.
+      inst.el.style.flex = isCard ? '0 0 38%' : '1 1 58%';
+      inst.el.style.minWidth = '0';
+    }
+    content.appendChild(inst.el); return inst;
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', root) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; }
