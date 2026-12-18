@@ -1561,8 +1561,9 @@ const PARTS = {
     ['line', { x1: 62, y1: 30, x2: 62, y2: 56, stroke: 'var(--bg)', 'stroke-width': 1.6, opacity: '0.5' }],
   ],
   person: (tone) => [
-    ['circle', { cx: 50, cy: 26, r: 15, fill: tone }],
-    ['path', { d: 'M22 92 C22 62 34 50 50 50 C66 50 78 62 78 92 Z', fill: tone }],
+    // A head and a pair of shoulders: a semicircle under a circle reads as an icon, not a figure.
+    ['circle', { cx: 50, cy: 22, r: 13, fill: tone }],
+    ['path', { d: 'M31 92 L33 62 Q34 50 50 48 Q66 50 67 62 L69 92 Z', fill: tone }],
   ],
   city: (tone) => {
     // A skyline, not a bar chart: unequal widths, buildings touching each other, windows, and a
@@ -1819,6 +1820,11 @@ const routePart = (props, ctx) => {
  */
 /** Units of mass: a weight is never drawn as a measured length. */
 const MASS_UNITS = /(طن|كجم|كيلو|جرام|gram|kg|ton|t\b)/i;
+const TONNES = /(طن|ton|t\b)/i;
+/** How tall a person is drawn to be, in metres: the reference every viewer already has. */
+const PERSON_HEIGHT_M = 1.7;
+/** What a cubic metre of the subject weighs, where the material is known. Anything else: no comparison. */
+const DENSITY = { block: 2500, pyramid: 2500, city: 600, water: 1000, sand: 1600, metal: 7800, person: 1000 };
 
 const scalePart = (props, ctx) => {
   const wrap = el('div', 'brd', null);
@@ -1835,7 +1841,17 @@ const scalePart = (props, ctx) => {
   const GROUND = 74;
   const REF = 22; // the reference's height in the drawing's own units
   const ratio = Math.max(1, Math.min(40, Number(props.ratio) || 4));
-  const subjectH = Math.min(66, REF * ratio);
+  // A mass is not a height. Where the material is known, the mass divided by its density is a volume,
+  // the cube root of that is an edge, and the edge against a person's height is the proportion - so a
+  // 2.5-tonne stone block comes out waist-high on an adult, which is what it is. An unknown material
+  // falls back to the height the caller asked for, with the number as the annotation.
+  const massKg = MASS_UNITS.test(String(props.unit || '')) && typeof props.value === 'number'
+    ? props.value * (TONNES.test(String(props.unit)) ? 1000 : 1)
+    : null;
+  const density = massKg !== null ? DENSITY[String(props.subject || '')] : null;
+  const edgeMetres = massKg !== null && density ? Math.cbrt(massKg / density) : null;
+  const physical = edgeMetres !== null ? Math.max(0.3, Math.min(40, edgeMetres / PERSON_HEIGHT_M)) : null;
+  const subjectH = Math.min(66, REF * (physical ?? ratio));
   // The reference first, small and plain, where the eye can take it in one look.
   const refGrp = bsvg('g', { transform: 'translate(74 ' + GROUND + ') scale(' + (REF / 100) + ') translate(-50 -100)' }, svg);
   PARTS.person('var(--text)').forEach(([tag, attrs]) => bsvg(tag, { ...attrs, opacity: 0.75 }, refGrp));
@@ -1860,8 +1876,9 @@ const scalePart = (props, ctx) => {
   // Clear space on the left of the subject - the reading side of an RTL frame - never over it.
   // Inside the visible frame: the drawing is cropped top and bottom by the slice, so an annotation at
   // the subject's full height fell off the top of the picture.
-  const annotationY = GROUND - Math.min(subjectH, 54) - 4;
-  const num = bsvg('text', { x: 116, y: annotationY, 'font-size': 11, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'end' }, svg);
+  // Near the face it annotates, in clear space to the left of the subject, inside the visible frame.
+  const annotationY = GROUND - Math.min(subjectH, 54) - 3;
+  const num = bsvg('text', { x: 158, y: annotationY, 'font-size': 10, fill: 'var(--text)', 'font-family': 'var(--font-mono)', 'text-anchor': 'end' }, svg);
   num.textContent = typeof props.value === 'number' ? fmt(props.value) + (props.unit ? ' ' + props.unit : '') : '×' + ratio;
   const t = ctx.T(typeof props.at === 'number' ? props.at : 0);
   return { el: wrap, update(u) {
@@ -1873,7 +1890,7 @@ const scalePart = (props, ctx) => {
     subjGrp.style.opacity = String(0.35 + 0.65 * p);
     if (dim) dim.style.opacity = String(p);
     num.style.opacity = String(p);
-    num.setAttribute('y', String(GROUND - Math.min(h, 54) - 4));
+    num.setAttribute('y', String(GROUND - Math.min(h, 54) - 3));
   } };
 };
 
