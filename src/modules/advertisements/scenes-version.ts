@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '84c49b5f0f50bbf1', // a photograph is graded by its own brightness, and dropped when no grade fits
     '5c3fd8cd3119f44e', // the worker's schema learns the portrait relation and the wave part
     '5724e88d346485a7', // the two-panel scene emits valid script again
     '018fbe3ac4cfa4b5', // the portrait leaves ground under itself, and a panel scales what it holds

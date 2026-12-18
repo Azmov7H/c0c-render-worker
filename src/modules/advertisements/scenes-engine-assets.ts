@@ -1972,8 +1972,51 @@ const scenes = PLAN.scenes.map((sc, idx) => {
   // Where the picture ends. The backdrop is a sibling of the scene column, so it has to stop at the
   // same place or the photograph runs under the caption and the strip is the image again.
   const SCENE_BOTTOM = Number(window.__SCENE_BOTTOM__ || 0) || SCENE_INSET_Y;
-  const bd = el('div', 'bd', root);
-  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { bd.style.backgroundImage = \`url(\${window.__IMAGES__[sc.backdrop.query]})\`; bd.dataset.dim = sc.backdrop.dim; shade = el('div', 'shade', bd); shade.style.opacity = sc.backdrop.dim; if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  
+/**
+ * A photograph is graded into the film's ground rather than left standing beside it. The plate's own
+ * brightness decides the grade: a bright sky needs more of the ground laid over it than a dusk photo
+ * does, and a plate no grade can bring inside the band is not used at all - a photograph you cannot see
+ * is not a photograph, and a photograph that outshines the film is another film. Returns the opacity the
+ * shade takes, or null when the plate has to go.
+ */
+const PHOTO_LUMA_CACHE = {};
+const photoGrade = (src, planned) => {
+  if (PHOTO_LUMA_CACHE[src] !== undefined) return PHOTO_LUMA_CACHE[src];
+  const fallback = typeof planned === 'number' ? planned : 0.72;
+  let grade = fallback;
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 8; probe.height = 8;
+    const ctx = probe.getContext('2d');
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = src;
+    if (!img.complete || !img.naturalWidth) { PHOTO_LUMA_CACHE[src] = fallback; return fallback; }
+    ctx.drawImage(img, 0, 0, 8, 8);
+    const data = ctx.getImageData(0, 0, 8, 8).data;
+    let total = 0;
+    for (let i = 0; i < data.length; i += 4) total += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    const luma = total / (data.length / 4);
+    // The ground's own luminance, so the target is the film's ground and not a number of mine.
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    const hex = /^#([0-9a-f]{6})$/i.exec(raw);
+    const ground = hex
+      ? (0.2126 * parseInt(hex[1].slice(0, 2), 16) + 0.7152 * parseInt(hex[1].slice(2, 4), 16) + 0.0722 * parseInt(hex[1].slice(4, 6), 16)) / 255
+      : 0;
+    const target = Math.max(0.07, ground + 0.05);
+    const needed = luma > 0.001 ? 1 - target / luma : 1;
+    grade = Math.min(0.92, Math.max(0.55, needed));
+    if (needed > 0.92) grade = null;
+  } catch (error) {
+    grade = fallback;
+  }
+  PHOTO_LUMA_CACHE[src] = grade;
+  return grade;
+};
+
+const bd = el('div', 'bd', root);
+  if (CAP_BAND > 0) bd.style.bottom = SCENE_BOTTOM + 'px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGrade(plate, sc.backdrop.dim); if (grade === null) { bd.style.display = 'none'; } else { bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); } if (grade !== null && sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
