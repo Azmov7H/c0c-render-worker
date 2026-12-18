@@ -188,7 +188,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
-.credit{position:absolute;left:32px;right:32px;bottom:6px;text-align:right;font-size:15px;font-weight:600;color:#fff;opacity:.6;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
+.credit{font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
@@ -392,6 +392,9 @@ const markWords = wordsOf(channelMark ? channelMark.textContent : '');
 // is a prefix of the title is the same duplicate, shortened.
 if (channelMark && markWords && (topicWords === markWords || topicWords.indexOf(markWords + ' ') === 0)) { channelMark.remove(); channelMark = null; }
 head.style.cssText = 'gap:12px;height:auto;min-height:34px';
+// The title and the chip belong to the film, not to every frame: they show on the first scene and clear.
+// The channel mark shows once, on the last. Nothing else is chrome, so nothing else has to be read.
+const chromeForScene = (index, total) => { const first = index === 0; const last = index === total - 1; head.style.opacity = first ? '1' : '0'; if (channelMark) channelMark.style.opacity = last ? '1' : '0'; };
 topic.style.cssText = 'min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15';
 const fitTopic = () => {
   if (channelMark) head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px';
@@ -2104,7 +2107,9 @@ const bd = el('div', 'bd', root);
     content.appendChild(inst.el); return inst;
   });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
-  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', caps) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.marginTop = Math.round(H * 0.031) + 'px'; cr.style.marginBottom = Math.round(H * 0.008) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; }
+  // The credit sits below the caption's glyph box, not inside it: 22px of clear space, its baseline 40px
+  // above the foot of the frame, 16px at 70 percent so it reads as a credit rather than a smudge.
+  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', caps) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
     const laneTop = chip.getBoundingClientRect().top;
@@ -2133,6 +2138,7 @@ function seek(t) {
     }
   }
   progFill.style.width = (clamp(t / TOTAL) * 100) + '%';
+  { const at = scenes.findIndex((sc) => t >= sc.sc.start && t < sc.sc.end); chromeForScene(at < 0 ? scenes.length - 1 : at, scenes.length); }
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
     const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
