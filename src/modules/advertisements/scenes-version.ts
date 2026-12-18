@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '36b741af106cf964', // a route's mark is a block on a sledge with a rope, not a rounded bar
     'd7c22b57248dd567', // the rounded panel goes: the drawing sits on the frame, off centre
     '8305c5237e25d557', // a route draws a path across the frame with the sentence's thing on it
     'a2fb1545d7b437fa', // a kinetic row's word cap is a constant the caller reads

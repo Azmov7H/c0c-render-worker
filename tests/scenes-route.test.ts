@@ -52,7 +52,8 @@ describe('a route in Chromium', () => {
                 page.evaluate((time) => {
                     const seek = (window as unknown as { __seek: (t: number) => void }).__seek;
                     seek(time);
-                    return Array.from(document.querySelectorAll('.brd-route rect')).map((el) => Number(getComputedStyle(el as Element).opacity));
+                    // One group per mark: the block, its sledge and its rope arrive together.
+                    return Array.from(document.querySelectorAll('.brd-route svg > g')).map((el) => Number(getComputedStyle(el as Element).opacity));
                 }, t);
             const atCue = await opacity(0.6);
             const later = await opacity(3.2);

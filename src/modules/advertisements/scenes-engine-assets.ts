@@ -1734,17 +1734,36 @@ const routePart = (props, ctx) => {
     const t = (i + 0.5) / count;
     const cx = x0 + (x1 - x0) * t;
     const cy = y0 + (y1 - y0) * t;
-    const mark = bsvg('rect', { x: (cx - 2.4).toFixed(2), y: (cy - 2.4).toFixed(2), width: 4.8, height: 4.8, rx: 0.9, fill: 'var(--accent)' }, svg);
-    marks.push({ mark, at: cue + i * 0.45 });
+    // A block being dragged, not a rounded rectangle on a line.
+    //
+    // Four even bars on a line read as a bar chart. What the sentence says is stone going up a ramp, so
+    // the mark is a block with a lit top face and a shaded side, resting on the path rather than floating
+    // over it, on a sledge, with a rope back to where it came from. All of it is the route's own drawing:
+    // no new component kind, nothing for the planner to learn.
+    const mark = bsvg('g', { transform: 'translate(' + cx.toFixed(2) + ' ' + cy.toFixed(2) + ')' }, svg);
+    // The rope, first so the block covers where it meets it: pulled from behind, down the slope.
+    bsvg('line', { x1: -6.2, y1: 0.4, x2: -2.6, y2: 0.1, stroke: 'var(--text)', 'stroke-width': 0.35, 'stroke-linecap': 'round', opacity: 0.45 }, mark);
+    // The sledge: a plank under the block, wider than it, sitting on the path.
+    bsvg('rect', { x: -3.9, y: 0.5, width: 7.8, height: 0.8, rx: 0.15, fill: 'var(--text)', opacity: 0.32 }, mark);
+    // The block: a front face, a lit top and a shaded side, so it has weight instead of being a fill.
+    bsvg('polygon', { points: '-3.1,0.5 3.1,0.5 3.1,-3.6 -3.1,-3.6', fill: 'var(--accent)' }, mark);
+    bsvg('polygon', { points: '-3.1,-3.6 3.1,-3.6 2.2,-4.6 -2.2,-4.6', fill: 'var(--accent)', opacity: 0.55 }, mark);
+    bsvg('polygon', { points: '3.1,0.5 3.1,-3.6 2.2,-4.6 2.2,0.4', fill: 'var(--text)', opacity: 0.22 }, mark);
+    // Two courses, so it reads as cut stone rather than as a crate.
+    bsvg('line', { x1: -3.1, y1: -1.5, x2: 3.1, y2: -1.5, stroke: 'var(--bg)', 'stroke-width': 0.22, opacity: 0.5 }, mark);
+    bsvg('line', { x1: 0.2, y1: -1.5, x2: 0.2, y2: -3.6, stroke: 'var(--bg)', 'stroke-width': 0.22, opacity: 0.5 }, mark);
+    marks.push({ mark, at: cue + i * 0.45, cx, cy });
   }
   const label = props.label ? el('div', 'brd-lab brd-route-name', wrap) : null;
   if (label) label.textContent = props.label;
   return { el: wrap, update(u) {
-    marks.forEach(({ mark, at }) => {
-      // Each one slides a short way and settles where it belongs, in step with the voice.
+    marks.forEach(({ mark, at, cx, cy }) => {
+      // Each one slides a short way and settles where it belongs, in step with the voice. The group's
+      // own place on the path is part of the transform, so it is written here rather than in a second
+      // transform: overwriting it with the slide alone piled every block on the frame's origin.
       const p = eOut(bramp(u, at, 0.45));
       mark.style.opacity = p;
-      mark.setAttribute('transform', 'translate(0 ' + ((1 - p) * -3).toFixed(2) + ')');
+      mark.setAttribute('transform', 'translate(' + cx.toFixed(2) + ' ' + (cy + (1 - p) * -3).toFixed(2) + ')');
     });
     if (label) label.style.opacity = '0.9';
   } };
@@ -1952,7 +1971,9 @@ function fitScene(s) {
     if (frame) {
       const labels = [...wrap.children].filter((k) => k !== frame);
       const labelH = labels.reduce((n, k) => n + (k.getBoundingClientRect().height || 0), 0);
-      const room = Math.max(40, blockShare - labelH - Math.round(8 * (H / 720)));
+      // A label 8px above the caption band is a label about to collide with it, and a longer one would.
+      // The block keeps a fixed clearance under the drawing instead of resting on the band.
+      const room = Math.max(40, blockShare - labelH - Math.round(26 * (H / 720)));
       frame.style.aspectRatio = 'auto';
       frame.style.height = room + 'px';
       frame.style.maxHeight = room + 'px';
