@@ -2002,13 +2002,23 @@ const scenes = PLAN.scenes.map((sc, idx) => {
     // always has room; the explanation takes 56%; the gap is what is left over.
     const usableW = W - 2 * SCENE_INSET_X;
     const usableH = H - SCENE_INSET_Y - SCENE_BOTTOM;
-    const cardW = Math.round(usableW * 0.38);
-    const explW = Math.round(usableW * 0.56);
-    const cardSide = Math.min(cardW, usableH - Math.round(usableH * 0.18));
+    // Margins at both outer edges and one gap between the panels, then the card takes 38% of what is
+    // left and the explanation fills the rest: the pair is symmetric inside the box rather than running
+    // to the frame on one side and stopping short on the other.
+    const margin = Math.round(usableW * 0.02);
+    const gap = Math.round(usableW * 0.035);
+    const inner = usableW - 2 * margin - gap;
+    const cardW = Math.round(inner * 0.38);
+    const explW = inner - cardW;
+    const cardSide = Math.min(cardW, usableH - Math.round(usableH * 0.2));
     content.style.flexDirection = 'row';
     content.style.alignItems = 'center';
-    content.style.justifyContent = 'center';
-    content.style.gap = (usableW - cardW - explW) + 'px';
+    // The pair fills the width it is given: the card at the right edge of the padded box and the
+    // explanation taking everything left of it, so the outer margins are equal by construction.
+    content.style.justifyContent = 'space-between';
+    content.style.gap = gap + 'px';
+    content.style.padding = '0 ' + margin + 'px';
+    content.style.boxSizing = 'border-box';
     content.dataset.duoCard = String(cardSide);
     content.dataset.duoExpl = String(explW);
   }
@@ -2024,7 +2034,8 @@ const scenes = PLAN.scenes.map((sc, idx) => {
       const expl = Number(content.dataset.duoExpl || 0);
       inst.el.style.flex = 'none';
       inst.el.style.minWidth = '0';
-      inst.el.style.width = (isCard ? side : expl) + 'px';
+      inst.el.style.width = isCard ? side + 'px' : 'auto';
+      if (!isCard) inst.el.style.flex = '1 1 ' + expl + 'px';
       if (isCard) {
         // Inline, because the board's own column rules would otherwise clip the name below the frame.
         inst.el.style.height = 'auto';
@@ -2176,6 +2187,15 @@ function fitScene(s) {
   const textShare = texts.length ? Math.max(24, Math.floor(textPortion / texts.length) - textInset) : 0;
   blocks.forEach((c) => {
     const wrap = c.el;
+    // A portrait card is composed by the two-panel rule and sized there. Fitting it to a share of the
+    // scene height clipped its own name away: the text was laid out 12px below the frame and the wrapper
+    // was 190px tall, so the name was painted outside its own box and never appeared.
+    if (wrap.classList.contains('prt')) {
+      wrap.style.height = 'auto';
+      wrap.style.maxHeight = 'none';
+      wrap.style.overflow = 'visible';
+      return;
+    }
     const frame = wrap.querySelector('.brd-map');
     if (s.chip && !frame) {
       // A compact chip lane takes room from the entire board, not from its last row.
