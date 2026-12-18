@@ -1111,9 +1111,11 @@ bstyle.textContent = [
 '.brd-lab{font-family:var(--font-display);color:var(--text);text-align:center;line-height:1.25}',
 '.brd-name{font-size:calc(46px * var(--bs));font-weight:700}',
 '.brd-det{font-size:calc(26px * var(--bs));color:var(--muted)}',
-'.brd-map{position:relative;width:100%;max-width:calc(820px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--accent) 7%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+// The frame is the drawing. A rounded panel with a tint and an inner ring made every scene read as a
+// widget: a centred shape with empty ground around it. The box keeps its clipping and nothing else.
+'.brd-map{position:relative;width:100%;overflow:hidden}',
 '.brd-map svg{display:block;width:100%;height:auto}',
-'.brd-route{position:relative;width:100%;max-width:calc(1040px * var(--bs));aspect-ratio:16 / 9;border-radius:calc(18px * var(--bs));overflow:hidden;background:color-mix(in srgb,var(--accent) 6%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-route{position:relative;width:100%;aspect-ratio:16 / 9;overflow:hidden}',
 '.brd-route svg{display:block;width:100%;height:100%}',
 '.brd-route-name{font-family:var(--font-display);font-size:calc(34px * var(--bs));font-weight:700;color:var(--text)}',
 '.brd-time{position:relative;width:100%;max-width:calc(900px * var(--bs));direction:ltr;padding:calc(44px * var(--bs)) 0 calc(10px * var(--bs))}',
@@ -1127,7 +1129,7 @@ bstyle.textContent = [
 '.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
 '.scene-content .brd-bar{flex-shrink:0}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
-'.brd-split{position:relative;display:flex;width:100%;max-width:calc(900px * var(--bs));height:calc(300px * var(--bs));border-radius:calc(18px * var(--bs));overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 10%,transparent)}',
+'.brd-split{position:relative;display:flex;width:100%;height:calc(300px * var(--bs));overflow:hidden}',
 '.brd-half{flex:1 1 50%;display:flex;align-items:center;justify-content:center;padding:0 6%}',
 '.brd-before{background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 12%,var(--surface)) 0%,var(--surface) 78%)}',
 '.brd-after{background:linear-gradient(150deg,color-mix(in srgb,var(--accent) 46%,var(--surface)) 0%,color-mix(in srgb,var(--accent) 22%,var(--surface)) 100%)}',
@@ -1640,7 +1642,10 @@ const figurePart = (props, ctx) => {
   // decides how big a figure draws. On 2026-12-16 a change to the line below was shipped as the fix
   // for thin figures and moved not one pixel: the budget inside fitScene is the lever.
   frame.style.aspectRatio = '16 / 9';
-  const svg = bsvg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  // A 16:9 box, not a square one. A square drawing letterboxed inside a wide frame left a centred shape
+  // with empty ground either side of it, which is the widget he was looking at. The parts are placed in
+  // a 160-wide box now, so the drawing spreads across the frame and can bleed off an edge.
+  const svg = bsvg('svg', { viewBox: '0 0 160 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
   // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
   // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.
   svg.style.width = '100%';
@@ -1655,7 +1660,8 @@ const figurePart = (props, ctx) => {
   const drawn = parts.map((p) => {
     const tone = PART_TONE[p.tone || 'accent'];
     const box = 100 / Math.max(1, parts.length);
-    const x = typeof p.x === 'number' ? p.x : (100 / parts.length) * parts.indexOf(p) + 2;
+    // Off centre by default: the composition is pushed left of the middle rather than centred in it.
+    const x = (typeof p.x === 'number' ? p.x : (100 / parts.length) * parts.indexOf(p) + 2) * 1.6 - 14;
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
@@ -1936,7 +1942,7 @@ function fitScene(s) {
     wrap.style.overflow = 'hidden';
     wrap.style.display = 'flex';
     wrap.style.flexDirection = 'column';
-    wrap.style.alignItems = 'center';
+    wrap.style.alignItems = 'flex-start';
     wrap.style.justifyContent = 'center';
     // A label resting exactly on the box that clips it is a label about to be cut: the descenders of
     // the line below are enough to shear it. The box keeps a small inset at both ends so "inside"
@@ -1950,8 +1956,11 @@ function fitScene(s) {
       frame.style.aspectRatio = 'auto';
       frame.style.height = room + 'px';
       frame.style.maxHeight = room + 'px';
-      frame.style.width = Math.min(W, Math.round((room * 16) / 9)) + 'px';
-      frame.style.margin = '0 auto';
+      // Full width, and pushed off centre: the drawing runs to one edge instead of floating in the
+      // middle of the frame with empty ground on both sides. The frame clips, so it bleeds rather than
+      // stops short of the edge.
+      frame.style.width = Math.round(W * 1.04) + 'px';
+      frame.style.margin = '0 0 0 ' + Math.round(-W * 0.04) + 'px';
       frame.style.overflow = 'hidden';
       const art = frame.querySelector('svg');
       if (art) { art.style.width = '100%'; art.style.height = '100%'; art.style.display = 'block'; }
