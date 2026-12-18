@@ -1290,10 +1290,9 @@ const glyphSvg = (kind) => {
 
 const boardQuantity = (props, ctx) => {
   const wrap = el('div', 'brd', null);
-  const mark = el('div', 'brd', wrap);
-  const glyph = glyphSvg(glyphFor(String(props.noun || '') + ' ' + String(props.unit || ''), 'cell'));
-  glyph.classList.add('big');
-  mark.appendChild(glyph);
+  // No glyph. A shape that answers no word in the sentence is an ornament, and on the pyramids film it
+  // sat stranded in the corner of the frame answering nothing. The board is the number, its unit, its
+  // noun and the bar that gives it scale.
   const num = el('div', 'brd-num', wrap);
   const val = el('span', '', num);
   const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
@@ -1306,10 +1305,6 @@ const boardQuantity = (props, ctx) => {
   const t = ctx.T(props.at);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.4);
-    // The shape of the thing arrives first, turning and settling, then the number counts up.
-    const pg = bramp(u, 0, 0.55);
-    glyph.style.opacity = pg;
-    glyph.style.transform = 'scale(' + (0.6 + 0.4 * eBack(pg)) + ') rotate(' + ((1 - eOut(pg)) * -14).toFixed(1) + 'deg)';
     num.style.opacity = p; track.style.opacity = 0.9 * p;
     // The number is drawn at its value, on its cue, and holds. It used to count up from zero over
     // 1.4s, which put numbers on the picture that the narration never says: on 17 Dec a film showed
@@ -1660,9 +1655,11 @@ const figurePart = (props, ctx) => {
   // than SVG shapes so they reach both edges exactly - a square view box letterboxes inside a wide frame,
   // which is what left a horizon that stopped short of the edge.
   const ground = el('div', 'fig-ground', frame);
-  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:30%;background:linear-gradient(to bottom,transparent,currentColor 55%);opacity:.16;z-index:0;pointer-events:none';
+  // A surface, not a strip: haze at the horizon, darker toward the viewer, and no hard top edge - the
+  // band fades in where the horizon is rather than starting as a rectangle.
+  ground.style.cssText = 'position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(to bottom,color-mix(in srgb,currentColor 15%,transparent) 0%,rgba(0,0,0,.28) 30%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   const horizon = el('div', 'fig-horizon', frame);
-  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:30%;height:1px;background:currentColor;opacity:.30;z-index:1;pointer-events:none';
+  horizon.style.cssText = 'position:absolute;left:0;right:0;bottom:34%;height:1px;background:currentColor;opacity:.22;z-index:1;pointer-events:none';
   const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
   // The frame is 16:9 and the drawing is square, so the SVG fills the frame and letterboxes inside
   // it. Left on its own aspect the SVG was taller than the frame and the part was clipped away.
@@ -1670,19 +1667,24 @@ const figurePart = (props, ctx) => {
   svg.style.height = '100%';
   svg.style.display = 'block';
   const parts = Array.isArray(props.parts) ? props.parts : [];
+  // No label row: the part names were drawn as a line under the drawing and on the film's s4 they
+  // repeated the first words of the caption. The drawing is the picture and the caption says the
+  // sentence.
   const labelRow = el('div', '', wrap);
-  labelRow.style.display = 'flex';
-  labelRow.style.gap = '18px';
-  labelRow.style.flexWrap = 'wrap';
-  labelRow.style.justifyContent = 'center';
+  labelRow.style.display = 'none';
   const drawn = parts.map((p) => {
     const tone = PART_TONE[p.tone || 'accent'];
     const box = 100 / Math.max(1, parts.length);
     // Off centre by default: the composition is pushed left of the middle rather than centred in it.
     // Spread along the horizon rather than stacked in the middle: one object stands right of centre and
     // may run off the edge; several distribute across the band, the outermost bleeding past it.
+    // A part that names where it goes sits there, mapped into the band with a margin so it cannot be
+    // clipped in half at the frame edge; only a part with no place of its own is distributed along the
+    // horizon. Distributing everything is what drew a planet as a half-disc at the edge of the frame.
     const n = Math.max(1, parts.length);
-    const x = n === 1 ? 186 : 24 + (parts.indexOf(p) * 252) / (n - 1);
+    const x = typeof p.x === 'number'
+      ? 34 + (Math.max(0, Math.min(100, p.x)) / 100) * 232
+      : (n === 1 ? 186 : 58 + (parts.indexOf(p) * 184) / (n - 1));
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
@@ -1778,8 +1780,8 @@ const routePart = (props, ctx) => {
     bsvg('line', { x1: 0.2, y1: -1.5, x2: 0.2, y2: -3.6, stroke: 'var(--bg)', 'stroke-width': 0.22, opacity: 0.5 }, mark);
     marks.push({ mark, at: cue + i * 0.45, cx, cy });
   }
-  const label = props.label ? el('div', 'brd-lab brd-route-name', wrap) : null;
-  if (label) label.textContent = props.label;
+  // No label under the route: it repeated the caption in the film's own words, two lines saying the
+  // same thing, and on a product whose rule is no words over the picture beyond the caption band.
   return { el: wrap, update(u) {
     marks.forEach(({ mark, at, cx, cy }) => {
       // Each one slides a short way and settles where it belongs, in step with the voice. The group's
@@ -1789,7 +1791,6 @@ const routePart = (props, ctx) => {
       mark.style.opacity = p;
       mark.setAttribute('transform', 'translate(' + cx.toFixed(2) + ' ' + (cy + (1 - p) * -3).toFixed(2) + ')');
     });
-    if (label) label.style.opacity = '0.9';
   } };
 };
 

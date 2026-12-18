@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'a388b79ec8c8bccd', // no cube, no label line, a part at its own x, and a ground that recedes
     '9484811ffb5b0cf7', // a figure composes as a landscape band: horizon edge to edge, objects on it
     '36b741af106cf964', // a route's mark is a block on a sledge with a rope, not a rounded bar
     'd7c22b57248dd567', // the rounded panel goes: the drawing sits on the frame, off centre
