@@ -327,6 +327,18 @@ const boardProps = z.discriminatedUnion('relation', [
         lon: num(-180, 180),
     }),
     z.object({
+        // A framed portrait with the name beneath it, for the two-panel composition: the card is the
+        // fixed half and the explanation takes the rest of the width.
+        relation: z.literal('portrait'),
+        at,
+        /** The person's name, in the sentence's own words. */
+        name: txt(40),
+        /** The licence credit, when the picture is a photograph rather than a drawing. */
+        credit: txt(120).optional(),
+        /** A licensed photograph, when the lookup found one whose licence allows this use. */
+        image: txt(400).optional(),
+    }),
+    z.object({
         relation: z.literal('time'),
         at,
         /** What the timeline is about, in the narration's words. */
@@ -404,6 +416,8 @@ export const FIGURE_PARTS = [
     'pin',
     'chart',
     'arrow',
+    // The wave a sentence about light describes, with one wavelength marked between two crests.
+    'wave',
 ] as const;
 
 export type FigurePart = (typeof FIGURE_PARTS)[number];
