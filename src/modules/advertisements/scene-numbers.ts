@@ -123,3 +123,50 @@ export const quantityBoardDecision = (text: string, value: number): QuantityBoar
     const sharesDigits = spoken.values.some((spokenValue) => String(spokenValue).startsWith(String(wanted)) || String(wanted).startsWith(String(spokenValue)));
     return sharesDigits ? 'keep' : 'drop';
 };
+
+/** The shape the enforcement needs: a scene with words and components, and nothing else. */
+interface NumberedScene {
+    id?: string;
+    words?: unknown[];
+    components?: unknown[];
+}
+
+interface NumberedProject {
+    scenes?: NumberedScene[];
+}
+
+/**
+ * The number rule, asked once, where a plan is finalised.
+ *
+ * The planner repairs a plan while it is being made, but a plan is mutated after that: the cuts are
+ * retimed onto the narration's pauses, cues are clamped, scenes are merged. Each of those can move a
+ * board out of the scene that says its number, and each was found by a film failing. So the rule is
+ * enforced here, on the plan that leaves preparation, and anything that changes scenes later has to
+ * come through this point rather than remember the rule for itself.
+ *
+ * Returns the project it was given, with the offending boards removed, and the ids of the scenes it
+ * touched so the drop is visible in the log rather than silent.
+ */
+export const enforceSceneNumbers = <T extends NumberedProject>(project: T): { project: T; dropped: string[] } => {
+    const dropped: string[] = [];
+    const scenes = Array.isArray(project.scenes) ? project.scenes : [];
+    for (const scene of scenes) {
+        const components = Array.isArray(scene.components) ? scene.components : [];
+        const text = (Array.isArray(scene.words) ? scene.words : [])
+            .map((word) => String((Array.isArray(word) ? word[0] : word) ?? ''))
+            .join(' ');
+        scene.components = components.filter((component) => {
+            if (!component || typeof component !== 'object') return true;
+            const entry = component as { kind?: string; props?: { relation?: unknown; value?: unknown } };
+            if (entry.kind !== 'board') return true;
+            const relation = String(entry.props?.relation ?? '');
+            if (relation !== 'quantity' && relation !== 'n') return true;
+            const value = entry.props?.value;
+            if (typeof value !== 'number') return true;
+            if (quantityBoardDecision(text, value) !== 'drop') return true;
+            dropped.push(`${scene.id ?? '?'}:${value}`);
+            return false;
+        });
+    }
+    return { project, dropped };
+};
