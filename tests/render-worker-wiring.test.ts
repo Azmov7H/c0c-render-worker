@@ -89,11 +89,9 @@ import {
     type MotionProject,
 } from '../src/modules/advertisements/motion.schema';
 import {
-    MOTION_ENGINE_PREVIOUS_VERSION,
     MOTION_ENGINE_SHIPPED_VERSIONS,
     MOTION_ENGINE_VERSION,
     motionVersionMismatch,
-    motionVersionStale,
 } from '../src/modules/advertisements/motion-version';
 import { runWorkerOnce } from '../src/modules/advertisements/render.worker';
 import type { IAdvertisementRenderJob } from '../src/modules/advertisements/advertisements.model';
@@ -216,35 +214,30 @@ describe('a job queued on another copy of the motion engine', () => {
         expect(recorded[1].retryable).toBe(false);
     });
 
-    it('is drawn, with the stale version named, when it carries the version immediately before', async () => {
-        expect(MOTION_ENGINE_PREVIOUS_VERSION).not.toBeNull();
-        claimed.job = jobWith({ motionEngineVersion: MOTION_ENGINE_PREVIOUS_VERSION as string });
+    it('is refused when it carries the version immediately before', async () => {
+        const previous = MOTION_ENGINE_SHIPPED_VERSIONS[MOTION_ENGINE_SHIPPED_VERSIONS.length - 2];
+        expect(previous).toMatch(/^[0-9a-f]{16}$/);
+        expect(previous).not.toBe(MOTION_ENGINE_VERSION);
+        claimed.job = jobWith({ motionEngineVersion: previous });
         await runWorkerOnce();
 
-        expect(captured.motionOptions).toHaveLength(1);
-        // The harness's draw stub throws on purpose, so a job failure here is expected; what must not
-        // appear is the version refusal, which is what this test exists to keep out of the way.
+        expect(captured.motionOptions).toHaveLength(0);
         const codes = (failures.fail.mock.calls as unknown as [string, { code?: string }][]).map((call) => call[1]?.code);
-        expect(codes).not.toContain('MOTION_VERSION_MISMATCH');
+        expect(codes).toContain('MOTION_VERSION_MISMATCH');
     });
 
-    it('keeps the shipped list honest, so a bump cannot quietly widen the tolerance', () => {
+    it('keeps the shipped list honest', () => {
         const shipped = MOTION_ENGINE_SHIPPED_VERSIONS;
         expect(shipped.length).toBeGreaterThan(1);
         expect(shipped[shipped.length - 1]).toBe(MOTION_ENGINE_VERSION);
         expect(new Set(shipped).size).toBe(shipped.length);
-        expect(MOTION_ENGINE_PREVIOUS_VERSION).toBe(shipped[shipped.length - 2]);
-        expect(MOTION_ENGINE_PREVIOUS_VERSION).not.toBe(MOTION_ENGINE_VERSION);
     });
 
-    it('names the previous version as stale and refuses anything older than it', () => {
-        expect(motionVersionMismatch(MOTION_ENGINE_PREVIOUS_VERSION ?? undefined)).toBeNull();
-        expect(motionVersionStale(MOTION_ENGINE_PREVIOUS_VERSION ?? undefined)).toContain(
-            MOTION_ENGINE_PREVIOUS_VERSION as string
-        );
-        expect(motionVersionStale(MOTION_ENGINE_VERSION)).toBeNull();
+    it('refuses the version before the head, not only versions two or more back', () => {
+        const previous = MOTION_ENGINE_SHIPPED_VERSIONS[MOTION_ENGINE_SHIPPED_VERSIONS.length - 2];
+        expect(previous).toMatch(/^[0-9a-f]{16}$/);
+        expect(motionVersionMismatch(previous)).toContain(MOTION_ENGINE_VERSION);
         expect(motionVersionMismatch('0123456789abcdef')).not.toBeNull();
-        expect(motionVersionStale('0123456789abcdef')).toBeNull();
     });
 
     it('is drawn when the job carries this worker version', async () => {

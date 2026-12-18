@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { SCENES_ENGINE_VERSION, SCENES_ENGINE_VERSION_PREVIOUS, scenesVersionMismatch } from '../src/modules/advertisements/scenes-version';
+import { SCENES_ENGINE_VERSION, SCENES_ENGINE_VERSION_HISTORY, scenesVersionMismatch } from '../src/modules/advertisements/scenes-version';
 
 describe('the scenes version guard', () => {
+    it('fails loudly when a constant it depends on is not exported', () => {
+        // vitest does not fail on a named import that does not exist: the name is undefined at run
+        // time, and an assertion that only passes it along succeeds. That is how this file spent a
+        // night asserting the old tolerance against a constant that had been deleted. So the names
+        // are asserted to exist here, with a message that says which one is missing.
+        expect(SCENES_ENGINE_VERSION, 'SCENES_ENGINE_VERSION is not exported by scenes-version').toMatch(/^[0-9a-f]{16}$/);
+        expect(
+            Array.isArray(SCENES_ENGINE_VERSION_HISTORY),
+            'SCENES_ENGINE_VERSION_HISTORY is not exported by scenes-version'
+        ).toBe(true);
+        expect(SCENES_ENGINE_VERSION_HISTORY[0]).toBe(SCENES_ENGINE_VERSION);
+    });
+
     it('lets a job queued on this engine through', () => {
         expect(scenesVersionMismatch(SCENES_ENGINE_VERSION)).toBeNull();
     });
@@ -11,10 +24,15 @@ describe('the scenes version guard', () => {
         expect(scenesVersionMismatch(undefined)).toBeNull();
     });
 
-    it('lets one version back through, because the two repositories deploy separately', () => {
-        // A job queued by the newer API meets the older worker for a few minutes. Killing it there
-        // with a message nobody can act on is worse than drawing it with the copy it was queued on.
-        expect(scenesVersionMismatch(SCENES_ENGINE_VERSION_PREVIOUS)).toBeNull();
+    it('refuses the version immediately before this one, which is the case the guard exists for', () => {
+        // This test used to assert the opposite, and it passed on a constant that no longer existed:
+        // an import of a missing name is undefined at run time, undefined is the "queued before the
+        // field existed" case, and that returns null. The first assertion is the one that would have
+        // caught it - the version it passes has to be a real, different version.
+        const previous = SCENES_ENGINE_VERSION_HISTORY[1];
+        expect(previous).toMatch(/^[0-9a-f]{16}$/);
+        expect(previous).not.toBe(SCENES_ENGINE_VERSION);
+        expect(scenesVersionMismatch(previous)).toContain(SCENES_ENGINE_VERSION);
     });
 
     it('refuses two versions back, which is real drift', () => {

@@ -60,20 +60,13 @@ export const MOTION_ENGINE_SHIPPED_VERSIONS = [
     'b6b3f0e15da9c129',
 ] as const;
 
-/** The version immediately before this worker's, or null when nothing has shipped before it. */
-export const MOTION_ENGINE_PREVIOUS_VERSION: string | null =
-    MOTION_ENGINE_SHIPPED_VERSIONS.length > 1
-        ? MOTION_ENGINE_SHIPPED_VERSIONS[MOTION_ENGINE_SHIPPED_VERSIONS.length - 2]
-        : null;
-
-/** Said out loud when a job is drawn on the previous engine version, so the drift is visible. */
-export const motionVersionStale = (jobMotionVersion?: string): string | null =>
-    MOTION_ENGINE_PREVIOUS_VERSION && jobMotionVersion === MOTION_ENGINE_PREVIOUS_VERSION
-        ? `This job was queued for motion engine ${jobMotionVersion}, the version before this worker's ${MOTION_ENGINE_VERSION}; drawn, because the two deployments are catching up with each other.`
-        : null;
-
+/**
+ * Any version but the head is refused, for the same reason the scenes guard now does: a worker one
+ * version ahead of the API draws different frames, which is the case this guard exists for. Accepting
+ * the previous version covered a deployment lag by drawing the wrong picture and logging a warning
+ * nobody reads; the lag is fixed by deploying the API first and the worker second.
+ */
 export const motionVersionMismatch = (jobMotionVersion?: string): string | null => {
     if (!jobMotionVersion || jobMotionVersion === MOTION_ENGINE_VERSION) return null;
-    if (MOTION_ENGINE_PREVIOUS_VERSION && jobMotionVersion === MOTION_ENGINE_PREVIOUS_VERSION) return null;
     return `This job was queued for motion engine ${jobMotionVersion} and this worker draws ${MOTION_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
 };
