@@ -2235,11 +2235,11 @@ const bd = el('div', 'bd', root);
   const componentIndex = new Map(sc.components.map((c, i) => [c, i]));
   // One drawn subject per scene, and the picture outranks the number: a figure and a board split the
   // box between them and the figure came out 135px tall with its objects clipped into half-circles.
-  const drawnKinds = sc.components.filter((c) => c.kind !== 'term' && c.kind !== 'kinetic');
-  const wantsFigure = drawnKinds.some((c) => c.kind === 'figure');
-  const keptComponents = wantsFigure && drawnKinds.length > 1
-    ? sc.components.filter((c) => c.kind !== 'term' && c.kind !== 'board')
-    : sc.components.filter((c) => c.kind !== 'term');
+  // The engine draws every component the plan carries. Dropping one here - a board that shared a
+  // scene with a figure - left the plan saying "this scene draws its number on a board" while nothing
+  // drew, and the guard refused the film, rightly. One subject per scene belongs in preparation, where
+  // the plan and the engine see the same thing.
+  const keptComponents = sc.components.filter((c) => c.kind !== 'term');
   hideNamesIfCaptioned();
   const comps = keptComponents.map((c) => {
     const draw = C[c.kind];
