@@ -172,73 +172,56 @@ export const resolveQueries = async (
     const images: Record<string, string> = {};
     let rejected = 0;
     const outcomes: string[] = [];
-    for (const query of queries) {
+    // What one search means: a photograph this film can use, or why it cannot.
+    const attempt = async (text: string): Promise<{ url?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' }> => {
         try {
-            // A provider that rate-limits answers nothing for a query it could serve a moment later.
-            // One retry, a quarter of a second apart, is the difference between five photographs and
-            // eleven on a film of a dozen scenes - the searches run one at a time and the last four
-            // were coming back empty.
-            const searchOnce = () => port.search(query, { exclude: [...used] });
+            const searchOnce = () => port.search(text, { exclude: [...used] });
             let found = await searchOnce();
             if (!found) {
+                // A provider that rate-limits answers nothing for a query it could serve a moment
+                // later, and the searches run one at a time.
                 await new Promise((resolve) => setTimeout(resolve, 250));
                 found = await searchOnce();
             }
             const hit: BackdropHit | null = typeof found === 'string' ? { url: found } : found;
             const url = hit?.url;
-            if (!hit || !url) {
-                outcomes.push(`${query}=empty`);
-                continue;
-            }
+            if (!hit || !url) return { why: 'empty' };
+            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return { why: 'not-allowed' };
+            if (used.has(photoKey(url))) return { why: 'duplicate' };
             // A photograph that carries none of the words it was searched for is a picture of
-            // something else. The scene keeps its type and loses the photo, which is the better frame.
-            if (backdropScore(query, hit) >= 0 && backdropScore(query, hit) < MIN_BACKDROP_SCORE) {
-                // A query the photographer's description does not carry - "Rayleigh scattering" is a
-                // name, not a thing anyone writes under a photograph - used to cost the scene its
-                // picture. The words of the query are tried one at a time before the scene gives up,
-                // longest first, because "scattering" is searchable where the name is not.
-                const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
-                let rescued: string | undefined;
-                for (const word of words) {
-                    try {
-                        const again = await port.search(word, { exclude: [...used] });
-                        const candidate: BackdropHit | null = typeof again === 'string' ? { url: again } : again;
-                        const candidateUrl = candidate?.url;
-                        if (!candidateUrl || used.has(photoKey(candidateUrl))) continue;
-                        if (!candidateUrl.startsWith('https://') || !isAllowedAssetUrl(candidateUrl)) continue;
-                        const score = backdropScore(word, candidate);
-                        if (score >= 0 && score < MIN_BACKDROP_SCORE) continue;
-                        rescued = candidateUrl;
-                        break;
-                    } catch {
-                        // The next word is tried; a provider that is down costs the backdrop, not the video.
-                    }
-                }
-                if (!rescued) {
-                    rejected += 1;
-                    outcomes.push(`${query}=rejected`);
-                    continue;
-                }
-                used.add(photoKey(rescued));
-                images[query] = rescued;
-                outcomes.push(`${query}=rescued`);
-                continue;
-            }
-            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) {
-                outcomes.push(`${query}=not-allowed`);
-                continue;
-            }
-            if (used.has(photoKey(url))) {
-                outcomes.push(`${query}=duplicate`);
-                continue;
-            }
-            used.add(photoKey(url));
-            images[query] = url;
-            outcomes.push(`${query}=ok`);
+            // something else. One word of a multi-word query is enough when the query itself is the
+            // word: "blue" under a photograph of the sky is the sky.
+            const score = backdropScore(text, hit);
+            const floor = queryWords(text).length > 1 ? MIN_BACKDROP_SCORE : 1;
+            if (score >= 0 && score < floor) return { why: 'rejected' };
+            return { url, why: 'ok' };
         } catch (error) {
-            // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
-            outcomes.push(`${query}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
+            outcomes.push(`${text}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
+            return { why: 'error' };
         }
+    };
+    for (const query of queries) {
+        // The query, then its words one at a time, then the query with a word that names a different
+        // photograph of the same thing. Each step is a real search, so the provider is asked at most
+        // four times for one scene and usually once.
+        const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
+        const candidates = [query, ...words, ...(words.length ? [`${words[0]} close up`, `${words[0]} texture`] : [])];
+        let placed: { url?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' } = {};
+        let last: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' = 'empty';
+        for (const candidate of candidates) {
+            if (!candidate.trim()) continue;
+            placed = await attempt(candidate);
+            last = placed.why ?? 'empty';
+            if (placed.url) break;
+        }
+        if (!placed.url) {
+            if (last === 'rejected') rejected += 1;
+            outcomes.push(`${query}=${last}`);
+            continue;
+        }
+        used.add(photoKey(placed.url));
+        images[query] = placed.url;
+        outcomes.push(`${query}=ok`);
     }
     if (rejected > 0) {
         logger.info(`backdrops: ${rejected} photograph(s) dropped for carrying none of the words they were searched for`);
