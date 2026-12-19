@@ -2518,39 +2518,51 @@ function fitScene(s) {
  * centred in the space above the caption because the content box already is.
  */
 function growToUnion(s) {
-  if (!s.comps.length) return;
-  const box = s.sceneEl.getBoundingClientRect();
+  const root = s.sceneEl;
+  if (!root) return;
+  const box = root.getBoundingClientRect();
   if (!box.height || !box.width) return;
-  // Area, not height. A wide pair never gets tall, so a height target left the two planets at 17.5% of
-  // the frame while the same rule called the cards at 48s - 27% tall but 56% wide - acceptable. The
-  // measure is the share of the frame the drawn content covers: 18% of the frame's area, with a floor
-  // of 35% of its width so nothing grows into a thin sliver. The content box is 60% by 60% of the
-  // frame, so both targets are converted into the box's own units here.
-  const boxArea = box.width * box.height;
-  const targetArea = boxArea * (0.18 / 0.36);
-  const minWidth = box.width * (0.35 / 0.6);
-  const content = s.content || s.sceneEl;
-  for (let pass = 0; pass < 4; pass += 1) {
+  const content = s.content || root;
+  // Measure what is on screen, not what the plan says. Reading s.comps[i].el missed every scene whose
+  // content was drawn into the column itself or rebuilt on its cue - one such scene sat at 2.1% of the
+  // frame while the pass reported nothing to grow. The union is every visible descendant of the scene
+  // root; the caption and the chrome are siblings of that root, so they are excluded by construction.
+  const measure = () => {
     let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
-    s.comps.forEach((c) => {
-      if (!c.el) return;
-      const r = c.el.getBoundingClientRect();
+    const nodes = root.querySelectorAll('*');
+    nodes.forEach((el) => {
+      if (!el.getClientRects().length) return;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || Number(style.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
       if (!r.height || !r.width) return;
       top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
       left = Math.min(left, r.left); right = Math.max(right, r.right);
     });
-    if (!Number.isFinite(top)) return;
-    const h = bottom - top, w = right - left;
-    if (h <= 0 || w <= 0) return;
-    const areaFactor = Math.sqrt(targetArea / (h * w));
-    const widthFactor = minWidth / w;
-    const needed = Math.max(areaFactor, widthFactor);
+    return Number.isFinite(top) ? { top, bottom, left, right, h: bottom - top, w: right - left } : null;
+  };
+  const boxArea = box.width * box.height;
+  const targetArea = boxArea * (0.18 / 0.36);
+  const minWidth = box.width * (0.35 / 0.6);
+  const fits = (u) => u.top >= box.top - 2 && u.bottom <= box.bottom + 2 && u.left >= box.left - 2 && u.right <= box.right + 2;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const u = measure();
+    if (!u || u.h <= 0 || u.w <= 0) return;
+    const needed = Math.max(Math.sqrt(targetArea / (u.h * u.w)), minWidth / u.w);
     const current = Number(content.dataset.unionScale || '1');
     if (needed <= 1.03 || current >= 2.6) break;
-    const next = Math.min(2.6, current * Math.min(needed, 1.6));
-    content.style.transformOrigin = '50% 50%';
-    content.style.transform = 'scale(' + next.toFixed(3) + ')';
-    content.dataset.unionScale = String(next);
+    let next = Math.min(2.6, current * Math.min(needed, 1.6));
+    // Growth and clipping are the same pass. A shape that reaches the frame edge stops there: the scale
+    // is pulled back until the union fits inside the content box, so growing can never clip.
+    for (let guard = 0; guard < 6; guard += 1) {
+      content.style.transformOrigin = '50% 50%';
+      content.style.transform = 'scale(' + next.toFixed(3) + ')';
+      const after = measure();
+      if (!after || fits(after)) break;
+      next = current + (next - current) * 0.6;
+      if (next <= current + 0.01) break;
+    }
+    content.dataset.unionScale = String(Number(next.toFixed(3)));
   }
 }
 
