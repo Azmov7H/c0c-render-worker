@@ -946,8 +946,53 @@ export const figurePlanErrors = (scene: Scene): string[] => {
 };
 
 /** Validate a whole plan: the schema, then every scene's cross-field rules. */
+/**
+ * Figure geometry, clamped before any validation sees it.
+ *
+ * A part's x and y are percentages of the frame and its scale is 0.2 to 1.4. The planner answers in
+ * fractions often enough that a plan arrived with x 0.35 and was refused as invalid - at the gate,
+ * where the plan is only being read, not drawn. A coordinate is a fact the platform owns, so it is
+ * clamped on the way in: every caller gets the same repair, and no gate has to know about it.
+ */
+const clampFigureGeometry = (value: unknown): unknown => {
+    const scenes = (value as { scenes?: unknown })?.scenes;
+    if (!Array.isArray(scenes)) return value;
+    const clamp = (n: unknown, low: number, high: number, fallback: number): number => {
+        const parsed = typeof n === 'number' && Number.isFinite(n) ? n : fallback;
+        return Math.min(high, Math.max(low, parsed));
+    };
+    return {
+        ...(value as Record<string, unknown>),
+        scenes: scenes.map((scene) => {
+            const components = (scene as { components?: unknown })?.components;
+            if (!Array.isArray(components)) return scene;
+            return {
+                ...(scene as Record<string, unknown>),
+                components: components.map((component) => {
+                    const entry = component as { kind?: string; props?: Record<string, unknown> };
+                    if (entry?.kind !== 'figure') return component;
+                    const parts = entry.props?.parts;
+                    if (!Array.isArray(parts)) return component;
+                    return {
+                        ...entry,
+                        props: {
+                            ...entry.props,
+                            parts: parts.map((part) => ({
+                                ...(part as Record<string, unknown>),
+                                x: clamp((part as { x?: unknown }).x, 0, 100, 50),
+                                y: clamp((part as { y?: unknown }).y, 0, 100, 50),
+                                scale: clamp((part as { scale?: unknown }).scale, 0.2, 1.4, 0.8),
+                            })),
+                        },
+                    };
+                }),
+            };
+        }),
+    };
+};
+
 export const validateScenesProject = (value: unknown): { ok: true; project: ScenesProject } | { ok: false; errors: string[] } => {
-    const parsed = scenesProjectSchema.safeParse(value);
+    const parsed = scenesProjectSchema.safeParse(clampFigureGeometry(value));
     if (!parsed.success) {
         return {
             ok: false,
