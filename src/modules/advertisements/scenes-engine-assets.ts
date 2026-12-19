@@ -1183,8 +1183,8 @@ bstyle.textContent = [
 '.brd-cur{position:absolute;top:calc(-15px * var(--bs));width:calc(4px * var(--bs));height:calc(36px * var(--bs));border-radius:calc(2px * var(--bs));background:var(--accent);left:0;transform:translateX(-2px)}',
 '.brd-tick{position:absolute;top:calc(18px * var(--bs));font-family:var(--font-mono);font-size:calc(17px * var(--bs));color:var(--muted);transform:translateX(-50%)}',
 '.brd-mark{font-family:var(--font-display);font-size:calc(40px * var(--bs));font-weight:700;color:var(--accent-text)}',
-'.brd-num{position:relative;font-family:var(--font-mono);font-size:calc(188px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:block;line-height:.9;white-space:nowrap;flex-wrap:nowrap;padding:calc(10px * var(--bs)) calc(26px * var(--bs));border-radius:calc(18px * var(--bs));background:rgba(0,0,0,0.52);box-shadow:0 0 calc(48px * var(--bs)) rgba(0,0,0,0.45)}',
-'.brd-unit{display:inline-block;margin-inline-start:calc(16px * var(--bs));font-size:calc(56px * var(--bs));color:var(--accent-text);white-space:nowrap;overflow-wrap:normal;word-break:normal;unicode-bidi:isolate}',
+'.brd-num{position:relative;font-family:var(--font-mono);font-size:calc(188px * var(--bs));font-weight:700;color:var(--text);direction:ltr;display:block;width:max-content;max-width:100%;line-height:.9;white-space:nowrap;flex-wrap:nowrap;padding:calc(10px * var(--bs)) calc(26px * var(--bs));border-radius:calc(18px * var(--bs));background:rgba(0,0,0,0.52);box-shadow:0 0 calc(48px * var(--bs)) rgba(0,0,0,0.45)}',
+'.brd-unit{display:inline-block;width:max-content;margin-inline-start:calc(16px * var(--bs));font-size:calc(56px * var(--bs));color:var(--accent-text);white-space:nowrap;overflow-wrap:normal;word-break:normal;unicode-bidi:isolate}',
 '.brd-bar{position:relative;width:100%;max-width:calc(760px * var(--bs));height:calc(14px * var(--bs));border-radius:calc(7px * var(--bs));background:color-mix(in srgb,var(--text) 12%,transparent);overflow:hidden}',
 '.scene-content .brd-bar{flex-shrink:0}',
 '.brd-bfill{position:absolute;inset-block:0;left:0;background:var(--accent);width:0}',
@@ -1281,8 +1281,12 @@ const boardTime = (props, ctx) => {
     if (!unit.textContent) return;
     unit.style.whiteSpace = 'nowrap';
     unit.style.overflowWrap = 'normal';
-    unit.style.wordBreak = 'keep-all';
-    const slot = num.clientWidth;
+    unit.style.wordBreak = 'normal';
+    // The slot is the frame's usable width, not the row's own box: the row is sized from its text, so
+    // measuring against itself would always fit and the word would overflow the frame instead of
+    // wrapping inside it. That overflow is what split "نانومتر" into two fragments outside the unit's
+    // box, where the pixel gate could not see them.
+    const slot = Math.round((wrap.clientWidth || 0) * 0.94);
     if (!slot) return;
     let size = parseFloat(unit.dataset.base || '') || parseFloat(getComputedStyle(unit).fontSize) || 20;
     if (!unit.dataset.base) unit.dataset.base = String(size);
@@ -1293,7 +1297,7 @@ const boardTime = (props, ctx) => {
       unit.style.fontSize = size + 'px';
     }
   };
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitUnit).observe(num);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitUnit).observe(wrap);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitUnit);
   return { el: wrap, update(u) {
     const p = bramp(u, 0, 0.45);
