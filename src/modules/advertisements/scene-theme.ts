@@ -182,9 +182,28 @@ export const applyThemePreset = (input: ThemeTokens): ThemeTokens => {
     return { ...tokens, name: input.name, ...(input.logo ? { logo: input.logo } : {}) };
 };
 
+/**
+ * A dark ground is neutral, whatever the channel's palette says.
+ *
+ * The spec: one ground per film, luma 8-20 for a dark channel, and never a tinted ground. The sky
+ * film ran on #1A0D0B - the channel's own warm near-black - and the spec's check read that warmth as
+ * a second ground next to the photographs. The tint is removed here, where the theme is derived, so
+ * every dark film gets the same neutral value and a light channel keeps its own ground.
+ */
+const neutralDark = (hex: string): string => {
+    const value = hex.replace('#', '');
+    if (value.length !== 6) return hex;
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (luma >= 40) return hex;
+    return '#0E0E0E';
+};
+
 export function deriveTheme(input: ThemeTokens): DerivedTheme {
     const t = themeTokensSchema.parse(applyThemePreset(input));
-    const bg = t.background;
+    const bg = neutralDark(t.background);
     const sf = t.surface;
     const pos = t.positive || t.accent;
     const posText = ensureContrast(pos, bg);
