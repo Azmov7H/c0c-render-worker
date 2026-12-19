@@ -48,7 +48,40 @@ export const planRender = (
 ): RenderPlan => {
     // The images style has always been the composition engine, and that does not change here.
     if (videoStyle === 'images') return { builder: 'motion' };
-    const parsed = validateScenesProject(scenesProject);
+    // A figure part's coordinates are clamped before the plan is validated: a stored plan carries
+    // whatever the planner wrote, and a fractional x refused the whole film here, before preparation
+    // could repair anything. Geometry is the platform's fact, not the model's.
+    const clampPart = (value: unknown, low: number, high: number, fallback: number): number => {
+        const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+        return Math.min(high, Math.max(low, n));
+    };
+    const rawScenes = (scenesProject as { scenes?: Array<{ components?: Array<{ kind?: string; props?: Record<string, unknown> }> }> } | null)?.scenes;
+    const clamped = Array.isArray(rawScenes)
+        ? {
+              ...(scenesProject as Record<string, unknown>),
+              scenes: rawScenes.map((scene) => ({
+                  ...scene,
+                  components: (scene.components ?? []).map((component) => {
+                      if (component?.kind !== 'figure') return component;
+                      const props = component.props ?? {};
+                      if (!Array.isArray(props.parts)) return component;
+                      return {
+                          ...component,
+                          props: {
+                              ...props,
+                              parts: (props.parts as Array<Record<string, unknown>>).map((part) => ({
+                                  ...part,
+                                  x: clampPart(part.x, 0, 100, 50),
+                                  y: clampPart(part.y, 0, 100, 50),
+                                  scale: clampPart(part.scale, 0.2, 1.4, 0.8),
+                              })),
+                          },
+                      };
+                  }),
+              })),
+          }
+        : scenesProject;
+    const parsed = validateScenesProject(clamped);
     if (!parsed.ok) {
         if (scenesProject === undefined || scenesProject === null) {
             const failure = (options.plannerFailure ?? '').trim();
