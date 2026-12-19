@@ -1394,7 +1394,12 @@ const boardQuantity = (props, ctx) => {
     const g = eOut(bramp(u, t, 0.45));
     wrap.style.opacity = g;
     num.style.opacity = 1;
-    val.textContent = fmt(props.value);
+    // The digits the scene's caption writes, when the plan carries them: a board that printed
+    // Arabic-Indic digits over a Latin-digit caption put one number in two numeral systems in the same
+    // frame. Falls back to the formatted value for a plan built before this field existed.
+    val.textContent = props.digits || fmt(props.value);
+    val.style.direction = 'ltr';
+    val.style.unicodeBidi = 'isolate';
     val.style.opacity = 1;
     unit.style.opacity = 1;
     noun.style.opacity = 1;

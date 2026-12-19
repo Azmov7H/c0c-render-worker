@@ -358,6 +358,12 @@ const boardProps = z.discriminatedUnion('relation', [
         unit: txt(16).optional(),
         /** What is being counted, in the narration's words. */
         noun: txt(40),
+        /**
+         * The digits exactly as the scene's caption writes them, when the caption states the number.
+         * The board copies them instead of formatting the value, so one number is never printed in
+         * two numeral systems in the same frame.
+         */
+        digits: txt(12).optional(),
     }),
     z.object({
         relation: z.literal('change'),

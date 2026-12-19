@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '42a5aa847e9c83d8', // a board prints the digits its scene's caption writes, not its own numerals
     '0b76d4238da6b811', // the unit is drawn as the caption draws it, and no photograph is used twice
     '68a5f8190bf13b71', // one photograph per scene: a repeated image query is given its own search
     '408615de349ee3c4', // the number row and its unit size from their own text, so a unit cannot overflow its box
