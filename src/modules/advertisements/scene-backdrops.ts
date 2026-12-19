@@ -173,7 +173,16 @@ export const resolveQueries = async (
     let rejected = 0;
     for (const query of queries) {
         try {
-            const found = await port.search(query, { exclude: [...used] });
+            // A provider that rate-limits answers nothing for a query it could serve a moment later.
+            // One retry, a quarter of a second apart, is the difference between five photographs and
+            // eleven on a film of a dozen scenes - the searches run one at a time and the last four
+            // were coming back empty.
+            const searchOnce = () => port.search(query, { exclude: [...used] });
+            let found = await searchOnce();
+            if (!found) {
+                await new Promise((resolve) => setTimeout(resolve, 250));
+                found = await searchOnce();
+            }
             const hit: BackdropHit | null = typeof found === 'string' ? { url: found } : found;
             const url = hit?.url;
             if (!hit || !url) continue;

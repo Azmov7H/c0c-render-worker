@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '7a6afcad1836e44a', // a search that answers nothing is asked once more
     '81ac14334a0a53c9', // figure geometry is clamped where a plan is validated
     '9f8b06f001750260', // figure geometry is clamped before a stored plan is validated
     '274e830301226a58', // one query per scene: a photograph under every scene, the drawing kept on it
