@@ -18,7 +18,7 @@
  * at 720 drew ink 6.94% tall - twice the band. The size below is the one that lands in it: 26px at
  * 720, 39 at 1080, tuned to the ink rather than to the nominal size.
  */
-export const captionFontSize = (h: number): number => Math.max(14, Math.round(h * 0.0361));
+export const captionFontSize = (h: number): number => Math.max(14, Math.round(h * 0.0347));
 export const captionMinFontSize = (h: number): number => Math.max(12, h * 0.03);
 export const captionFontStep = (h: number): number => h / 720;
 /** A joined line may only stand if it fits at the band's own size: no shrink, no wrap. */

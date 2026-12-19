@@ -399,7 +399,7 @@ if (channelMark && markWords && (topicWords === markWords || topicWords.indexOf(
 head.style.cssText = 'gap:12px;height:auto;min-height:34px';
 // The title and the chip belong to the film, not to every frame: they show on the first scene and clear.
 // The channel mark shows once, on the last. Nothing else is chrome, so nothing else has to be read.
-const chromeForScene = (index, total) => { const first = index === 0; const last = index === total - 1; head.style.opacity = first ? '1' : '0'; if (channelMark) channelMark.style.opacity = last ? '1' : '0'; };
+const chromeForScene = (index, total) => { const first = index === 0; head.style.opacity = first ? '1' : '0'; if (channelMark) { channelMark.style.opacity = '0.85'; channelMark.style.position = 'absolute'; channelMark.style.top = Math.round(12 * SCALE) + 'px'; channelMark.style.right = Math.round(12 * SCALE) + 'px'; channelMark.style.width = Math.round(W * 0.066) + 'px'; channelMark.style.zIndex = '9'; } };
 topic.style.cssText = 'min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.15';
 const fitTopic = () => {
   if (channelMark) head.style.paddingRight = Math.max(0, Math.ceil(head.getBoundingClientRect().right - channelMark.getBoundingClientRect().left + 14 * SCALE)) + 'px';
@@ -407,8 +407,8 @@ const fitTopic = () => {
   // used to be a fixed 24px with a 14px floor, which made it the same size at 720 and at 1080: on
   // 19 Dec the glyphs measured 26px of ink tall and 155px wide at both, so a 1080 film carried a
   // 720 title. SCALE is the frame's own measure, and the floor scales with it.
-  let size = Math.round(24 * SCALE);
-  const min = Math.round(14 * SCALE);
+  let size = Math.round(126 * SCALE);
+  const min = Math.round(70 * SCALE);
   topic.style.fontSize = size + 'px';
   // Keep all the words. At ordinary render sizes the planned title fits in at most
   // two lines; an old title outside that budget is never clipped at render time.
@@ -434,7 +434,7 @@ caps.insertBefore(chromeRow, capPill); if (chrome.parentNode) chrome.remove();
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
 // every size derived from that column came out non-proportional between the two.
 // 45px at 720p, the reference study's caption size for 1280 wide: 0.0625 of the height.
-const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.078), CAP_MIN = captionMinFontSize(H);
+const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.105), CAP_MIN = captionMinFontSize(H);
 /* A reserved strip under the picture is the caption's own room: the words sit in the middle of it and
    the strip's height is where the picture stopped. Over the picture the pill floats above the bottom
    edge instead. Both read the same number, so the two can never disagree. */
