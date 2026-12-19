@@ -443,6 +443,13 @@ const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.105), CAP_MIN =
    the strip's height is where the picture stopped. Over the picture the pill floats above the bottom
    edge instead. Both read the same number, so the two can never disagree. */
 const CAP_BAND = Number(window.__CAP_BAND__ || 0);
+const hideNamesIfCaptioned = () => {
+  if (window.__NO_NAMES__ || !document.querySelector('.caps')) return;
+  window.__NO_NAMES__ = true;
+  const noNames = document.createElement('style');
+  noNames.textContent = '.brd-name{display:none !important}';
+  document.head.appendChild(noNames);
+};
 caps.style.fontSize = CAP_FS + 'px';
 // The title takes the caption's own size and the chip a step under it, so the two lines read as the
 // top of the same column rather than as chrome that happens to sit above it.
@@ -1864,8 +1871,10 @@ const figurePart = (props, ctx) => {
     // of the frame height. A subject gets the frame - the multiplier is measured on the film, not
     // guessed - and a part among several keeps the band's scale.
     const subjectScale = parts.length === 1 ? ${FIGURE_SUBJECT_SCALE} : 1;
-    const size = (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 2));
-    const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' 74) scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
+    const wanted = Math.max(parts.length > 1 ? 1.45 : 0, (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 1)));
+    const size = Math.min(wanted, 0.92);
+    const horizon = parts.length > 1 ? 96 : 88;
+    const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' ' + horizon + ' scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
     label.textContent = p.label || '';
@@ -2056,6 +2065,66 @@ C.scale = (props, ctx) => scalePart(props, ctx);
 C.route = (props, ctx) => routePart(props, ctx);
 C.figure = (props, ctx) => figurePart(props, ctx);
 
+/**
+ * A diagram: the sentence drawn from primitives. Shapes with a place on a 300x100 stage, drawn large on
+ * the flat ground, because the fixed components could not draw what a sentence said.
+ */
+C.diagram = (props, ctx) => {
+  const wrap = el('div', 'brd', null);
+  const frame = el('div', 'brd-map', wrap);
+  frame.style.aspectRatio = '16 / 9';
+  bandLayers(frame);
+  const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
+  svg.style.width = '100%'; svg.style.height = '100%'; svg.style.display = 'block';
+  const accent = (typeof theme === 'object' && theme && theme.accent) || '#E65660';
+  const ink = (typeof theme === 'object' && theme && theme.text) || '#F4F7F6';
+  const shapes = Array.isArray(props.shapes) ? props.shapes : [];
+  const point = (q) => (Array.isArray(q) ? { x: Number(q[0]) || 0, y: Number(q[1]) || 0 } : { x: 0, y: 0 });
+  shapes.forEach((sh) => {
+    const colour = sh.color || ink;
+    const width = Number(sh.width) || 2.4;
+    if (sh.shape === 'triangle') {
+      const size = Number(sh.size) || 40;
+      const cx = Number(sh.x) || 150, cy = Number(sh.y) || 55;
+      bsvg('polygon', { points: cx + ',' + (cy - size) + ' ' + (cx - size * 0.92) + ',' + (cy + size * 0.62) + ' ' + (cx + size * 0.92) + ',' + (cy + size * 0.62), fill: sh.fill || 'none', stroke: colour, 'stroke-width': width, 'stroke-linejoin': 'round' }, svg);
+    } else if (sh.shape === 'circle') {
+      bsvg('circle', { cx: Number(sh.x) || 150, cy: Number(sh.y) || 50, r: Number(sh.size) || 14, fill: sh.fill || 'none', stroke: colour, 'stroke-width': width }, svg);
+    } else if (sh.shape === 'line' || sh.shape === 'beam') {
+      const a = point(sh.from), b = point(sh.to);
+      bsvg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
+    } else if (sh.shape === 'arrow') {
+      const a = point(sh.from), b = point(sh.to);
+      bsvg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const head = 6;
+      bsvg('polygon', { points: b.x + ',' + b.y + ' ' + (b.x - head * Math.cos(ang - 0.45)) + ',' + (b.y - head * Math.sin(ang - 0.45)) + ' ' + (b.x - head * Math.cos(ang + 0.45)) + ',' + (b.y - head * Math.sin(ang + 0.45)), fill: colour }, svg);
+    } else if (sh.shape === 'fan') {
+      const a = point(sh.from);
+      const ends = Array.isArray(sh.to) ? (Array.isArray(sh.to[0]) ? sh.to : [sh.to]) : [];
+      const colours = Array.isArray(sh.colors) ? sh.colors : [];
+      ends.forEach((end, index) => {
+        const b = point(end);
+        bsvg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colours[index] || colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
+      });
+    } else if (sh.shape === 'band') {
+      bsvg('rect', { x: Number(sh.x) || 0, y: Number(sh.y) || 40, width: Number(sh.w) || 60, height: Number(sh.h) || 14, rx: 3, fill: sh.fill || colour }, svg);
+    } else if (sh.shape === 'wave') {
+      const x0 = Number(sh.x) || 10, y0 = Number(sh.y) || 55, w = Number(sh.w) || 280, amp = Number(sh.amp) || 10;
+      const steps = 48;
+      let d = 'M ' + x0 + ' ' + y0;
+      for (let i = 1; i <= steps; i += 1) { const t = i / steps; d += ' L ' + (x0 + w * t).toFixed(2) + ' ' + (y0 + Math.sin(t * Math.PI * 4) * amp).toFixed(2); }
+      bsvg('path', { d, fill: 'none', stroke: colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
+    }
+  });
+  if (props.caption && !CAP_BAND) {
+    const cap = el('div', 'brd-lab brd-name', wrap);
+    cap.textContent = props.caption;
+    wrap.insertBefore(cap, frame);
+  }
+  return { el: wrap, update() {} };
+};
+
+
 const scenes = PLAN.scenes.map((sc, idx) => {
   // Where the picture ends. The backdrop is a sibling of the scene column, so it has to stop at the
   // same place or the photograph runs under the caption and the strip is the image again.
@@ -2082,7 +2151,11 @@ const photoGradeFor = () => PHOTO_COHESION_GRADE;
 const bd = el('div', 'bd', root);
   // The plate runs to the foot of the frame when there is a caption band: a plate that stops at the band's
   // top edge leaves a line across the picture that no fade can hide, because the fade is over the plate.
-  if (CAP_BAND > 0) bd.style.bottom = '0px'; let shade = null; let clip = null; if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  if (CAP_BAND > 0) bd.style.bottom = '0px'; let shade = null; let clip = null;
+  // The medium decides the scene: a scene that draws gets a flat ground and no photograph behind it,
+  // a photographed scene keeps the picture and no drawn layer.
+  const drawsScene = (sc.components || []).some((c) => c && c.kind && c.kind !== 'photograph' && c.kind !== 'cta');
+  if (!drawsScene && sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
@@ -2160,7 +2233,15 @@ const bd = el('div', 'bd', root);
     });
   }
   const componentIndex = new Map(sc.components.map((c, i) => [c, i]));
-  const comps = sc.components.filter((c) => c.kind !== 'term').map((c) => {
+  // One drawn subject per scene, and the picture outranks the number: a figure and a board split the
+  // box between them and the figure came out 135px tall with its objects clipped into half-circles.
+  const drawnKinds = sc.components.filter((c) => c.kind !== 'term' && c.kind !== 'kinetic');
+  const wantsFigure = drawnKinds.some((c) => c.kind === 'figure');
+  const keptComponents = wantsFigure && drawnKinds.length > 1
+    ? sc.components.filter((c) => c.kind !== 'term' && c.kind !== 'board')
+    : sc.components.filter((c) => c.kind !== 'term');
+  hideNamesIfCaptioned();
+  const comps = keptComponents.map((c) => {
     const draw = C[c.kind];
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
     // but it is said out loud now, where the worker can read it.
@@ -2543,6 +2624,8 @@ function growToUnion(s) {
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) return;
       const r = el.getBoundingClientRect();
       if (!r.height || !r.width) return;
+      if (r.width > box.width * 1.2 || r.height > box.height * 1.6) return;
+      if (/(^| )(fig-ground|shade)( |$)/.test(String(el.className || ''))) return;
       top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
       left = Math.min(left, r.left); right = Math.max(right, r.right);
     });
@@ -2557,8 +2640,9 @@ function growToUnion(s) {
     if (!u || u.h <= 0 || u.w <= 0) return;
     const needed = Math.max(Math.sqrt(targetArea / (u.h * u.w)), minWidth / u.w);
     const current = Number(content.dataset.unionScale || '1');
-    if (needed <= 1.03 || current >= 2.6) break;
-    let next = Math.min(2.6, current * Math.min(needed, 1.6));
+    const overflows = !fits(u);
+    if (!overflows && (needed <= 1.03 || current >= 2.6)) break;
+    let next = overflows ? current * 0.9 : Math.min(2.6, current * Math.min(needed, 1.6));
     // Growth and clipping are the same pass. A shape that reaches the frame edge stops there: the scale
     // is pulled back until the union fits inside the content box, so growing can never clip.
     for (let guard = 0; guard < 6; guard += 1) {

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'b1637db4c9ded5c3', // engine carried from bake
     '1bf4f8dd0b5ed478', // engine carried from bake
     'cfb55e08cecb05f2', // the union is measured after the fonts and logged; the rate divides by the measured narration
     '4b52ad7d2cfcae2d', // the union is measured from the dom and clamped inside the box; the rate divides
