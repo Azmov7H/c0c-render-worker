@@ -437,7 +437,9 @@ if (chrome.parentNode) chrome.remove();
 // on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
 // every size derived from that column came out non-proportional between the two.
-// 45px at 720p, the reference study's caption size for 1280 wide: 0.0625 of the height.
+// 24px at 720p: captionFontSize(H) is 0.0333 of the height, set by the spec's ink band (3.3-3.7% of
+// frame height). The old 45px here was 0.0625 of the height and drew ink at 6.94%, twice the band; it
+// is a comment the code stopped following, and reading it as the design size costs a round trip.
 const CAP_FS = captionFontSize(H), CAP_BOTTOM = Math.round(H * 0.105), CAP_MIN = captionMinFontSize(H);
 /* A reserved strip under the picture is the caption's own room: the words sit in the middle of it and
    the strip's height is where the picture stopped. Over the picture the pill floats above the bottom
@@ -2368,6 +2370,29 @@ function seek(t) {
   else {
   caps.style.display = ''; prog.style.display = '';
   const relWords = sc.words.map((w) => [w[0], w[1] - sc.start, w[2] - sc.start]);
+  // A scene that ends mid-clause leaves the band holding a stub - the sky film's s3br ended on
+  // "بينما الضوء" under a 700 panel. The picture is a meaning unit and does not change for a caption,
+  // so the band finishes the clause from the next scene's words: display only, never past the first
+  // clause mark, at most five words. The next scene's own steps continue from where the borrowed words
+  // ended, so nothing is drawn twice and no scene is added or removed.
+  const CAP_BORROW_MAX = 5;
+  const endsOnClause = (token) => /[,،;؛:.!?؟]$/.test(String(token || '').trim());
+  let capWords = relWords;
+  const sceneIndex = scenes.indexOf(active);
+  const nextScene = sceneIndex >= 0 && sceneIndex + 1 < scenes.length ? scenes[sceneIndex + 1].sc : null;
+  if (relWords.length > 0 && nextScene && nextScene.words && !endsOnClause(relWords[relWords.length - 1][0])) {
+    const borrow = [];
+    for (let k = 0; k < nextScene.words.length && borrow.length < CAP_BORROW_MAX; k += 1) {
+      const token = nextScene.words[k][0];
+      borrow.push([token, relWords[relWords.length - 1][2], relWords[relWords.length - 1][2]]);
+      if (endsOnClause(token)) break;
+    }
+    if (borrow.length > 0 && borrow.length <= CAP_BORROW_MAX) {
+      capWords = relWords.concat(borrow);
+      window.__BORROW__ = window.__BORROW__ || [];
+      window.__BORROW__.push({ scene: sc.id, at: Number(sc.end), words: borrow.map((w) => w[0]).join(' ') });
+    }
+  }
   let wi = relWords.findIndex((w) => u >= w[1] && u < w[2]); if (wi < 0) wi = relWords.findIndex((w) => u < w[1]) - 1;
   if (wi < 0 && u >= relWords[relWords.length - 1][2]) wi = relWords.length - 1;
   if (wi < 0) { caps.style.opacity = 0; capKey = ''; } else {
@@ -2375,7 +2400,7 @@ function seek(t) {
     // words, which cut every fourth word wherever it fell, mid-clause as often as not; the boundary
     // is a pause in the voice now, from captionLines, the same rule the motion engine ends a line
     // on. The character budget only decides how far a line may reach, never where it ends.
-    const groups = captionLines(relWords.map((w) => ({ text: w[0], start: w[1], end: w[2] })));
+    const groups = captionLines(capWords.map((w) => ({ text: w[0], start: w[1], end: w[2] })));
     let start = 0, count = relWords.length, seen = 0, prevStart = -1, prevCount = 0;
     for (let g = 0; g < groups.length; g += 1) {
       if (wi < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
@@ -2389,10 +2414,10 @@ function seek(t) {
     if (merged) { start = prevStart; count = prevCount + 1; }
     const drawRange = (s0, n0) => {
       capPill.innerHTML = '';
-      relWords.slice(s0, s0 + n0).forEach((w) => { const sp = el('span', '', capPill); sp.textContent = w[0] + ' '; });
+      capWords.slice(s0, s0 + n0).forEach((w) => { const sp = el('span', '', capPill); sp.textContent = w[0] + ' '; });
       const fit = fitCaps();
       window.__CAPFIT__ = window.__CAPFIT__ || [];
-      window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: relWords.slice(s0, s0 + n0).map((w) => w[0]).join(' ') }, fit));
+      window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: capWords.slice(s0, s0 + n0).map((w) => w[0]).join(' ') }, fit));
       return fit;
     };
     caps.style.opacity = 1;

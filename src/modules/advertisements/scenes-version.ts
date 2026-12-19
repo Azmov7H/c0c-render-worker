@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'b6bf32ebda4490ea', // the band finishes a clause across a kept cut; figure parts clamped into the frame
     'b436984b9117e4a4', // engine carried from bake
     'b1637db4c9ded5c3', // engine carried from bake
     '1bf4f8dd0b5ed478', // engine carried from bake
