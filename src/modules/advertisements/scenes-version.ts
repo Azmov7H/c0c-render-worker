@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '00824851a28d050b', // the board node is a white panel, the ink accent draws its ring and glyph
     'ba4ed662a2175ca4', // the ink accent is the lifted accent; a drawn card is white on white
     '80dc2f0e675301b2', // the drawn scene lays out in a 60% content box
     '1d5bd2f1509d574a', // a dark ground is neutral, never the channel's tint
