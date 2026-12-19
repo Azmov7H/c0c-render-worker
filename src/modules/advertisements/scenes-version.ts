@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'a49eb39c81e7ac93', // the photograph is graded into the ground, not buried under it
     '523e79849a8f00ec', // no title, no chip: the watermark is the only static element
     'f571a25e5662a43b', // the head at the spec's scale, the caption baseline at 88%, the watermark fixed in the corner
     '6b32ae89e62ff19a', // the caption is sized to the ink band, centred, on a flat plate, and the credit is off the frame

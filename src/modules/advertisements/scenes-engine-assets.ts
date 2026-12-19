@@ -188,7 +188,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
-.bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none;filter:saturate(.42) brightness(.74)}
+.bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none;filter:saturate(.62) brightness(.92)}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
 .credit{font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
