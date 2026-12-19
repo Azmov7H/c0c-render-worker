@@ -218,6 +218,39 @@ export interface JobBackdropOptions {
  * are resolved here once and travel with the job. Images and animation resolve nothing at all, so a
  * job for either is exactly what it was before this existed.
  */
+/**
+ * One photograph per scene, not one per subject.
+ *
+ * The image map is keyed by the query, so every scene that asks for the same subject got the same
+ * photograph: on the sky ad four images carried eighty seconds, one of them for thirty. Ali named it
+ * himself - "three scenes on the same rainbow plate" - and it is the defect a viewer notices first.
+ *
+ * A repeated query becomes its own query - the subject with a counter - so the search returns another
+ * photograph for that scene and the map holds one entry per scene. Scenes are left alone when they
+ * already ask for something distinct, and a film with fewer subjects than scenes simply searches
+ * more; that is the cost of not showing the same plate twice.
+ */
+export const distinctSceneBackdropQueries = <
+    P extends { scenes: Array<{ id?: string; backdrop?: { query?: string } }> }
+>(
+    project: P
+): { project: P; renamed: string[] } => {
+    const renamed: string[] = [];
+    const seen = new Map<string, number>();
+    const scenes = project.scenes.map((scene) => {
+        const query = String(scene.backdrop?.query ?? '').trim();
+        if (!query) return scene;
+        const count = (seen.get(query) ?? 0) + 1;
+        seen.set(query, count);
+        if (count === 1) return scene;
+        const variant = `${query} ${count}`;
+        renamed.push(`${String(scene.id ?? '?')}:${query}->${variant}`);
+        return { ...scene, backdrop: { ...scene.backdrop, query: variant } };
+    });
+    if (!renamed.length) return { project, renamed };
+    return { project: { ...project, scenes }, renamed };
+};
+
 export const backdropsForJob = async (
     videoStyle: string,
     scenesProject: unknown,
