@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '6b0ff14864912807', // the union measures the marks and allows a hairline slack; the drawing frame keeps the art's 3:1 aspect on the content centre
     '784d1f9f64177275', // the drawing frame keeps the art's 3:1 aspect on the content centre; drawn art measured against the safe area; the ground band unchanged
     'a6e0557cc45cf0a3', // the drawing frame keeps the art's 3:1 aspect on the content centre; the ground runs past the frame; drawn art measured against the safe area
     'b6bf32ebda4490ea', // the band finishes a clause across a kept cut; figure parts clamped into the frame

@@ -1874,7 +1874,7 @@ const figurePart = (props, ctx) => {
     // guessed - and a part among several keeps the band's scale.
     const subjectScale = parts.length === 1 ? ${FIGURE_SUBJECT_SCALE} : 1;
     const wanted = Math.max(parts.length > 1 ? 1.45 : 0, (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 1)));
-    const size = Math.min(wanted, 0.92);
+    const size = Math.min(wanted, 1);
     const horizon = parts.length > 1 ? 96 : 88;
     const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' ' + horizon + ' scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
@@ -2520,7 +2520,10 @@ function fitScene(s) {
       const labelH = labels.reduce((n, k) => n + (k.getBoundingClientRect().height || 0), 0);
       // A label 8px above the caption band is a label about to collide with it, and a longer one would.
       // The block keeps a fixed clearance under the drawing instead of resting on the band.
-      const room = Math.max(40, blockShare - labelH - Math.round(26 * (H / 720)));
+      // The reserve under the drawing was 26px of every block, which on a two-component scene is a fifth
+      // of the drawing's height for a label that is often not there. What the frame does not take, the
+      // frame shows as ground: a small drawing on a large dark field is what the black-frame guard refuses.
+      const room = Math.max(40, blockShare - labelH - Math.round(6 * (H / 720)));
       // The frame keeps the drawing's own 3:1 aspect. It used to take the whole column width (1.18W) and
       // whatever height the column had left, which made the SVG viewport a five-to-one strip; the art is
       // drawn in a 300x100 view box with preserveAspectRatio="slice", so it was scaled to cover the strip
@@ -2645,7 +2648,11 @@ function growToUnion(s) {
   // root; the caption and the chrome are siblings of that root, so they are excluded by construction.
   const measure = () => {
     let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
-    const nodes = root.querySelectorAll('*');
+    // The marks the viewer sees, not the boxes that hold them. Measured over every descendant the union
+    // was the frame's own column - the same 314x678 for every scene - so the pass compared the container
+    // with itself, never grew a small subject and took 10% off for a hairline overflow instead.
+    const marks = root.querySelectorAll('svg path, svg circle, svg ellipse, svg rect, svg line, svg polyline, svg polygon, svg text');
+    const nodes = marks.length ? marks : root.querySelectorAll('*');
     nodes.forEach((el) => {
       if (!el.getClientRects().length) return;
       const style = getComputedStyle(el);
@@ -2662,7 +2669,12 @@ function growToUnion(s) {
   const boxArea = box.width * box.height;
   const targetArea = boxArea * (0.18 / 0.36);
   const minWidth = box.width * (0.35 / 0.6);
-  const fits = (u) => u.top >= box.top - 2 && u.bottom <= box.bottom + 2 && u.left >= box.left - 2 && u.right <= box.right + 2;
+  // A hairline overflow used to cost a quarter of the drawing: the guard took 10% off the scale for
+  // anything past the box by two pixels, so art that reached a few pixels over the scene box shrank
+  // every drawn scene to about three quarters of the size it was laid out at. The slack is a fraction
+  // of the box, and the frame is deliberately wider than the column, so the marks are what is measured.
+  const slackX = Math.max(2, box.width * 0.06), slackY = Math.max(2, box.height * 0.06);
+  const fits = (u) => u.top >= box.top - slackY && u.bottom <= box.bottom + slackY && u.left >= box.left - slackX && u.right <= box.right + slackX;
   for (let pass = 0; pass < 4; pass += 1) {
     const u = measure();
     if (!u || u.h <= 0 || u.w <= 0) return;
