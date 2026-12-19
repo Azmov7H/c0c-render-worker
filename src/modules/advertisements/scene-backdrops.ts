@@ -189,7 +189,33 @@ export const resolveQueries = async (
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. The scene keeps its type and loses the photo, which is the better frame.
             if (backdropScore(query, hit) >= 0 && backdropScore(query, hit) < MIN_BACKDROP_SCORE) {
-                rejected += 1;
+                // A query the photographer's description does not carry - "Rayleigh scattering" is a
+                // name, not a thing anyone writes under a photograph - used to cost the scene its
+                // picture. The words of the query are tried one at a time before the scene gives up,
+                // longest first, because "scattering" is searchable where the name is not.
+                const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
+                let rescued: string | undefined;
+                for (const word of words) {
+                    try {
+                        const again = await port.search(word, { exclude: [...used] });
+                        const candidate: BackdropHit | null = typeof again === 'string' ? { url: again } : again;
+                        const candidateUrl = candidate?.url;
+                        if (!candidateUrl || used.has(photoKey(candidateUrl))) continue;
+                        if (!candidateUrl.startsWith('https://') || !isAllowedAssetUrl(candidateUrl)) continue;
+                        const score = backdropScore(word, candidate);
+                        if (score >= 0 && score < MIN_BACKDROP_SCORE) continue;
+                        rescued = candidateUrl;
+                        break;
+                    } catch {
+                        // The next word is tried; a provider that is down costs the backdrop, not the video.
+                    }
+                }
+                if (!rescued) {
+                    rejected += 1;
+                    continue;
+                }
+                used.add(photoKey(rescued));
+                images[query] = rescued;
                 continue;
             }
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) continue;
