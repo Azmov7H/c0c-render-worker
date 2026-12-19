@@ -427,8 +427,10 @@ const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); l
 // two lines, inside the ground the caption already draws. No second background, and the
 // photograph keeps the top of the frame. The space is reserved on every frame, so the ground
 // cannot jump between the frame that carries the title and the frames that do not.
-const chromeRow = el('div', 'chrome-row', caps); chromeRow.appendChild(head); chromeRow.appendChild(sect);
-caps.insertBefore(chromeRow, capPill); if (chrome.parentNode) chrome.remove();
+// The film has no title and no chip. The spec's only static element is the watermark: no header, no
+// band, no episode number. What was the head is a per-scene claim or nothing at all, so the row is
+// built and never placed.
+if (chrome.parentNode) chrome.remove();
 // The band is measured in the same units as the rest of the frame. It used to be a fixed 34px type
 // on a fixed 56px floor at every size, so the band took 122px of a 720p frame and the same 122px of
 // a 1080p one: the column above it lost a sixth of its height at 720p and an eleventh at 1080p, and
