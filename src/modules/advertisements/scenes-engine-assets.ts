@@ -24,6 +24,8 @@ import { FIGURE_PART_FOOTPRINT } from './scenes.schema';
  * height instead, and the band itself runs edge to edge.
  */
 const FIGURE_BAND_HEIGHT = 0.72;
+/** A lone part is the subject of its scene and takes the frame: the spec asks for 40% of frame height. */
+const FIGURE_SUBJECT_SCALE = 1.7;
 
 import { captionFitSource, captionFontSize, captionMinFontSize, captionFontStep, captionMergedLineFits } from './caption-fit';
 
@@ -1857,7 +1859,12 @@ const figurePart = (props, ctx) => {
     // and the object stands on the ground instead of floating over it.
     // One or two objects stand at the band's full height and sit in opposite thirds; from three up they
     // share the band. Smaller objects clustered in the middle left a gap the eye reads as an error.
-    const size = (${FIGURE_BAND_HEIGHT} * scale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 2));
+    // A lone part is the scene's subject, and the subject owns the frame: the art inside a part's
+    // 100-unit box is drawn well inside it, so the band's own scale left a planet at about a quarter
+    // of the frame height. A subject gets the frame - the multiplier is measured on the film, not
+    // guessed - and a part among several keeps the band's scale.
+    const subjectScale = parts.length === 1 ? ${FIGURE_SUBJECT_SCALE} : 1;
+    const size = (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 2));
     const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' 74) scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
