@@ -150,8 +150,13 @@ export const screenQueries = (project: ScenesProject): string[] => {
     return [...seen];
 };
 
-/** Resolution is bounded: a long video must not turn into a dozen provider calls inside one render. */
-export const MAX_BACKDROP_QUERIES = 6;
+/**
+ * Every photo-wanting scene gets its own search. The cap used to be six, so a seventeen-scene film
+ * ran out of photographs after the sixth and drew the rest on the theme ground; a film that runs out
+ * of images halfway is the same defect as a film that repeats four. The searches run one at a time,
+ * so the provider is paged rather than flooded.
+ */
+export const MAX_BACKDROP_QUERIES = Number.POSITIVE_INFINITY;
 
 /** Resolve a list of queries, one at a time, never handing back a photograph already in use. */
 export const resolveQueries = async (
@@ -284,11 +289,17 @@ export const backdropsForJob = async (
         return images;
     }
 
-    const resolved = await resolveBackdrops(validated.project, port);
-    if (Object.keys(resolved).length === 0) {
+    const resolved = await resolveBackdrops(validated.project, port, queries.length);
+    // Requested against resolved, in one line: a provider that answers nothing is silent by design,
+    // and that silence once read as "the plan asked for one photograph" when it had asked for
+    // seventeen.
+    const resolvedCount = Object.keys(resolved).length;
+    if (resolvedCount === 0) {
         options.warn?.(
             `no backdrop resolved for ${queries.length} quer${queries.length === 1 ? 'y' : 'ies'} and the ad has no images of its own; the scene will draw on the theme ground`
         );
+    } else if (resolvedCount < queries.length) {
+        options.warn?.(`backdrops: ${resolvedCount} of ${queries.length} scene search(es) resolved to a photograph`);
     }
     return resolved;
 };
