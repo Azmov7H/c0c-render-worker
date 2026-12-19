@@ -18,6 +18,7 @@ import { themeTokensSchema } from './scene-theme';
 export const SCENES_SCHEMA_VERSION = 'scenes.v1';
 
 export const SCENE_COMPONENT_KINDS = [
+    'diagram',
     'cta',
     'board',
     'route',
@@ -502,6 +503,42 @@ const scaleProps = z.object({
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
+
+/**
+ * A diagram is the sentence drawn from primitives, not a named illustration.
+ *
+ * The vocabulary of fixed components could not draw "the atmosphere works like a prism": it had no
+ * prism, and what it drew instead was a card of words. Six primitives - a triangle, a circle, a line,
+ * an arrow, a band of colour and a wave - composed by the planner cover a science script better than
+ * forty fixed components, because the shapes are chosen for the sentence rather than pasted near it.
+ * Coordinates are the stage's own: x runs 0-300 and y runs 0-100, so a shape is placed by where it
+ * belongs relative to the others.
+ */
+const diagramShape = z
+    .object({
+        shape: z.enum(['triangle', 'circle', 'line', 'beam', 'arrow', 'fan', 'band', 'wave']),
+        x: z.number().optional(),
+        y: z.number().optional(),
+        size: z.number().min(1).max(120).optional(),
+        from: z.tuple([z.number(), z.number()]).optional(),
+        to: z.union([z.tuple([z.number(), z.number()]), z.array(z.tuple([z.number(), z.number()]))]).optional(),
+        color: z.string().optional(),
+        colors: z.array(z.string()).max(12).optional(),
+        width: z.number().min(0.5).max(12).optional(),
+        fill: z.string().optional(),
+        w: z.number().optional(),
+        h: z.number().optional(),
+        amp: z.number().optional(),
+    })
+    .passthrough();
+
+const diagramProps = z
+    .object({
+        shapes: z.array(diagramShape).min(1).max(14),
+        caption: z.string().max(80).optional(),
+    })
+    .passthrough();
+
 export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('cta', ctaProps),
     component('board', boardProps),
@@ -527,7 +564,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('newspaper', newspaperProps),
     component('receipt', receiptProps),
     component('terminal', terminalProps),
-    component('codeerror', codeErrorProps),
+    component('diagram', diagramProps),
 ]);
 
 /** A word with its measured timing. The segmenter fills these from the audio analysis. */
