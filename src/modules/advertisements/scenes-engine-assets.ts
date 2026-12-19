@@ -184,7 +184,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
 .caps{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
-.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;color:var(--cap-text,var(--text));background:var(--cap-bg,linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%));-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:var(--cap-shadow,0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06))}
+.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.6em 1em;border-radius:calc(12px * var(--bs,1));text-align:center;color:#FFFFFF;background:rgba(0,0,0,.72);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
@@ -453,8 +453,8 @@ if (CAP_BAND > 0) {
   caps.style.bottom = '0px'; caps.style.height = fadeH + 'px';
   // The document is RTL, so the cross axis runs right to left: flex-start puts the column against the
   // right margin, which is where the title already sits.
-  caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'flex-start';
-  caps.style.textAlign = 'right';
+  caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'center';
+  caps.style.textAlign = 'center';
   caps.style.padding = '0 ' + Math.round(64 * (W / 1280)) + 'px ' + Math.round(H * 0.046) + 'px';
   caps.style.maxWidth = '100%';
   capPill.style.maxWidth = Math.round(W * 0.70) + 'px';
@@ -2173,7 +2173,9 @@ const bd = el('div', 'bd', root);
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   // The credit sits below the caption's glyph box, not inside it: 22px of clear space, its baseline 40px
   // above the foot of the frame, 16px at 70 percent so it reads as a credit rather than a smudge.
-  const cr = bd.style.display !== 'none' && sc.backdrop.credit ? el('div', 'credit', caps) : null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
+  // The spec allows the caption plate and the watermark over a photograph, and nothing else: the
+  // credit line is kept in the plan for the licence record and is not drawn.
+  const cr = null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
     const laneTop = chip.getBoundingClientRect().top;

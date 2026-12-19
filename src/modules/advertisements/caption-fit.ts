@@ -11,7 +11,14 @@
  * The engine runs these as source text inside its own inline script (captionFitSource), so what
  * ships and what the test exercises is one function, not two copies of a formula.
  */
-export const captionFontSize = (h: number): number => Math.max(14, h * 0.0625);
+/**
+ * The caption's size comes from the spec's ink band, not from a fraction of the frame.
+ *
+ * The spec measures the caption's ink height at 3.3-3.7% of the frame height, and 45px of this face
+ * at 720 drew ink 6.94% tall - twice the band. The size below is the one that lands in it: 26px at
+ * 720, 39 at 1080, tuned to the ink rather than to the nominal size.
+ */
+export const captionFontSize = (h: number): number => Math.max(14, Math.round(h * 0.0361));
 export const captionMinFontSize = (h: number): number => Math.max(12, h * 0.03);
 export const captionFontStep = (h: number): number => h / 720;
 /** A joined line may only stand if it fits at the band's own size: no shrink, no wrap. */
