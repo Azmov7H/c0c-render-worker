@@ -2233,7 +2233,14 @@ function seek(t) {
     // The growth runs here as well as at layout: a scene that is laid out later than fitAll - a font
     // arriving, a component built on its cue - never got the pass, which is why one scene in the film
     // stayed at 17.5% while its neighbour reached the target.
-    if (on && !s.grown) { s.grown = true; growToUnion(s); } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    if (on && !s.grown) {
+      s.grown = true;
+      // After the fonts and two frames: the first measurement ran before the face had loaded, so every
+      // rect was the fallback face's and the pass returned without growing anything. The log is the
+      // instrument - per scene, the union it measured and the scale it reached, whether or not it grew.
+      const run = () => requestAnimationFrame(() => requestAnimationFrame(() => growToUnion(s)));
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
+    } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
@@ -2564,6 +2571,8 @@ function growToUnion(s) {
     }
     content.dataset.unionScale = String(Number(next.toFixed(3)));
   }
+  const done = measure();
+  console.log('union ' + (s.sc.id || '?') + ' ' + (done ? (done.h.toFixed(1) + 'x' + done.w.toFixed(1)) : 'none') + ' scale ' + (content.dataset.unionScale || '1'));
 }
 
 function fitAll() {

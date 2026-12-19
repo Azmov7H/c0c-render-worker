@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'cfb55e08cecb05f2', // the union is measured after the fonts and logged; the rate divides by the measured narration
     '4b52ad7d2cfcae2d', // the union is measured from the dom and clamped inside the box; the rate divides
     '9d533d9d03c81554', // the union grows to 18% of frame area with a 35% width floor, and every scene passes
     'cc04d000dd5053ff', // the drawn content grows as one union to 40% of frame height
