@@ -2074,10 +2074,17 @@ C.figure = (props, ctx) => figurePart(props, ctx);
 C.diagram = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
+  // A diagram names what it drew. The rules that build a diagram know what it is - a prism, a comparison,
+  // a cause - and the frame has to say so, or the viewer reads shapes with no words on them. The label is
+  // part of the drawing, emitted where the drawing is made rather than bolted on by a later pass.
   frame.style.aspectRatio = '16 / 9';
   bandLayers(frame);
   const svg = bsvg('svg', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMidYMid meet' }, frame);
   svg.style.width = '100%'; svg.style.height = '100%'; svg.style.display = 'block';
+  // The drawing surface stays inside the frame. A union scale could push it out to x=-142 and the beam's
+  // tail was cut at the frame edge, which reads as a line that starts nowhere.
+  frame.style.maxWidth = '100%';
+  frame.style.overflow = 'hidden';
   const accent = (typeof theme === 'object' && theme && theme.accent) || '#E65660';
   const ink = (typeof theme === 'object' && theme && theme.text) || '#F4F7F6';
   const shapes = Array.isArray(props.shapes) ? props.shapes : [];
@@ -2122,6 +2129,18 @@ C.diagram = (props, ctx) => {
     const cap = el('div', 'brd-lab brd-name', wrap);
     cap.textContent = props.caption;
     wrap.insertBefore(cap, frame);
+  }
+  // The label sits inside the frame as type, at the spec's own size: 21px at 720p, weight 500, white at
+  // 0.92 alpha, four words at most. Drawn in the view box it came out at 16px and in the ink grey, which
+  // measured 2.93:1 on the ground - under the 3:1 even large text needs. Inside the frame it is measured in
+  // frame pixels, so 21px is 21px, and white on the ground is 15:1.
+  if (typeof props.label === 'string' && props.label.trim()) {
+    const words = String(props.label).trim().split(/\s+/).slice(0, 4).join(' ');
+    const label = el('div', 'brd-label', frame);
+    label.textContent = words;
+    label.style.cssText = 'position:absolute;left:0;right:0;bottom:2%;text-align:center;color:rgba(255,255,255,0.92);'
+      + 'font-family:var(--font-display);font-size:' + Math.round(21 * (W / 1280)) + 'px;font-weight:500;line-height:1.2;'
+      + 'z-index:3;pointer-events:none';
   }
   return { el: wrap, update() {} };
 };
@@ -2727,14 +2746,25 @@ function growToUnion(s) {
     const view = svg ? svg.getBoundingClientRect() : null;
     const clipped = !!view && (art.top < view.top - 1 || art.bottom > view.bottom + 1
       || art.left < view.left - 1 || art.right > view.right + 1);
+    // The drawing surface itself, against the stage that clips it. A union scale once pushed the svg to
+    // x=-142 with a width of 1357 on a 1280 frame, so the frame escaped its own stage: the marks can fit
+    // the content box and the surface still hang off the film. The svg box is the thing that has to be
+    // inside the stage, on every drawn scene, and it is recorded here so the check is never a guess.
+    const stageEl = document.getElementById('stage');
+    const stageBox = stageEl ? stageEl.getBoundingClientRect() : null;
+    // null, not false, when the scene draws no surface: a list or a board has no svg to place, and a
+    // check that called that a failure would warn on every scene that never drew.
+    const svgInsideStage = !view ? null : (!!stageBox && view.left >= stageBox.left - 1
+      && view.right <= stageBox.right + 1 && view.top >= stageBox.top - 1 && view.bottom <= stageBox.bottom + 1);
     const rec = {
       scene: s.sc.id || '?',
       fillH: Number((art.h / box.height).toFixed(3)),
       fillW: Number((art.w / box.width).toFixed(3)),
-      insideSafe, clipped,
+      insideSafe, clipped, svgInsideStage,
+      svg: view ? { x: Math.round(view.left), y: Math.round(view.top), w: Math.round(view.width), h: Math.round(view.height) } : null,
     };
     (window.__DRAWBOX__ = window.__DRAWBOX__ || []).push(rec);
-    if (!insideSafe || clipped) console.warn('drawbox ' + JSON.stringify(rec));
+    if (!insideSafe || clipped || svgInsideStage === false) console.warn('drawbox ' + JSON.stringify(rec));
   }
 }
 

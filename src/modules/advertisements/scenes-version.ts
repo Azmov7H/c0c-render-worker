@@ -28,6 +28,8 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'f94d498a656492ac', // the diagram's label is set in frame pixels - 21px, weight 500, white at 0.92, 17:1 on the ground - and the drawing surface is recorded against the stage
+    'ba03897415b3f2c3', // a diagram names itself on the frame: the rule that draws the shape emits its label
     '6b0ff14864912807', // the union measures the marks and allows a hairline slack; the drawing frame keeps the art's 3:1 aspect on the content centre
     '784d1f9f64177275', // the drawing frame keeps the art's 3:1 aspect on the content centre; drawn art measured against the safe area; the ground band unchanged
     'a6e0557cc45cf0a3', // the drawing frame keeps the art's 3:1 aspect on the content centre; the ground runs past the frame; drawn art measured against the safe area
