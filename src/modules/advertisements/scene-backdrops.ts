@@ -97,20 +97,18 @@ export const backdropScore = (query: string, hit: { alt?: string; tags?: string[
  */
 const PHOTO_SECTIONS = new Set(['القصة', 'الخلاصة']);
 
-export const sceneWantsPhoto = (scene: Scene): boolean =>
-    scene.components.every((component) => component.kind === 'kinetic') && PHOTO_SECTIONS.has(scene.section);
+/**
+ * A scene wants a photograph when the plan gave it a query.
+ *
+ * It used to mean "a kinetic scene in a story section", and every other scene had its backdrop
+ * stripped: a film with seventeen scenes and four queries drew the same four pictures round and
+ * round, then fell back to the theme ground for the rest. Ali's rule is one query per scene, written
+ * for that scene's sentence, so the query itself is the whole test now.
+ */
+export const sceneWantsPhoto = (scene: Scene): boolean => Boolean(scene.backdrop?.query?.trim());
 
-/** The plan with photographs only where they belong: diagram scenes lose any backdrop the plan carried. */
-export const hybridMix = (project: ScenesProject): ScenesProject => {
-    let changed = false;
-    const scenes = project.scenes.map((scene) => {
-        if (sceneWantsPhoto(scene) || !scene.backdrop) return scene;
-        changed = true;
-        const { backdrop: _dropped, ...rest } = scene;
-        return rest as Scene;
-    });
-    return changed ? { ...project, scenes } : project;
-};
+/** The plan with its photographs as the plan wrote them: one query per scene, kept on every scene. */
+export const hybridMix = (project: ScenesProject): ScenesProject => project;
 
 /** The ad's own photographs, in scene order: what a hybrid video puts behind its scenes. */
 export const ownImageUrls = (motion: {
