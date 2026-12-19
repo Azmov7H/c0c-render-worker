@@ -503,7 +503,6 @@ const scaleProps = z.object({
 const component = <K extends (typeof SCENE_COMPONENT_KINDS)[number], P extends z.ZodTypeAny>(kind: K, props: P) =>
     z.object({ kind: z.literal(kind), props });
 
-
 /**
  * A diagram is the sentence drawn from primitives, not a named illustration.
  *
@@ -564,6 +563,7 @@ export const sceneComponentSchema = z.discriminatedUnion('kind', [
     component('newspaper', newspaperProps),
     component('receipt', receiptProps),
     component('terminal', terminalProps),
+    component('codeerror', codeErrorProps),
     component('diagram', diagramProps),
 ]);
 

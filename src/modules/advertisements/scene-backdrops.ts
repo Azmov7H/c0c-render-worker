@@ -141,7 +141,7 @@ export const screenQueries = (project: ScenesProject): string[] => {
     for (const scene of project.scenes) {
         for (const component of scene.components) {
             if (component.kind !== 'screen') continue;
-            const query = String((component.props as { query?: string }).query ?? '').trim();
+            const query = component.props.query.trim();
             if (query) seen.add(query);
         }
     }
