@@ -171,6 +171,7 @@ export const resolveQueries = async (
     const used = new Set<string>(exclude.map(photoKey));
     const images: Record<string, string> = {};
     let rejected = 0;
+    const outcomes: string[] = [];
     for (const query of queries) {
         try {
             // A provider that rate-limits answers nothing for a query it could serve a moment later.
@@ -185,7 +186,10 @@ export const resolveQueries = async (
             }
             const hit: BackdropHit | null = typeof found === 'string' ? { url: found } : found;
             const url = hit?.url;
-            if (!hit || !url) continue;
+            if (!hit || !url) {
+                outcomes.push(`${query}=empty`);
+                continue;
+            }
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. The scene keeps its type and loses the photo, which is the better frame.
             if (backdropScore(query, hit) >= 0 && backdropScore(query, hit) < MIN_BACKDROP_SCORE) {
@@ -212,23 +216,37 @@ export const resolveQueries = async (
                 }
                 if (!rescued) {
                     rejected += 1;
+                    outcomes.push(`${query}=rejected`);
                     continue;
                 }
                 used.add(photoKey(rescued));
                 images[query] = rescued;
+                outcomes.push(`${query}=rescued`);
                 continue;
             }
-            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) continue;
-            if (used.has(photoKey(url))) continue;
+            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) {
+                outcomes.push(`${query}=not-allowed`);
+                continue;
+            }
+            if (used.has(photoKey(url))) {
+                outcomes.push(`${query}=duplicate`);
+                continue;
+            }
             used.add(photoKey(url));
             images[query] = url;
-        } catch {
+            outcomes.push(`${query}=ok`);
+        } catch (error) {
             // A provider that is down, rate limited or unconfigured costs this backdrop, not the video.
+            outcomes.push(`${query}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
         }
     }
     if (rejected > 0) {
         logger.info(`backdrops: ${rejected} photograph(s) dropped for carrying none of the words they were searched for`);
     }
+    // Per query, one line: a map of seven photographs for twelve scenes was argued about for an hour
+    // because nothing recorded whether a missing one was never searched, searched and empty, or
+    // searched and rejected. Every query's fate is written down now.
+    logger.info(`backdrops per query: ${outcomes.join('; ')}`);
     return images;
 };
 
