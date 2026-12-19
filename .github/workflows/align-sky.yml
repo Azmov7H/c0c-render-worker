@@ -1,0 +1,29 @@
+name: align-sky
+on:
+  push:
+    paths:
+      - 'fixtures/asr/sky-script.json'
+      - 'scripts/align-sky.mjs'
+      - '.github/workflows/align-sky.yml'
+  workflow_dispatch:
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/align-sky.mjs
+        env:
+          ALIGN_MODEL: small
+      - name: commit the timings
+        run: |
+          git config user.name "avyra-align"
+          git config user.email "align@avyra.local"
+          git add fixtures/asr/sky-timings.json
+          git commit -m "sky ad: the narration's measured word times" || echo "nothing to commit"
+          git push origin HEAD:align/sky
