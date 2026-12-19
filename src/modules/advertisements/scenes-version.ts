@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '675ce6e312a0b48c', // one neutral ground, the caption centred, the photograph graded into the ground
     'cdee2c2f1cd7b423', // a query is tried with its words and a variant before a scene gives up its photograph
     '36a5686643666df1', // every backdrop query's outcome is written down
     'b6ee9f5b66270628', // a query the photographer's words do not carry is tried word by word

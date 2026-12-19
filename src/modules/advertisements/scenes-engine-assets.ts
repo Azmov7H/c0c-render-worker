@@ -31,7 +31,7 @@ export const SCENES_STYLE_CSS = `/* Tokens only. Every colour and font comes fro
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 #stage{position:relative;width:576px;height:1024px;overflow:hidden;direction:rtl;font-family:var(--font-display);color:var(--text);
- background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 9%,var(--bg)) 0,var(--bg) 60%)}
+ background:var(--bg)}
 .mono{font-family:var(--font-mono);direction:ltr}
 /* paper: a printed sheet, not a card. The tint comes from the identity's accent, the ink from its
    text colour, and the grain is two crossed hairlines plus two soft stains, so the surface is never
@@ -183,12 +183,12 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .logo{position:absolute;inset-inline-end:0;top:-6px;height:40px;width:96px;object-fit:contain;object-position:left center;display:block}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent);float:right}
-.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:right;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
+.caps{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
 .caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.3em .85em;border-radius:.75em;text-align:center;color:var(--cap-text,var(--text));background:var(--cap-bg,linear-gradient(180deg,rgba(9,12,18,.55) 0%,rgba(9,12,18,.86) 100%));-webkit-backdrop-filter:blur(9px) saturate(115%);backdrop-filter:blur(9px) saturate(115%);box-shadow:var(--cap-shadow,0 .18em .8em rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.06))}
 .caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
-.bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none}
+.bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none;filter:saturate(.42) brightness(.74)}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
 .credit{font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
