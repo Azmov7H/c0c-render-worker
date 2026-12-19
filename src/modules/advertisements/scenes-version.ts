@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '9d533d9d03c81554', // the union grows to 18% of frame area with a 35% width floor, and every scene passes
     'cc04d000dd5053ff', // the drawn content grows as one union to 40% of frame height
     'e3da4deb32ba8dc5', // a lone part is the subject and takes the frame; a figure beside a board is decoration
     '00824851a28d050b', // the board node is a white panel, the ink accent draws its ring and glyph

@@ -2229,7 +2229,11 @@ function seek(t) {
   let active = scenes.find((s) => t >= s.sc.start && t < s.sc.end) || scenes[scenes.length - 1];
   scenes.forEach((s) => {
     const u = t - s.sc.start, dur = s.sc.end - s.sc.start;
-    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none'; if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    const on = u >= -0.001 && u < dur + 0.001; s.sceneEl.style.display = on ? 'flex' : 'none';
+    // The growth runs here as well as at layout: a scene that is laid out later than fitAll - a font
+    // arriving, a component built on its cue - never got the pass, which is why one scene in the film
+    // stayed at 17.5% while its neighbour reached the target.
+    if (on && !s.grown) { s.grown = true; growToUnion(s); } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
@@ -2517,11 +2521,16 @@ function growToUnion(s) {
   if (!s.comps.length) return;
   const box = s.sceneEl.getBoundingClientRect();
   if (!box.height || !box.width) return;
-  // The box is 60% of the frame; the targets are stated against the frame.
-  const targetH = box.height * (0.4 / 0.6);
-  const targetW = box.width * (0.5 / 0.6);
+  // Area, not height. A wide pair never gets tall, so a height target left the two planets at 17.5% of
+  // the frame while the same rule called the cards at 48s - 27% tall but 56% wide - acceptable. The
+  // measure is the share of the frame the drawn content covers: 18% of the frame's area, with a floor
+  // of 35% of its width so nothing grows into a thin sliver. The content box is 60% by 60% of the
+  // frame, so both targets are converted into the box's own units here.
+  const boxArea = box.width * box.height;
+  const targetArea = boxArea * (0.18 / 0.36);
+  const minWidth = box.width * (0.35 / 0.6);
   const content = s.content || s.sceneEl;
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < 4; pass += 1) {
     let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
     s.comps.forEach((c) => {
       if (!c.el) return;
@@ -2533,10 +2542,12 @@ function growToUnion(s) {
     if (!Number.isFinite(top)) return;
     const h = bottom - top, w = right - left;
     if (h <= 0 || w <= 0) return;
-    const factor = Math.min(2.6, Math.max(targetH / h, targetW / w));
+    const areaFactor = Math.sqrt(targetArea / (h * w));
+    const widthFactor = minWidth / w;
+    const needed = Math.max(areaFactor, widthFactor);
     const current = Number(content.dataset.unionScale || '1');
-    if (factor <= 1.03 || current >= 2.6) break;
-    const next = Math.min(2.6, current * Math.min(factor, 1.6));
+    if (needed <= 1.03 || current >= 2.6) break;
+    const next = Math.min(2.6, current * Math.min(needed, 1.6));
     content.style.transformOrigin = '50% 50%';
     content.style.transform = 'scale(' + next.toFixed(3) + ')';
     content.dataset.unionScale = String(next);
