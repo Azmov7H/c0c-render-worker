@@ -1811,7 +1811,7 @@ const drawPart = (parent, name, tone, opts) => {
  */
 const bandLayers = (frame) => {
   const ground = el('div', 'fig-ground', frame);
-  ground.style.cssText = 'position:absolute;left:-100%;right:-100%;bottom:0;height:30%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 22%,rgba(0,0,0,.34) 55%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
+  ground.style.cssText = 'position:absolute;left:-40%;right:-40%;bottom:0;height:30%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 22%,rgba(0,0,0,.34) 55%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   return { ground };
 };
 
