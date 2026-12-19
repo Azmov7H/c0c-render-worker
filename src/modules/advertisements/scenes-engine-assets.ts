@@ -2500,9 +2500,53 @@ function fitScene(s) {
   s.overflowPx = worst();
 }
 
+/**
+ * The drawn content fills the frame as one union.
+ *
+ * A figure that clears every per-element check can still be an icon on a plate: two planets at a fifth
+ * of the frame height, a wave in a corner. The spec asks the drawn content, as one union and with the
+ * caption excluded, to reach 40% of the frame height and 50% of the frame width, so this measures the
+ * bounding box of everything the scene draws and grows it until the union reaches both. Scaling parts
+ * one at a time let a two-part scene through - the pair is the subject, and the pair grows together.
+ *
+ * A transform, not a zoom: the layout stays where fitScene put it, and the union is read straight back
+ * off the same rectangles the check uses, so the next pass sees what the last one did. The scene is
+ * centred in the space above the caption because the content box already is.
+ */
+function growToUnion(s) {
+  if (!s.comps.length) return;
+  const box = s.sceneEl.getBoundingClientRect();
+  if (!box.height || !box.width) return;
+  // The box is 60% of the frame; the targets are stated against the frame.
+  const targetH = box.height * (0.4 / 0.6);
+  const targetW = box.width * (0.5 / 0.6);
+  const content = s.content || s.sceneEl;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+    s.comps.forEach((c) => {
+      if (!c.el) return;
+      const r = c.el.getBoundingClientRect();
+      if (!r.height || !r.width) return;
+      top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
+      left = Math.min(left, r.left); right = Math.max(right, r.right);
+    });
+    if (!Number.isFinite(top)) return;
+    const h = bottom - top, w = right - left;
+    if (h <= 0 || w <= 0) return;
+    const factor = Math.min(2.6, Math.max(targetH / h, targetW / w));
+    const current = Number(content.dataset.unionScale || '1');
+    if (factor <= 1.03 || current >= 2.6) break;
+    const next = Math.min(2.6, current * Math.min(factor, 1.6));
+    content.style.transformOrigin = '50% 50%';
+    content.style.transform = 'scale(' + next.toFixed(3) + ')';
+    content.dataset.unionScale = String(next);
+  }
+}
+
 function fitAll() {
   scenes.forEach((s) => { s.sceneEl.style.display = 'flex'; s.sceneEl.style.opacity = 0;
     fitScene(s);
+    growToUnion(s);
     s.comps.forEach((c) => {
       if (c.fitRow) { const box = c.el; const kids = [...box.children].filter((k) => k.classList.contains('kw')); let size = parseFloat(kids[0].style.fontSize); const min = Math.max(24, Math.round(34 * SCALE));
         const gap = Math.round(22 * SCALE); const rowW = () => kids.reduce((n, k) => n + k.getBoundingClientRect().width, 0) + gap * (kids.length - 1); while (rowW() > SAFE_W && size > min) { size = Math.max(min, Math.floor(size * 0.94)); kids.forEach((k) => { k.style.fontSize = size + 'px'; }); }
