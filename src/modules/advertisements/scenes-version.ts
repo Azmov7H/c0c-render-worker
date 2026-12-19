@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '80dc2f0e675301b2', // the drawn scene lays out in a 60% content box
     '1d5bd2f1509d574a', // a dark ground is neutral, never the channel's tint
     'a49eb39c81e7ac93', // the photograph is graded into the ground, not buried under it
     '523e79849a8f00ec', // no title, no chip: the watermark is the only static element

@@ -2088,8 +2088,20 @@ const bd = el('div', 'bd', root);
   // The bottom inset is the caption strip when there is one, the frame's margin when captions are
   // off, and the proportional inset otherwise. The band is resolved before the scenes are built, so
   // the picture stops exactly where the caption starts instead of running under it.
-  sceneEl.style.top = SCENE_INSET_Y + 'px'; sceneEl.style.bottom = SCENE_BOTTOM + 'px';
-  sceneEl.style.left = SCENE_INSET_X + 'px'; sceneEl.style.right = SCENE_INSET_X + 'px';
+  // The content box. A drawn element used to be laid out against the whole frame, so a template that
+  // sized itself to a fraction of the column ended up a small object in a large empty field - the wave
+  // at 48s sat in the corner of a frame that was 96% ground. The box is now a fixed fraction of the
+  // frame, centred, and the picture's bottom edge is the caption band's top edge: 60% of the width and
+  // 60% of the height, clamped to the room the band leaves. Every component is laid out inside this
+  // box, so the drawing owns the frame instead of decorating a corner of it.
+  const CONTENT_W = 0.6, CONTENT_H = 0.6;
+  const boxRegion = Math.max(60, H - SCENE_INSET_Y - SCENE_BOTTOM);
+  const boxW = Math.round(W * CONTENT_W);
+  const boxH = Math.min(Math.round(H * CONTENT_H), boxRegion);
+  const boxTop = SCENE_INSET_Y + Math.round((boxRegion - boxH) / 2);
+  const boxLeft = Math.round((W - boxW) / 2);
+  sceneEl.style.top = boxTop + 'px'; sceneEl.style.bottom = (H - boxTop - boxH) + 'px';
+  sceneEl.style.left = boxLeft + 'px'; sceneEl.style.right = boxLeft + 'px';
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
@@ -2103,8 +2115,8 @@ const bd = el('div', 'bd', root);
     // The arithmetic under the rule, in pixels of the usable box rather than fractions of a column:
     // the card is 38% of the usable width and square, capped by the usable height so the name below it
     // always has room; the explanation takes 56%; the gap is what is left over.
-    const usableW = W - 2 * SCENE_INSET_X;
-    const usableH = H - SCENE_INSET_Y - SCENE_BOTTOM;
+    const usableW = boxW;
+    const usableH = boxH;
     // Margins at both outer edges and one gap between the panels, then the card takes 38% of what is
     // left and the explanation fills the rest: the pair is symmetric inside the box rather than running
     // to the frame on one side and stopping short on the other.
