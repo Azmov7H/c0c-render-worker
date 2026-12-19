@@ -1811,7 +1811,7 @@ const drawPart = (parent, name, tone, opts) => {
  */
 const bandLayers = (frame) => {
   const ground = el('div', 'fig-ground', frame);
-  ground.style.cssText = 'position:absolute;left:-40%;right:-40%;bottom:0;height:30%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 22%,rgba(0,0,0,.34) 55%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
+  ground.style.cssText = 'position:absolute;left:-100%;right:-100%;bottom:0;height:30%;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 22%,rgba(0,0,0,.34) 55%,rgba(0,0,0,.62) 100%);z-index:0;pointer-events:none';
   return { ground };
 };
 
@@ -2521,16 +2521,19 @@ function fitScene(s) {
       // A label 8px above the caption band is a label about to collide with it, and a longer one would.
       // The block keeps a fixed clearance under the drawing instead of resting on the band.
       const room = Math.max(40, blockShare - labelH - Math.round(26 * (H / 720)));
+      // The frame keeps the drawing's own 3:1 aspect. It used to take the whole column width (1.18W) and
+      // whatever height the column had left, which made the SVG viewport a five-to-one strip; the art is
+      // drawn in a 300x100 view box with preserveAspectRatio="slice", so it was scaled to cover the strip
+      // and cropped top and bottom - a full circle drew as a half disc at the edge of the frame. Height
+      // comes from the room the column has, width follows from it, and the frame is centred on the content
+      // centre instead of pushed off it.
+      const wantH = Math.max(60, Math.min(room, Math.round((W * 1.18) / 3)));
+      const wantW = Math.min(Math.round(W * 1.18), wantH * 3);
       frame.style.aspectRatio = 'auto';
-      frame.style.height = room + 'px';
-      frame.style.maxHeight = room + 'px';
-      // Full width, and pushed off centre: the drawing runs to one edge instead of floating in the
-      // middle of the frame with empty ground on both sides. The frame clips, so it bleeds rather than
-      // stops short of the edge.
-      // The band reaches the picture's own edges, not the scene box's: a horizon that stops 32px short of
-      // each edge is a panel again, whatever its corners look like.
-      frame.style.width = Math.round(W * 1.18) + 'px';
-      frame.style.margin = '0 0 0 ' + Math.round(-W * 0.09) + 'px';
+      frame.style.height = wantH + 'px';
+      frame.style.maxHeight = wantH + 'px';
+      frame.style.width = wantW + 'px';
+      frame.style.margin = '0 auto';
       // The frame no longer clips: it was the box cutting the ground 31px short of the picture's edge.
       // The drawing clips itself - the SVG has its own viewport - so nothing spills that should not.
       frame.style.overflow = 'visible';
@@ -2682,6 +2685,45 @@ function growToUnion(s) {
   }
   const done = measure();
   console.log('union ' + (s.sc.id || '?') + ' ' + (done ? (done.h.toFixed(1) + 'x' + done.w.toFixed(1)) : 'none') + ' scale ' + (content.dataset.unionScale || '1'));
+  // The picture is what the viewer judges, so the check has to be the picture's own geometry: the drawn
+  // union against the frame's safe area, and against the viewport that actually clips it. A subject that
+  // reaches an edge reads as a mistake before anything else in the frame does, and the union pass alone
+  // only ever asked whether it fit the scene, so a subject could sit half out of its own SVG viewport and
+  // still pass. Recorded for every drawn scene and warned on, so a regression is loud in the render log.
+  // Measure the art itself, not its containers: the svg and the frame span the whole column, so a union
+  // taken over every descendant is the container's box for every scene and says nothing about the
+  // drawing. The marks are what the viewer sees.
+  const artBox = (() => {
+    const marks = root.querySelectorAll('svg path, svg circle, svg ellipse, svg rect, svg line, svg polyline, svg polygon, svg text');
+    let l = Infinity, t = Infinity, r = -Infinity, b2 = -Infinity;
+    marks.forEach((el) => {
+      const rr = el.getBoundingClientRect();
+      if (!rr.width && !rr.height) return;
+      l = Math.min(l, rr.left); t = Math.min(t, rr.top); r = Math.max(r, rr.right); b2 = Math.max(b2, rr.bottom);
+    });
+    return Number.isFinite(l) ? { left: l, top: t, right: r, bottom: b2, h: b2 - t, w: r - l } : null;
+  })();
+  const art = artBox || done;
+  if (art) {
+    const safe = {
+      left: box.left + box.width * 0.04, right: box.right - box.width * 0.04,
+      top: box.top + box.height * 0.04, bottom: box.bottom - box.height * 0.04,
+    };
+    const insideSafe = art.left >= safe.left - 1 && art.right <= safe.right + 1
+      && art.top >= safe.top - 1 && art.bottom <= safe.bottom + 1;
+    const svg = root.querySelector('svg');
+    const view = svg ? svg.getBoundingClientRect() : null;
+    const clipped = !!view && (art.top < view.top - 1 || art.bottom > view.bottom + 1
+      || art.left < view.left - 1 || art.right > view.right + 1);
+    const rec = {
+      scene: s.sc.id || '?',
+      fillH: Number((art.h / box.height).toFixed(3)),
+      fillW: Number((art.w / box.width).toFixed(3)),
+      insideSafe, clipped,
+    };
+    (window.__DRAWBOX__ = window.__DRAWBOX__ || []).push(rec);
+    if (!insideSafe || clipped) console.warn('drawbox ' + JSON.stringify(rec));
+  }
 }
 
 function fitAll() {
