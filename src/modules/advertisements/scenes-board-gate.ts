@@ -52,6 +52,8 @@ export interface InkSpan {
     width: number;
     /** The widest run of empty columns inside the ink: a word broken in two shows up here. */
     largestGap: number;
+    /** How many separate ink runs the crop holds. One Arabic word is one run. */
+    runs: number;
 }
 
 /** A rectangle in the frame's own CSS pixels, as the page reports it. */
@@ -162,12 +164,20 @@ export const inkColumns = (
     let columns = 0;
     let largestGap = 0;
     let gap = 0;
+    let runs = 0;
+    const RUN_GAP = 8;
     for (let x = 0; x < width; x += 1) {
         let inked = 0;
         for (let y = 0; y < height; y += 1) {
             if (Math.abs(gray[y * width + x] - ground) >= spread) inked += 1;
         }
         if (inked >= rows) {
+            if (first < 0) {
+                first = x;
+                runs = 1;
+            } else if (gap >= RUN_GAP) {
+                runs += 1;
+            }
             if (first < 0) first = x;
             // A hole counts only when ink follows it: the empty columns after the last glyph are the
             // margin of the crop, not a break in the word.
@@ -179,7 +189,7 @@ export const inkColumns = (
             gap += 1;
         }
     }
-    return { columns, first, last, width, largestGap };
+    return { columns, first, last, width, largestGap, runs };
 };
 
 /** Decode a PNG crop to gray, through the same FFmpeg the encode uses. */
@@ -314,6 +324,16 @@ export const checkBoardFrame = (measurement: BoardMeasurement): void => {
     }
     // A unit is one word. Ink with a wide hole in the middle of it is a word broken in two, which is
     // what "نانومتر" looked like when the row was a flex box and the slot narrowed: "نا" then "نومتر".
+    // A unit is one word, and an Arabic word is one connected ink run: a gap of 8px or more inside it
+    // is a word broken in two. The ratio test missed it - the sky film's unit broke with a 25% hole,
+    // under the 30% threshold - so the test is the shape itself, not a proportion.
+    if (unit && unit.runs > 1) {
+        throw refusal(
+            target,
+            'board-unit-broken',
+            `the board's unit is broken into ${unit.runs} fragments on the frame`
+        );
+    }
     if (unit && unit.largestGap >= Math.max(6, Math.round(unit.columns * 0.3))) {
         throw refusal(
             target,
