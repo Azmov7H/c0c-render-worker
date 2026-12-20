@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'e0c36cb9025d8efb', // a drawing reads in the language's own direction
     '63ca64910d95a84d', // the measuring pass cannot leave a scene on screen
     'cc29b90454f3fe48', // each diagram element carries its own label, placed under its own shape from the shape's box
     'aad53620d523c384', // the drawing is fitted to the stage above the caption band and the label hangs on the stage, above the band's fade, at the spec's 21px

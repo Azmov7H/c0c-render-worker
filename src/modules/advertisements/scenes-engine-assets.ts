@@ -2105,7 +2105,28 @@ C.diagram = (props, ctx) => {
   const ink = (typeof theme === 'object' && theme && theme.text) || '#F4F7F6';
   const shapes = Array.isArray(props.shapes) ? props.shapes : [];
   const point = (q) => (Array.isArray(q) ? { x: Number(q[0]) || 0, y: Number(q[1]) || 0 } : { x: 0, y: 0 });
-  shapes.forEach((sh) => {
+  // A drawing reads in the language's own direction. The rules are written in absolute coordinates on a
+  // 300-wide stage, so a prism drawn for Arabic still had its light entering from the left and its
+  // spectrum leaving to the right - the one thing an Arabic viewer reads backwards. Mirrored here, once,
+  // for every shape the rules can emit: x becomes 300 - x, and a shape that has width becomes 300 - x - w
+  // so its box mirrors too rather than sliding off the stage. Labels are placed from the same mirrored
+  // shapes, so a label stays under the thing it names.
+  const mirrorX = (value) => 300 - Number(value);
+  const mirrorPoint = (q) => {
+    if (!Array.isArray(q)) return q;
+    if (Array.isArray(q[0])) return q.map((inner) => mirrorPoint(inner));
+    return [mirrorX(q[0]), q[1]];
+  };
+  const mirrored = PLAN.direction === 'rtl'
+    ? shapes.map((sh) => {
+        const next = { ...sh };
+        if (Array.isArray(next.from)) next.from = mirrorPoint(next.from);
+        if (Array.isArray(next.to)) next.to = mirrorPoint(next.to);
+        if (typeof next.x === 'number') next.x = typeof next.w === 'number' ? mirrorX(next.x) - Number(next.w) : mirrorX(next.x);
+        return next;
+      })
+    : shapes;
+  mirrored.forEach((sh) => {
     const colour = sh.color || ink;
     const width = Number(sh.width) || 2.4;
     if (sh.shape === 'triangle') {
@@ -2157,7 +2178,7 @@ C.diagram = (props, ctx) => {
   // labelled "شبكة", because the viewer cannot tell which part is which. The label divs are moved to the
   // stage with the drawing's own label (see the scene map) so the union scale cannot resize them, and
   // their position is worked out after layout, when the svg's box is known.
-  shapes.forEach((sh, index) => {
+  mirrored.forEach((sh, index) => {
     if (typeof sh.label !== 'string' || !sh.label.trim()) return;
     const words = String(sh.label).trim().split(/\s+/).slice(0, 4).join(' ');
     const box = shapeBox(sh);
