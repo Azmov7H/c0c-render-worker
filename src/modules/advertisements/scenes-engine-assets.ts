@@ -2908,7 +2908,13 @@ function growToUnion(s) {
 }
 
 function fitAll() {
+  // A measuring pass shows every scene at once and must hide every scene again. It hid them at the end of
+  // each iteration with nothing around the measurement, so one throw - a fit row with no kids, a sheet with
+  // no band, a node detached mid-layout - left that scene and every scene after it on screen at once. The
+  // frames of the sky film show exactly that shape: a later scene's drawing stacked over an earlier scene's
+  // caption. The restore lives in a finally now, so the pass cannot leave a scene visible whatever throws.
   scenes.forEach((s) => { s.sceneEl.style.display = 'flex'; s.sceneEl.style.opacity = 0;
+    try {
     fitScene(s);
     growToUnion(s);
     s.comps.forEach((c) => {
@@ -2928,7 +2934,7 @@ function fitAll() {
         const over = () => Math.max(e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().bottom - (sheet.getBoundingClientRect().bottom - 24)), Math.round(sheet.getBoundingClientRect().height - band));
         while (over() > 0.5 && fs > 20) { fs -= 2; host.style.fontSize = fs + 'px'; } });
     });
-    s.sceneEl.style.display = 'none'; s.sceneEl.style.opacity = 1; });
+    } finally { s.sceneEl.style.display = 'none'; s.sceneEl.style.opacity = 1; } });
 }
 /* Layout gate: at the settled moment of each scene, every visible block must sit inside the safe area. Returns offenders. */
 function layoutReport() {
