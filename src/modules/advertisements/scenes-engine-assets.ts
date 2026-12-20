@@ -2372,22 +2372,30 @@ const bd = el('div', 'bd', root);
   // The source line is drawn: a real photograph carries its source in small type under it, which is
   // Ali's own rule even where the licence does not require it. Small enough not to fight the caption.
   const creditText = sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit).trim() : '';
-  const cr = el('div', 'credit', root);
+  // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
+  // in this layout, so an absolute line inside it landed on a box that is not the frame and never
+  // showed. It sits under the caption band's z-order and carries its own contrast, because a white
+  // line on a bright sky is invisible: a dark chip behind it, like the caption's own plate.
+  const creditHost = document.getElementById('stage') || root;
+  const cr = el('div', 'credit', creditHost);
   if (cr) {
     cr.textContent = creditText;
     cr.style.display = creditText ? 'block' : 'none';
-    // Small and in the corner: the source line belongs to the photograph, and it must not read as
-    // a second caption. 15px at 720, right margin, above the foot of the frame.
     cr.style.position = 'absolute';
-    cr.style.right = Math.round(26 * (W / 1280)) + 'px';
-    cr.style.bottom = Math.round(12 * (H / 720)) + 'px';
+    cr.style.right = Math.round(22 * (W / 1280)) + 'px';
+    cr.style.bottom = Math.round(10 * (H / 720)) + 'px';
     cr.style.fontSize = Math.round(15 * (H / 720)) + 'px';
-    cr.style.opacity = '0.72';
-    cr.style.lineHeight = '1';
+    cr.style.lineHeight = '1.2';
+    cr.style.padding = Math.round(4 * (H / 720)) + 'px ' + Math.round(9 * (H / 720)) + 'px';
+    cr.style.borderRadius = Math.round(6 * (H / 720)) + 'px';
+    cr.style.background = 'rgba(0,0,0,0.62)';
+    cr.style.color = '#FFFFFF';
+    cr.style.opacity = '0.82';
     cr.style.textAlign = 'right';
-    cr.style.maxWidth = '40%';
+    cr.style.maxWidth = '42%';
     cr.style.direction = 'ltr';
-    cr.style.zIndex = '7';
+    cr.style.whiteSpace = 'nowrap';
+    cr.style.zIndex = '5';
   }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
