@@ -2377,8 +2377,8 @@ const bd = el('div', 'bd', root);
   // box is fixed by the styles below and the overflow is clipped, so it cannot move the layout either.
   const creditText = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
       .replace(/<[^>]*>/g, ' ')
-      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-      .replace(/\s+/g, ' ')
+      .replace(/[\\p{Cc}]+/gu, ' ')
+      .replace(/ +/g, ' ')
       .trim()
       .slice(0, 64);
   // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
