@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    '95e5b91e94a807e3', // the credit is stripped and capped with escapes that survive the engine template literal
+    '9317c230833b27d9', // the credit reads in Arabic with the photographer and the provider left in Latin
     'f3c6c8783c30419a', // the source line sits on the stage, in the corner, on its own dark chip
     '7baa45ac56fdc759', // the photograph's source line is drawn in the corner, small
     '5e513c275d902f51', // a drawing sits on the sentence's photograph, with its source in small type

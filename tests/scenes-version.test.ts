@@ -18,6 +18,17 @@ const DIRECTORY = join(process.cwd(), 'src', 'modules', 'advertisements');
  * version both repositories carry. An edit here without a matching bump fails here; an edit in the
  * API without one fails there.
  */
+/**
+ * This file is not interchangeable with the API's copy of scenes-version.ts. The API's copy does not
+ * export scenesVersionMismatch, so copying it here wholesale deletes the export this repository's
+ * worker imports and the build stops. That has happened twice; this check makes it a red test.
+ */
+describe('the worker-only export', () => {
+    it('still exists, so the API copy cannot be dropped in wholesale', () => {
+        expect(typeof scenesVersionMismatch).toBe('function');
+    });
+});
+
 describe('the scenes engine copy', () => {
     it('matches the version the API carries', () => {
         const digest = createHash('sha256');

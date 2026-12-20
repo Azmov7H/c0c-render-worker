@@ -2375,12 +2375,16 @@ const bd = el('div', 'bd', root);
   // comment. Tags and control characters are stripped, runs of space collapsed, and the line is capped,
   // so a pathological name cannot carry markup into the composition or reach across the picture. The
   // box is fixed by the styles below and the overflow is clipped, so it cannot move the layout either.
-  const creditText = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
+  // The label is Arabic because the film is, and the photographer and the provider stay in Latin
+  // because a name is a name: the prefix is the only part that is translated, and it is counted in
+  // the cap so the whole line still fits the box.
+  const creditLabel = '\u0635\u0648\u0631\u0629 \u062a\u0648\u0636\u064a\u062d\u064a\u0629: ';
+  const creditText = creditLabel + (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
       .replace(/<[^>]*>/g, ' ')
       .replace(/[\\p{Cc}]+/gu, ' ')
       .replace(/ +/g, ' ')
       .trim()
-      .slice(0, 64);
+      .slice(0, Math.max(0, 64 - creditLabel.length));
   // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
   // in this layout, so an absolute line inside it landed on a box that is not the frame and never
   // showed. It sits under the caption band's z-order and carries its own contrast, because a white
