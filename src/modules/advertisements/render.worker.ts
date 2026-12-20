@@ -1050,6 +1050,38 @@ export const executeRenderJob = async (
 
         const startedAt = Date.now();
         logger.info(`render job ${jobId}: page ready, capturing ${totalFrames} frames`);
+        // What the page holds, in one line, before a frame is captured. A film whose opening showed a
+        // later scene's drawing over the hook's caption could not be explained from the plan the worker
+        // was handed - that plan renders clean here - so the page itself goes on the record: how many
+        // scenes are mounted, which are visible before the first capture, and whether any drawing sits
+        // outside its own scene. A render that looks wrong can then be read from its own log.
+        if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
+            const drawn = renderDocument.scenes;
+            try {
+                const read = (await page.evaluate(() => {
+                    const scenes = Array.from(document.querySelectorAll('.scene'));
+                    const stray = Array.from(document.querySelectorAll('.brd')).filter((el) => !el.closest('.scene')).length;
+                    return {
+                        scenes: scenes.length,
+                        visible: scenes
+                            .map((el, index) => ({ index, display: getComputedStyle(el).display, brd: el.querySelectorAll('.brd').length }))
+                            .filter((entry) => entry.display !== 'none'),
+                        stray,
+                    };
+                })) as { scenes: number; visible: Array<{ index: number; brd: number }>; stray: number };
+                const kinds = (drawn.scenes ?? [])
+                    .slice(0, 8)
+                    .map((scene, index) => `${index}:${(scene.components ?? []).map((component) => component.kind).join('+') || 'none'}`)
+                    .join(' ');
+                logger.info(
+                    `render job ${jobId}: page holds ${read.scenes} scene(s); visible before capture: ${read.visible
+                        .map((entry) => `${entry.index}(${entry.brd} drawings)`)
+                        .join(', ') || 'none'}; drawings outside a scene: ${read.stray}; first scenes: ${kinds}`
+                );
+            } catch (error) {
+                logger.warn(`render job ${jobId}: the page could not be read before capture: ${(error as Error).message}`);
+            }
+        }
         let poster: Buffer | null = null;
         const posterFrame = Math.min(Math.round(job.config.fps * 1.5), Math.floor(totalFrames / 4));
         const ffmpegArgs = [
