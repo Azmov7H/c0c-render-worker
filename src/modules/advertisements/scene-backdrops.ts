@@ -17,6 +17,8 @@ export interface BackdropHit {
     alt?: string;
     /** The provider's tags for the picture. Empty when it sends none. */
     tags?: string[];
+    /** The creator the provider reported, for the source line drawn under the photograph. */
+    credit?: string;
 }
 
 export interface BackdropPort {
@@ -160,7 +162,9 @@ export const MAX_BACKDROP_QUERIES = Number.POSITIVE_INFINITY;
 export const resolveQueries = async (
     queries: readonly string[],
     port: BackdropPort,
-    exclude: readonly string[] = []
+    exclude: readonly string[] = [],
+    /** Filled with the creator each resolved photograph reports, keyed like the image map. */
+    credits?: Record<string, string>
 ): Promise<Record<string, string>> => {
     // One query at a time, so a photograph already used behind another scene is not handed back for
     // this one: the provider's first hit for two similar queries is often the same picture.
@@ -187,6 +191,7 @@ export const resolveQueries = async (
             const url = hit?.url;
             if (!hit || !url) return { why: 'empty' };
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return { why: 'not-allowed' };
+            if (hit.credit && credits) credits[text] = hit.credit;
             if (used.has(photoKey(url))) return { why: 'duplicate' };
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. One word of a multi-word query is enough when the query itself is the
@@ -248,6 +253,8 @@ export interface JobBackdropOptions {
     images?: readonly string[];
     /** Where an empty result is reported. Silence here once cost a night of guessing. */
     warn?: (message: string) => void;
+    /** Filled with the creator each photograph reports, so the renderer can draw its source line. */
+    credits?: Record<string, string>;
 }
 
 /**
@@ -318,12 +325,12 @@ export const backdropsForJob = async (
             else leftover.push(query);
         });
         if (leftover.length > 0) {
-            Object.assign(images, await resolveQueries(leftover, port, own));
+            Object.assign(images, await resolveQueries(leftover, port, own, options.credits));
         }
         return images;
     }
 
-    const resolved = await resolveBackdrops(validated.project, port, queries.length);
+    const resolved = await resolveQueries(queries.slice(0, MAX_BACKDROP_QUERIES), port, [], options.credits);
     // Requested against resolved, in one line: a provider that answers nothing is silent by design,
     // and that silence once read as "the plan asked for one photograph" when it had asked for
     // seventeen.

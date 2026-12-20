@@ -2371,7 +2371,16 @@ const bd = el('div', 'bd', root);
   // credit line is kept in the plan for the licence record and is not drawn.
   // The source line is drawn: a real photograph carries its source in small type under it, which is
   // Ali's own rule even where the licence does not require it. Small enough not to fight the caption.
-  const creditText = sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit).trim() : '';
+  // The credit is a string from a stock provider drawn onto a frame: it is text, not markup and not a
+  // comment. Tags and control characters are stripped, runs of space collapsed, and the line is capped,
+  // so a pathological name cannot carry markup into the composition or reach across the picture. The
+  // box is fixed by the styles below and the overflow is clipped, so it cannot move the layout either.
+  const creditText = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 64);
   // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
   // in this layout, so an absolute line inside it landed on a box that is not the frame and never
   // showed. It sits under the caption band's z-order and carries its own contrast, because a white
@@ -2395,6 +2404,8 @@ const bd = el('div', 'bd', root);
     cr.style.maxWidth = '42%';
     cr.style.direction = 'ltr';
     cr.style.whiteSpace = 'nowrap';
+    cr.style.overflow = 'hidden';
+    cr.style.textOverflow = 'ellipsis';
     // Above the caption band, not under it: the band is an overlay at z-index 6 with a fade over
     // the foot of the frame, and a credit under that fade measured on the frame at about a quarter
     // of its colour - a white line on a dark chip that reads as a smudge. Same fix the diagram
