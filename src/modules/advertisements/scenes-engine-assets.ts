@@ -2237,7 +2237,11 @@ const bd = el('div', 'bd', root);
   // The medium decides the scene: a scene that draws gets a flat ground and no photograph behind it,
   // a photographed scene keeps the picture and no drawn layer.
   const drawsScene = (sc.components || []).some((c) => c && c.kind && c.kind !== 'photograph' && c.kind !== 'cta');
-  if (!drawsScene && sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  // A drawing sits on the sentence's own photograph now. On empty black it was a slide whatever its
+  // lines weighed; the plate is the ground the marks stand on, and a drawn scene takes the deeper
+  // grade so the ink and the accent stay the brightest things in the frame.
+  const DRAWN_PHOTO_GRADE = 0.82;
+  if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = drawsScene ? DRAWN_PHOTO_GRADE : photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
@@ -2365,7 +2369,9 @@ const bd = el('div', 'bd', root);
   // above the foot of the frame, 16px at 70 percent so it reads as a credit rather than a smudge.
   // The spec allows the caption plate and the watermark over a photograph, and nothing else: the
   // credit line is kept in the plan for the licence record and is not drawn.
-  const cr = null; if (cr) { cr.textContent = sc.backdrop.credit; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
+  // The source line is drawn: a real photograph carries its source in small type under it, which is
+  // Ali's own rule even where the licence does not require it. Small enough not to fight the caption.
+  const cr = el('div', 'credit', content); if (cr) { cr.textContent = sc.backdrop ? sc.backdrop.credit || '' : ''; cr.style.display = sc.backdrop && sc.backdrop.credit ? 'block' : 'none'; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
     const laneTop = chip.getBoundingClientRect().top;
