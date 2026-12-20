@@ -2130,15 +2130,18 @@ C.diagram = (props, ctx) => {
     cap.textContent = props.caption;
     wrap.insertBefore(cap, frame);
   }
-  // The label sits inside the frame as type, at the spec's own size: 21px at 720p, weight 500, white at
-  // 0.92 alpha, four words at most. Drawn in the view box it came out at 16px and in the ink grey, which
-  // measured 2.93:1 on the ground - under the 3:1 even large text needs. Inside the frame it is measured in
-  // frame pixels, so 21px is 21px, and white on the ground is 15:1.
+  // The label is type at the spec's own size: 21px at 720p, weight 500, white at 0.92 alpha, four words at
+  // most. Drawn in the view box it came out at 16px in the ink grey, 2.93:1 on the ground; inside the frame
+  // it was scaled with the drawing and, on a scene whose art ran past the caption band, it landed behind
+  // the band where the reviewer scanning for text found nothing at all. It hangs on the scene root now, at
+  // the foot of the content box - above the band by construction, and outside the union scale, so 21px
+  // stays 21px whatever the drawing does.
   if (typeof props.label === 'string' && props.label.trim()) {
     const words = String(props.label).trim().split(/\s+/).slice(0, 4).join(' ');
-    const label = el('div', 'brd-label', frame);
+    const host = (ctx && ctx.root) || wrap;
+    const label = el('div', 'brd-label', host);
     label.textContent = words;
-    label.style.cssText = 'position:absolute;left:0;right:0;bottom:2%;text-align:center;color:rgba(255,255,255,0.92);'
+    label.style.cssText = 'position:absolute;left:0;right:0;bottom:0;text-align:center;color:rgba(255,255,255,0.92);'
       + 'font-family:var(--font-display);font-size:' + Math.round(21 * (W / 1280)) + 'px;font-weight:500;line-height:1.2;'
       + 'z-index:3;pointer-events:none';
   }
@@ -2181,8 +2184,14 @@ const bd = el('div', 'bd', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
   const chip = document.querySelector('[data-chip="' + sc.id + '"]');
-  const content = chip ? el('div', 'scene-content', sceneEl) : sceneEl;
+  // The union scale lands on a wrapper, never on the scene root. The root carries the diagram's label,
+  // and a scaled root scales the label with the drawing: at a union scale of 1.6 the 21px label measured
+  // 34px and its foot was pushed under the caption band, which is why two of three drawings had a label
+  // in the plan and no text on the frame. The wrapper takes the root's own column layout, so nothing
+  // else about the composition moves.
+  const content = chip ? el('div', 'scene-content', sceneEl) : el('div', 'scene-scale', sceneEl);
   if (chip) content.style.cssText = 'display:flex;flex:none;flex-direction:column;width:100%;gap:inherit';
+  else content.style.cssText = 'display:flex;flex-direction:column;justify-content:center;gap:inherit;width:100%;height:100%;min-height:0';
   // The scene box used to sit on fixed 150px insets, so a 720p frame gave it 420px and a 1080p frame
   // 780px: not the same fraction, which is why every size derived from that box came out
   // non-proportional between the two. The insets are a fraction of the frame now.
@@ -2206,7 +2215,7 @@ const bd = el('div', 'bd', root);
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
-  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start };
+  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start, root: sceneEl };
   // A scene that pairs a portrait card with a drawing is composed as two panels: the card is the fixed
   // half and the explanation takes the rest. The share lives here, once, rather than in each template -
   // the first composition rule in the engine, and the one every later two-panel scene will use.
@@ -2305,7 +2314,20 @@ const bd = el('div', 'bd', root);
     sceneEl.style.bottom = Math.max(SCENE_BOTTOM, Math.ceil(H - laneTop + 14 * SCALE)) + 'px';
     chip.style.display = 'none';
   }
-  return { sc, sceneEl, content, bd, cr, chip, shade, clip, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
+  // The label leaves the scene's own stacking context. The caption band is an overlay at z-index 6 with a
+  // fade over the foot of the picture, and the label at the foot of the content box sat inside that fade:
+  // measured on the frame it drew at about a quarter of its colour, which is a label in the DOM and
+  // nothing on the screen. On the stage, above the band, it keeps the frame's own 21px and its full
+  // contrast, and it still appears and disappears with its scene.
+  const labelEl = sceneEl.querySelector('.brd-label');
+  if (labelEl) {
+    labelEl.style.left = '0'; labelEl.style.right = '0';
+    labelEl.style.bottom = (SCENE_BOTTOM + Math.round(H * 0.02)) + 'px';
+    labelEl.style.zIndex = '7';
+    labelEl.style.display = 'none';
+    root.appendChild(labelEl);
+  }
+  return { sc, sceneEl, content, bd, cr, chip, shade, clip, labelEl, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;
@@ -2342,7 +2364,7 @@ function seek(t) {
       // instrument - per scene, the union it measured and the scale it reached, whether or not it grew.
       const run = () => requestAnimationFrame(() => requestAnimationFrame(() => growToUnion(s)));
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
-    } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.labelEl) s.labelEl.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
@@ -2366,6 +2388,7 @@ function seek(t) {
     const driftX = (prog - 0.5) * 26 * DIR;
     const driftY = (0.5 - prog) * 12;
     s.sceneEl.style.opacity = 1 - ex;
+    if (s.labelEl) s.labelEl.style.opacity = String(Math.max(0, 1 - ex));
     s.sceneEl.style.transform = \`translate(\${driftX.toFixed(2)}px, \${(driftY - ex * 24).toFixed(2)}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
@@ -2661,6 +2684,12 @@ function growToUnion(s) {
   const box = root.getBoundingClientRect();
   if (!box.height || !box.width) return;
   const content = s.content || root;
+  // Measure the drawing at the scene's settled size, not at whatever part of the entrance push the pass
+  // happened to run on. The push runs from 1/1.12 up to 1.0 across the scene, so a fit measured early
+  // came out 12 percent small and the drawing grew past its region by the end of the scene. The root is
+  // neutralised for the measurement and put back before anything paints.
+  const savedRootTransform = root.style.transform;
+  root.style.transform = 'none';
   // Measure what is on screen, not what the plan says. Reading s.comps[i].el missed every scene whose
   // content was drawn into the column itself or rebuilt on its cue - one such scene sat at 2.1% of the
   // frame while the pass reported nothing to grow. The union is every visible descendant of the scene
@@ -2677,95 +2706,125 @@ function growToUnion(s) {
       const style = getComputedStyle(el);
       if (style.visibility === 'hidden' || Number(style.opacity) === 0) return;
       const r = el.getBoundingClientRect();
-      if (!r.height || !r.width) return;
-      if (r.width > box.width * 1.2 || r.height > box.height * 1.6) return;
+      // A flat line has no height and an upright one no width, and the old height-or-width guard dropped both:
+      // the prism's beam and its fan measured 462 wide when the ink on the frame ran 820, so the fit was
+      // computed from the middle of the drawing and the beam was cut at x=0. A mark counts if it has any
+      // extent, and its stroke is added back, because the rect is the path and the ink is wider.
+      if (!r.width && !r.height) return;
+      const stroke = Number(style.strokeWidth) || 0;
+      const half = stroke / 2;
+      // A mark wider than 1.2 boxes used to be dropped here, to skip the frame and the ground. It also
+      // dropped the very marks that proved an overflow, so the union measured the art that fit and the
+      // pass grew a drawing out of the frame while reporting it had stopped. The non-art nodes are named
+      // instead, and everything else counts whatever its size.
       if (/(^| )(fig-ground|shade)( |$)/.test(String(el.className || ''))) return;
-      top = Math.min(top, r.top); bottom = Math.max(bottom, r.bottom);
-      left = Math.min(left, r.left); right = Math.max(right, r.right);
+      top = Math.min(top, r.top - half); bottom = Math.max(bottom, r.bottom + half);
+      left = Math.min(left, r.left - half); right = Math.max(right, r.right + half);
     });
     return Number.isFinite(top) ? { top, bottom, left, right, h: bottom - top, w: right - left } : null;
   };
-  const boxArea = box.width * box.height;
-  const targetArea = boxArea * (0.18 / 0.36);
-  const minWidth = box.width * (0.35 / 0.6);
-  // A hairline overflow used to cost a quarter of the drawing: the guard took 10% off the scale for
-  // anything past the box by two pixels, so art that reached a few pixels over the scene box shrank
-  // every drawn scene to about three quarters of the size it was laid out at. The slack is a fraction
-  // of the box, and the frame is deliberately wider than the column, so the marks are what is measured.
-  const slackX = Math.max(2, box.width * 0.06), slackY = Math.max(2, box.height * 0.06);
-  const fits = (u) => u.top >= box.top - slackY && u.bottom <= box.bottom + slackY && u.left >= box.left - slackX && u.right <= box.right + slackX;
-  for (let pass = 0; pass < 4; pass += 1) {
+  // The region the drawing has to live in: the stage above the caption band, less a margin, less the
+  // label's own strip when the scene carries one. The band's top edge is where the picture stops, so art
+  // past it is art nobody sees - and a label past it is a label the reviewer finds by scanning for text
+  // and getting nothing. This is the measurement the record used to report and nothing acted on.
+  const stageEl = document.getElementById('stage');
+  const stage = stageEl ? stageEl.getBoundingClientRect() : box;
+  const bandH = CAP_BAND > 0 ? CAP_BAND * (stage.height / H) : 0;
+  const bandTop = stage.bottom - bandH;
+  const padX = Math.round(stage.width * 0.02), padY = Math.round(stage.height * 0.02);
+  const labelEl = s.labelEl || root.querySelector('.brd-label');
+  // The label's own strip, measured when it is on screen; a strip of a fixed fraction when it is not yet
+  // displayed, so a scene grown before its label is shown still leaves the room for it.
+  const labelRect = labelEl ? labelEl.getBoundingClientRect() : null;
+  const labelTop = labelRect && labelRect.height > 0 ? labelRect.top - 6 : bandTop - Math.round(stage.height * 0.05);
+  const region = {
+    left: stage.left + padX, right: stage.right - padX,
+    top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop),
+  };
+  const regionW = region.right - region.left, regionH = region.bottom - region.top;
+  if (regionW <= 0 || regionH <= 0) { root.style.transform = savedRootTransform; return; }
+  const targetArea = regionW * regionH * (0.18 / 0.36);
+  const minWidth = regionW * (0.35 / 0.6);
+  const inside = (u) => u.left >= region.left - 1 && u.right <= region.right + 1
+    && u.top >= region.top - 1 && u.bottom <= region.bottom + 1;
+  const apply = (scale, dx, dy) => {
+    content.style.transformOrigin = '50% 50%';
+    content.style.transform = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px) scale(' + scale.toFixed(3) + ')';
+  };
+  // One scale, decided from the drawing at its laid-out size, then placed by measuring where it landed.
+  // The old loop grew until the union fit the content box and shrank 10% per pass when it did not, which
+  // is how a drawing ended up at x=-343 with a width of 1966 on a 1280 frame: the marks that proved the
+  // overflow were the marks the measurement dropped, so the fit test never saw them.
+  apply(1, 0, 0);
+  const start = measure();
+  if (!start || start.w <= 0 || start.h <= 0) { root.style.transform = savedRootTransform; return; }
+  const svg0 = root.querySelector('svg');
+  const surface = svg0 ? svg0.getBoundingClientRect() : null;
+  const needed = Math.max(1, Math.sqrt(targetArea / (start.w * start.h)), minWidth / start.w);
+  // The art and the surface that holds it both have to fit, so a small subject cannot be grown until its
+  // own svg reaches past the frame either.
+  const artRoom = Math.min(regionW / start.w, regionH / start.h);
+  const surfaceRoom = surface && surface.width > 0 && surface.height > 0
+    ? Math.min(regionW / surface.width, regionH / surface.height) : artRoom;
+  const scale0 = Math.max(0.2, Math.min(2.6, needed, artRoom, surfaceRoom));
+  console.log('fit ' + (s.sc.id || '?') + ' start ' + Math.round(start.w) + 'x' + Math.round(start.h)
+    + ' needed ' + needed.toFixed(2) + ' art ' + artRoom.toFixed(2) + ' surface ' + surfaceRoom.toFixed(2)
+    + ' surfaceBox ' + (surface ? Math.round(surface.width) + 'x' + Math.round(surface.height) : 'none')
+    + ' region ' + Math.round(regionW) + 'x' + Math.round(regionH) + ' scale ' + scale0.toFixed(3));
+  let scale = scale0;
+  let dx = 0, dy = 0;
+  apply(scale, dx, dy);
+  for (let pass = 0; pass < 5; pass += 1) {
     const u = measure();
-    if (!u || u.h <= 0 || u.w <= 0) return;
-    const needed = Math.max(Math.sqrt(targetArea / (u.h * u.w)), minWidth / u.w);
-    const current = Number(content.dataset.unionScale || '1');
-    const overflows = !fits(u);
-    if (!overflows && (needed <= 1.03 || current >= 2.6)) break;
-    let next = overflows ? current * 0.9 : Math.min(2.6, current * Math.min(needed, 1.6));
-    // Growth and clipping are the same pass. A shape that reaches the frame edge stops there: the scale
-    // is pulled back until the union fits inside the content box, so growing can never clip.
-    for (let guard = 0; guard < 6; guard += 1) {
-      content.style.transformOrigin = '50% 50%';
-      content.style.transform = 'scale(' + next.toFixed(3) + ')';
-      const after = measure();
-      if (!after || fits(after)) break;
-      next = current + (next - current) * 0.6;
-      if (next <= current + 0.01) break;
+    if (!u) break;
+    // The scale was decided from a measurement taken before the transform; the drawing is what decides
+    // whether it fits. A pass that measured the art as fitting and left it running off both frame edges
+    // is how the prism came out cut at x=0 and x=1279 with the record saying insideRegion true.
+    const fitX = regionW / u.w, fitY = regionH / u.h;
+    if (fitX < 0.999 || fitY < 0.999) {
+      scale = Math.max(0.15, scale * Math.min(fitX, fitY) * 0.985);
+      dx = 0; dy = 0;
+      apply(scale, dx, dy);
+      continue;
     }
-    content.dataset.unionScale = String(Number(next.toFixed(3)));
+    let moveX = 0, moveY = 0;
+    if (u.left < region.left) moveX = region.left - u.left;
+    else if (u.right > region.right) moveX = region.right - u.right;
+    if (u.top < region.top) moveY = region.top - u.top;
+    else if (u.bottom > region.bottom) moveY = region.bottom - u.bottom;
+    if (!moveX && !moveY) break;
+    dx += moveX; dy += moveY;
+    apply(scale, dx, dy);
   }
+  content.dataset.unionScale = String(Number(scale.toFixed(3)));
   const done = measure();
-  console.log('union ' + (s.sc.id || '?') + ' ' + (done ? (done.h.toFixed(1) + 'x' + done.w.toFixed(1)) : 'none') + ' scale ' + (content.dataset.unionScale || '1'));
-  // The picture is what the viewer judges, so the check has to be the picture's own geometry: the drawn
-  // union against the frame's safe area, and against the viewport that actually clips it. A subject that
-  // reaches an edge reads as a mistake before anything else in the frame does, and the union pass alone
-  // only ever asked whether it fit the scene, so a subject could sit half out of its own SVG viewport and
-  // still pass. Recorded for every drawn scene and warned on, so a regression is loud in the render log.
-  // Measure the art itself, not its containers: the svg and the frame span the whole column, so a union
-  // taken over every descendant is the container's box for every scene and says nothing about the
-  // drawing. The marks are what the viewer sees.
-  const artBox = (() => {
-    const marks = root.querySelectorAll('svg path, svg circle, svg ellipse, svg rect, svg line, svg polyline, svg polygon, svg text');
-    let l = Infinity, t = Infinity, r = -Infinity, b2 = -Infinity;
-    marks.forEach((el) => {
-      const rr = el.getBoundingClientRect();
-      if (!rr.width && !rr.height) return;
-      l = Math.min(l, rr.left); t = Math.min(t, rr.top); r = Math.max(r, rr.right); b2 = Math.max(b2, rr.bottom);
-    });
-    return Number.isFinite(l) ? { left: l, top: t, right: r, bottom: b2, h: b2 - t, w: r - l } : null;
-  })();
-  const art = artBox || done;
-  if (art) {
-    const safe = {
-      left: box.left + box.width * 0.04, right: box.right - box.width * 0.04,
-      top: box.top + box.height * 0.04, bottom: box.bottom - box.height * 0.04,
-    };
-    const insideSafe = art.left >= safe.left - 1 && art.right <= safe.right + 1
-      && art.top >= safe.top - 1 && art.bottom <= safe.bottom + 1;
-    const svg = root.querySelector('svg');
+  console.log('union ' + (s.sc.id || '?') + ' ' + (done ? (done.h.toFixed(1) + 'x' + done.w.toFixed(1)) : 'none')
+    + ' scale ' + scale.toFixed(3) + ' region ' + Math.round(regionW) + 'x' + Math.round(regionH));
+  // The picture is what the viewer judges, so the check is the picture's own geometry: the art inside the
+  // region above the band, no ink touching a frame edge, and nothing cut by the surface that holds it.
+  // Recorded for every drawn scene and warned on, so a regression is loud in the render log.
+  if (done) {
+    const art = done;
+    const svg = svg0;
     const view = svg ? svg.getBoundingClientRect() : null;
     const clipped = !!view && (art.top < view.top - 1 || art.bottom > view.bottom + 1
       || art.left < view.left - 1 || art.right > view.right + 1);
-    // The drawing surface itself, against the stage that clips it. A union scale once pushed the svg to
-    // x=-142 with a width of 1357 on a 1280 frame, so the frame escaped its own stage: the marks can fit
-    // the content box and the surface still hang off the film. The svg box is the thing that has to be
-    // inside the stage, on every drawn scene, and it is recorded here so the check is never a guess.
-    const stageEl = document.getElementById('stage');
-    const stageBox = stageEl ? stageEl.getBoundingClientRect() : null;
-    // null, not false, when the scene draws no surface: a list or a board has no svg to place, and a
-    // check that called that a failure would warn on every scene that never drew.
-    const svgInsideStage = !view ? null : (!!stageBox && view.left >= stageBox.left - 1
-      && view.right <= stageBox.right + 1 && view.top >= stageBox.top - 1 && view.bottom <= stageBox.bottom + 1);
+    const touchesEdge = art.left < stage.left + 2 || art.right > stage.right - 2
+      || art.top < stage.top + 2 || art.bottom > bandTop - 2;
     const rec = {
       scene: s.sc.id || '?',
-      fillH: Number((art.h / box.height).toFixed(3)),
-      fillW: Number((art.w / box.width).toFixed(3)),
-      insideSafe, clipped, svgInsideStage,
+      scale: Number(scale.toFixed(3)),
+      fillH: Number((art.h / regionH).toFixed(3)),
+      fillW: Number((art.w / regionW).toFixed(3)),
+      insideRegion: inside(art), touchesEdge, clipped,
+      bandTop: Math.round(bandTop),
+      art: { x: Math.round(art.left), y: Math.round(art.top), w: Math.round(art.w), h: Math.round(art.h) },
       svg: view ? { x: Math.round(view.left), y: Math.round(view.top), w: Math.round(view.width), h: Math.round(view.height) } : null,
     };
     (window.__DRAWBOX__ = window.__DRAWBOX__ || []).push(rec);
-    if (!insideSafe || clipped || svgInsideStage === false) console.warn('drawbox ' + JSON.stringify(rec));
+    if (!rec.insideRegion || touchesEdge || clipped) console.warn('drawbox ' + JSON.stringify(rec));
   }
+  root.style.transform = savedRootTransform;
 }
 
 function fitAll() {
