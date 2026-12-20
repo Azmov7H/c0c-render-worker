@@ -2395,7 +2395,11 @@ const bd = el('div', 'bd', root);
     cr.style.maxWidth = '42%';
     cr.style.direction = 'ltr';
     cr.style.whiteSpace = 'nowrap';
-    cr.style.zIndex = '5';
+    // Above the caption band, not under it: the band is an overlay at z-index 6 with a fade over
+    // the foot of the frame, and a credit under that fade measured on the frame at about a quarter
+    // of its colour - a white line on a dark chip that reads as a smudge. Same fix the diagram
+    // label needed: on the stage, above the fade, still small and still at 0.82.
+    cr.style.zIndex = '7';
   }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
