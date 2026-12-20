@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '9df2fcb4cb5b1dc3', // the drawing is a fill from zero, heavier, and its words are larger
     'e0c36cb9025d8efb', // a drawing reads in the language's own direction
     '63ca64910d95a84d', // the measuring pass cannot leave a scene on screen
     'cc29b90454f3fe48', // each diagram element carries its own label, placed under its own shape from the shape's box

@@ -2128,7 +2128,7 @@ C.diagram = (props, ctx) => {
     : shapes;
   mirrored.forEach((sh) => {
     const colour = sh.color || ink;
-    const width = Number(sh.width) || 2.4;
+    const width = Number(sh.width) || 3.6;
     if (sh.shape === 'triangle') {
       const size = Number(sh.size) || 40;
       const cx = Number(sh.x) || 150, cy = Number(sh.y) || 55;
@@ -2153,7 +2153,10 @@ C.diagram = (props, ctx) => {
         bsvg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colours[index] || colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
       });
     } else if (sh.shape === 'band') {
-      bsvg('rect', { x: Number(sh.x) || 0, y: Number(sh.y) || 40, width: Number(sh.w) || 60, height: Number(sh.h) || 14, rx: 3, fill: sh.fill || colour }, svg);
+      // A fill is a bar from zero, not a pill: the rules mark a fill band with rx 0 so its value end is
+      // square, and the track it sits on keeps the rounded ends.
+      const bandR = sh.rx === undefined ? 3 : Number(sh.rx);
+      bsvg('rect', { x: Number(sh.x) || 0, y: Number(sh.y) || 40, width: Number(sh.w) || 60, height: Number(sh.h) || 14, rx: bandR, fill: sh.fill || colour }, svg);
     } else if (sh.shape === 'wave') {
       const x0 = Number(sh.x) || 10, y0 = Number(sh.y) || 55, w = Number(sh.w) || 280, amp = Number(sh.amp) || 10;
       const steps = 48;
@@ -2188,7 +2191,7 @@ C.diagram = (props, ctx) => {
     elLabel.dataset.vb = box.join(',');
     elLabel.dataset.shape = String(index);
     elLabel.style.cssText = 'position:absolute;left:0;right:0;bottom:0;text-align:center;color:rgba(255,255,255,0.92);'
-      + 'font-family:var(--font-display);font-size:' + Math.round(21 * (W / 1280)) + 'px;font-weight:500;line-height:1.2;'
+      + 'font-family:var(--font-display);font-size:' + Math.round(28 * (W / 1280)) + 'px;font-weight:700;line-height:1.2;'
       + 'z-index:3;pointer-events:none';
   });
   if (typeof props.label === 'string' && props.label.trim()) {
@@ -2197,7 +2200,7 @@ C.diagram = (props, ctx) => {
     const label = el('div', 'brd-label', host);
     label.textContent = words;
     label.style.cssText = 'position:absolute;left:0;right:0;bottom:0;text-align:center;color:rgba(255,255,255,0.92);'
-      + 'font-family:var(--font-display);font-size:' + Math.round(21 * (W / 1280)) + 'px;font-weight:500;line-height:1.2;'
+      + 'font-family:var(--font-display);font-size:' + Math.round(28 * (W / 1280)) + 'px;font-weight:700;line-height:1.2;'
       + 'z-index:3;pointer-events:none';
   }
   return { el: wrap, update() {} };
