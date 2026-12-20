@@ -1987,8 +1987,8 @@ const routePart = (props, ctx) => {
  * there is one, is an annotation on the dimension line rather than the picture.
  */
 /** Units of mass: a weight is never drawn as a measured length. */
-const MASS_UNITS = /(طن|كجم|كيلو|جرام|gram|kg|ton|t\b)/i;
-const TONNES = /(طن|ton|t\b)/i;
+const MASS_UNITS = /(طن|كجم|كيلو|جرام|gram|kg|ton|t\\b)/i;
+const TONNES = /(طن|ton|t\\b)/i;
 /** How tall a person is drawn to be, in metres: the reference every viewer already has. */
 const PERSON_HEIGHT_M = 1.7;
 /** What a cubic metre of the subject weighs, where the material is known. Anything else: no comparison. */

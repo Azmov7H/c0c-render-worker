@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    '9d32e15baa2f294e', // one label, in Arabic: the provider's English label is dropped without a backslash in the engine literal
+    '657f878528cab65d', // the mass units' word boundary survives the engine literal, so 't' means tonnes again
     'f3c6c8783c30419a', // the source line sits on the stage, in the corner, on its own dark chip
     '7baa45ac56fdc759', // the photograph's source line is drawn in the corner, small
     '5e513c275d902f51', // a drawing sits on the sentence's photograph, with its source in small type
