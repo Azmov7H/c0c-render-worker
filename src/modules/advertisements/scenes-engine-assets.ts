@@ -2371,7 +2371,24 @@ const bd = el('div', 'bd', root);
   // credit line is kept in the plan for the licence record and is not drawn.
   // The source line is drawn: a real photograph carries its source in small type under it, which is
   // Ali's own rule even where the licence does not require it. Small enough not to fight the caption.
-  const cr = el('div', 'credit', content); if (cr) { cr.textContent = sc.backdrop ? sc.backdrop.credit || '' : ''; cr.style.display = sc.backdrop && sc.backdrop.credit ? 'block' : 'none'; cr.style.display = 'none'; cr.style.position = 'static'; cr.style.fontSize = Math.round(16 * (H / 720)) + 'px'; cr.style.opacity = '0.7'; cr.style.lineHeight = '1'; cr.style.marginTop = Math.round(H * 0.0306) + 'px'; cr.style.textAlign = 'right'; cr.style.maxWidth = '100%'; cr.style.direction = 'ltr'; }
+  const creditText = sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit).trim() : '';
+  const cr = el('div', 'credit', root);
+  if (cr) {
+    cr.textContent = creditText;
+    cr.style.display = creditText ? 'block' : 'none';
+    // Small and in the corner: the source line belongs to the photograph, and it must not read as
+    // a second caption. 15px at 720, right margin, above the foot of the frame.
+    cr.style.position = 'absolute';
+    cr.style.right = Math.round(26 * (W / 1280)) + 'px';
+    cr.style.bottom = Math.round(12 * (H / 720)) + 'px';
+    cr.style.fontSize = Math.round(15 * (H / 720)) + 'px';
+    cr.style.opacity = '0.72';
+    cr.style.lineHeight = '1';
+    cr.style.textAlign = 'right';
+    cr.style.maxWidth = '40%';
+    cr.style.direction = 'ltr';
+    cr.style.zIndex = '7';
+  }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
     const laneTop = chip.getBoundingClientRect().top;
