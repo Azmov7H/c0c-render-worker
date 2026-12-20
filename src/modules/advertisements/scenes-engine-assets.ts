@@ -2071,6 +2071,22 @@ C.figure = (props, ctx) => figurePart(props, ctx);
  * A diagram: the sentence drawn from primitives. Shapes with a place on a 300x100 stage, drawn large on
  * the flat ground, because the fixed components could not draw what a sentence said.
  */
+
+/**
+ * The box a shape occupies in the drawing's own 300x100 coordinates, so its label can be placed under it.
+ * Every primitive in the diagram vocabulary has a box that is decidable from its own numbers.
+ */
+const shapeBox = (sh) => {
+  if (!sh || typeof sh !== 'object') return null;
+  if (sh.shape === 'band') return [Number(sh.x) || 0, Number(sh.y) || 40, (Number(sh.x) || 0) + (Number(sh.w) || 60), (Number(sh.y) || 40) + (Number(sh.h) || 14)];
+  if (sh.shape === 'circle') { const cx = Number(sh.x) || 150, cy = Number(sh.y) || 50, r = Number(sh.size) || 14; return [cx - r, cy - r, cx + r, cy + r]; }
+  if (sh.shape === 'triangle') { const cx = Number(sh.x) || 150, cy = Number(sh.y) || 55, sz = Number(sh.size) || 40; return [cx - sz * 0.92, cy - sz, cx + sz * 0.92, cy + sz * 0.62]; }
+  if (sh.shape === 'wave') { const x = Number(sh.x) || 10, y = Number(sh.y) || 55, w = Number(sh.w) || 280, amp = Number(sh.amp) || 10; return [x, y - amp, x + w, y + amp]; }
+  const point = (q) => (Array.isArray(q) ? { x: Number(q[0]) || 0, y: Number(q[1]) || 0 } : { x: 0, y: 0 });
+  if (sh.shape === 'line' || sh.shape === 'beam' || sh.shape === 'arrow') { const a = point(sh.from), b = point(sh.to); return [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)]; }
+  if (sh.shape === 'fan') { const a = point(sh.from); const ends = Array.isArray(sh.to) ? (Array.isArray(sh.to[0]) ? sh.to : [sh.to]) : []; const pts = ends.map(point); return [Math.min(a.x, ...pts.map((p) => p.x)), Math.min(a.y, ...pts.map((p) => p.y)), Math.max(a.x, ...pts.map((p) => p.x)), Math.max(a.y, ...pts.map((p) => p.y))]; }
+  return null;
+};
 C.diagram = (props, ctx) => {
   const wrap = el('div', 'brd', null);
   const frame = el('div', 'brd-map', wrap);
@@ -2136,6 +2152,24 @@ C.diagram = (props, ctx) => {
   // the band where the reviewer scanning for text found nothing at all. It hangs on the scene root now, at
   // the foot of the content box - above the band by construction, and outside the union scale, so 21px
   // stays 21px whatever the drawing does.
+  // Each shape can carry its own label, and it is placed from that shape's own box rather than from the
+  // centre of the drawing: two blocks with one label naming both is the same failure as a rectangle
+  // labelled "شبكة", because the viewer cannot tell which part is which. The label divs are moved to the
+  // stage with the drawing's own label (see the scene map) so the union scale cannot resize them, and
+  // their position is worked out after layout, when the svg's box is known.
+  shapes.forEach((sh, index) => {
+    if (typeof sh.label !== 'string' || !sh.label.trim()) return;
+    const words = String(sh.label).trim().split(/\s+/).slice(0, 4).join(' ');
+    const box = shapeBox(sh);
+    if (!box) return;
+    const elLabel = el('div', 'brd-elabel', frame);
+    elLabel.textContent = words;
+    elLabel.dataset.vb = box.join(',');
+    elLabel.dataset.shape = String(index);
+    elLabel.style.cssText = 'position:absolute;left:0;right:0;bottom:0;text-align:center;color:rgba(255,255,255,0.92);'
+      + 'font-family:var(--font-display);font-size:' + Math.round(21 * (W / 1280)) + 'px;font-weight:500;line-height:1.2;'
+      + 'z-index:3;pointer-events:none';
+  });
   if (typeof props.label === 'string' && props.label.trim()) {
     const words = String(props.label).trim().split(/\s+/).slice(0, 4).join(' ');
     const host = (ctx && ctx.root) || wrap;
@@ -2320,6 +2354,17 @@ const bd = el('div', 'bd', root);
   // nothing on the screen. On the stage, above the band, it keeps the frame's own 21px and its full
   // contrast, and it still appears and disappears with its scene.
   const labelEl = sceneEl.querySelector('.brd-label');
+  const elLabels = [...sceneEl.querySelectorAll('.brd-elabel')];
+  if (elLabels.length) {
+    elLabels.forEach((node) => {
+      node.style.zIndex = '7';
+      node.style.display = 'none';
+      node.style.left = '0';
+      node.style.right = '0';
+      node.style.bottom = '0';
+      root.appendChild(node);
+    });
+  }
   if (labelEl) {
     labelEl.style.left = '0'; labelEl.style.right = '0';
     labelEl.style.bottom = (SCENE_BOTTOM + Math.round(H * 0.02)) + 'px';
@@ -2327,7 +2372,7 @@ const bd = el('div', 'bd', root);
     labelEl.style.display = 'none';
     root.appendChild(labelEl);
   }
-  return { sc, sceneEl, content, bd, cr, chip, shade, clip, labelEl, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
+  return { sc, sceneEl, content, bd, cr, chip, shade, clip, labelEl, elLabels, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;
@@ -2364,7 +2409,7 @@ function seek(t) {
       // instrument - per scene, the union it measured and the scale it reached, whether or not it grew.
       const run = () => requestAnimationFrame(() => requestAnimationFrame(() => growToUnion(s)));
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(run); else run();
-    } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.labelEl) s.labelEl.style.display = on ? 'block' : 'none'; if (s.hasBd && !on) s.bd.style.display = 'none';
+    } if (s.cr) s.cr.style.display = on ? 'block' : 'none'; if (s.chip) s.chip.style.display = on ? 'block' : 'none'; if (s.labelEl) s.labelEl.style.display = on ? 'block' : 'none'; if (s.elLabels) s.elLabels.forEach((n) => { n.style.display = on ? 'block' : 'none'; }); if (s.hasBd && !on) s.bd.style.display = 'none';
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
@@ -2678,6 +2723,40 @@ function fitScene(s) {
  * off the same rectangles the check uses, so the next pass sees what the last one did. The scene is
  * centred in the space above the caption because the content box already is.
  */
+/**
+ * Puts each element's label under its own shape. The label divs live on the stage so the union scale
+ * cannot resize them, which means their position has to be computed from the shape's own box once the
+ * svg has a size: the viewBox is 300x100 with meet, so a point in the drawing maps to
+ * offset + point * min(w/300, h/100), and the label sits centred under the shape's bottom edge.
+ */
+function placeElementLabels(s) {
+  if (!s.elLabels || !s.elLabels.length) return;
+  const svg = s.sceneEl ? s.sceneEl.querySelector('svg') : null;
+  const stage = document.getElementById('stage');
+  if (!svg || !stage) return;
+  const v = svg.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  if (!v.width || !v.height) return;
+  const scale = Math.min(v.width / 300, v.height / 100);
+  const ox = v.left + (v.width - 300 * scale) / 2;
+  const oy = v.top + (v.height - 100 * scale) / 2;
+  s.elLabels.forEach((node) => {
+    const box = String(node.dataset.vb || '').split(',').map(Number);
+    if (box.length !== 4 || box.some((n) => !Number.isFinite(n))) return;
+    const cx = ox + ((box[0] + box[2]) / 2) * scale;
+    const bottom = oy + box[3] * scale;
+    // Under the shape, not on it: the div is anchored by its top edge, four pixels below the shape's
+    // bottom. Anchoring by the bottom edge put the words inside the block they name, which reads as a
+    // label printed on the shape rather than a name under it.
+    node.style.left = Math.round(cx - st.left) + 'px';
+    node.style.right = 'auto';
+    node.style.width = 'auto';
+    node.style.whiteSpace = 'nowrap';
+    node.style.transform = 'translateX(-50%)';
+    node.style.bottom = 'auto';
+    node.style.top = Math.round(bottom - st.top + 4) + 'px';
+  });
+}
+
 function growToUnion(s) {
   const root = s.sceneEl;
   if (!root) return;
@@ -2825,6 +2904,7 @@ function growToUnion(s) {
     if (!rec.insideRegion || touchesEdge || clipped) console.warn('drawbox ' + JSON.stringify(rec));
   }
   root.style.transform = savedRootTransform;
+  placeElementLabels(s);
 }
 
 function fitAll() {
