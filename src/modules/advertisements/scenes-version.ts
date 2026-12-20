@@ -13,18 +13,19 @@
  *
  * When you change any file in SCENES_ENGINE_FILES, run the test, take the digest it prints for the
  * other repository, and bump the constant in both.
- *
- * Deploy order matters and it is the API that goes first. A worker carrying a new digest
- * refuses a job the API stamped with the old one (SCENES_VERSION_MISMATCH, not retryable), so
- * carrying the engine to the worker before this repository is live stops every render. Bump
- * here, deploy here, confirm the health build, and only then carry it to the worker.
  */
+
 /**
  * Every version this engine has shipped, newest first.
  *
- * A bump means adding the new digest at the top; nothing is removed. The worker reads the entry
- * under the head as the one version it may still accept from a job queued a release behind, so the
- * history has to be the real one rather than a string typed in beside the constant.
+ * The version was a bare constant and so was the one it accepted before it, which meant the
+ * "previous" the worker tolerates could be any string a person typed: a stale one would let a job
+ * from a genuinely different engine draw a different video, and a wrong one would kill in-flight
+ * renders that were fine. Keeping the history in one list makes the previous version the entry
+ * that was actually the head before this release, and the digest test below pins the head to the
+ * files on disk, so the list cannot silently drift from the engine it describes.
+ *
+ * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
     '9ab82e447f24367a', // the source line sits above the caption band's fade, where a credit is a credit and not a smudge
@@ -37,10 +38,10 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
     'cc29b90454f3fe48', // each diagram element carries its own label, placed under its own shape from the shape's box
     'aad53620d523c384', // the drawing is fitted to the stage above the caption band and the label hangs on the stage, above the band's fade, at the spec's 21px
     'f94d498a656492ac', // the diagram's label is set in frame pixels - 21px, weight 500, white at 0.92, 17:1 on the ground - and the drawing surface is recorded against the stage
-    '83883679b2292241', // the diagram's label is drawn inside its own view box, so it is on the frame rather than clipped beside it
-    'ba03897415b3f2c3', // a diagram names itself on the frame: the rule that draws the shape emits the label
-    '6b0ff14864912807', // the union measures the marks rather than their containers and allows a hairline slack, so a drawn subject is no longer shrunk to three quarters of its layout for a few pixels of overflow
-    '784d1f9f64177275', // the drawing frame keeps its 3:1 aspect on the content centre and every drawn scene records its art against the safe area; the ground band stays as it was
+    'ba03897415b3f2c3', // a diagram names itself on the frame: the rule that draws the shape emits its label
+    '6b0ff14864912807', // the union measures the marks and allows a hairline slack; the drawing frame keeps the art's 3:1 aspect on the content centre
+    '784d1f9f64177275', // the drawing frame keeps the art's 3:1 aspect on the content centre; drawn art measured against the safe area; the ground band unchanged
+    'a6e0557cc45cf0a3', // the drawing frame keeps the art's 3:1 aspect on the content centre; the ground runs past the frame; drawn art measured against the safe area
     'b6bf32ebda4490ea', // the band finishes a clause across a kept cut; figure parts clamped into the frame
     'b436984b9117e4a4', // engine carried from bake
     'b1637db4c9ded5c3', // engine carried from bake
@@ -66,6 +67,8 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
     '81ac14334a0a53c9', // figure geometry is clamped where a plan is validated
     '9f8b06f001750260', // figure geometry is clamped before a stored plan is validated
     '274e830301226a58', // one query per scene: a photograph under every scene, the drawing kept on it
+    '42a5aa847e9c83d8', // a board prints the digits its scene's caption writes, not its own numerals
+    '0b76d4238da6b811', // the unit is drawn as the caption draws it, and no photograph is used twice
     '68a5f8190bf13b71', // one photograph per scene: a repeated image query is given its own search
     '408615de349ee3c4', // the number row and its unit size from their own text, so a unit cannot overflow its box
     '0d962e4a5d142a13', // the number carries its own ground, and a scene draws at most one number board
@@ -158,6 +161,8 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
 
 export const SCENES_ENGINE_VERSION: string = SCENES_ENGINE_VERSION_HISTORY[0];
 
+
+
 /** The files the digest covers, in the order it covers them. */
 export const SCENES_ENGINE_FILES = [
     'identity.ts',
@@ -180,11 +185,25 @@ export const SCENES_ENGINE_FILES = [
 ] as const;
 
 /**
- * The fields every scenes job carries, written once. The worker refuses a job queued on a different
- * copy of the scenes engine, so the version has to ride on every job, and the chunk spec spreads
- * this same object into each chunk rather than rebuilding it per path.
+ * A render job carries the scenes engine version the API queued it with. A worker whose copy of the
+ * engine is a different version would draw a different video for the same plan, which is how the
+ * newspaper filler and the empty notification survived a fix that had already merged. So the worker
+ * refuses the job and says both versions: the person reading it at eleven at night is one of us.
+ *
+ * Absent means the job was queued before the field existed; it is drawn as before rather than
+ * failed, because a guard that breaks in-flight renders is worse than the drift it prevents.
  */
-export const scenesJobFields = <I>(identity: I): { identity: I; scenesVersion: string } => ({
-    identity,
-    scenesVersion: SCENES_ENGINE_VERSION,
-});
+/**
+ * Any version but the head is refused.
+ *
+ * This used to accept one version back, to cover the minutes when the two repositories deploy apart.
+ * That tolerance was the hole: a worker one version ahead of the API is exactly a film drawn
+ * differently, which is the case this guard exists for, and it went through a green gate twice in one
+ * day. The lag it was covering is fixed by deploying the API first and the worker second, so the
+ * worker can never be the one ahead, and a mismatch is now always a real drift.
+ */
+export const scenesVersionMismatch = (jobScenesVersion?: string): string | null => {
+    if (!jobScenesVersion) return null;
+    if (jobScenesVersion === SCENES_ENGINE_VERSION) return null;
+    return `This job was queued for scenes engine ${jobScenesVersion} and this worker draws ${SCENES_ENGINE_VERSION}. Bring the two repositories back into line, then queue the render again.`;
+};
