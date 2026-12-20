@@ -2384,6 +2384,8 @@ const bd = el('div', 'bd', root);
       .replace(/[\\p{Cc}]+/gu, ' ')
       .replace(/ +/g, ' ')
       .trim()
+      // The provider's own label is English, and the line is Arabic now: one label, not two.
+      .replace(/^(?:illustrative|stock|source|file)\s+photo\s*:\s*/i, '')
       .slice(0, Math.max(0, 64 - creditLabel.length));
   // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
   // in this layout, so an absolute line inside it landed on a box that is not the frame and never
