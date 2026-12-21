@@ -1430,7 +1430,9 @@ const boardQuantity = (props, ctx) => {
     // "نانومتر" and nothing to measure. Sharing one opacity fixed the half-drawn frame and left an
     // empty one, which is worse: there was nothing at all to read while the voice was still talking
     // about something else. One cue, one entrance, and the board leaves with its scene.
-    const g = eOut(bramp(u, t, 0.45));
+    // The board lands on its number's word rather than after it: the same 0.45-second entrance starting
+    // at the cue put the figure on the frame a third of a second behind the voice.
+    const g = eOut(bramp(u, t - 0.2, 0.3));
     wrap.style.opacity = g;
     num.style.opacity = 1;
     // The digits the scene's caption writes, when the plan carries them: a board that printed
@@ -2247,13 +2249,18 @@ C.diagram = (props, ctx) => {
       const at = Number(ctx.T(index));
       if (isFinite(at) && at >= 0) cue = at;
     }
-    return Math.max(0.05, Math.min(cue, Math.max(0.1, (Number(dur) || 0) * 0.7)));
+    // Measured on the film: a part cued on a word reached the frame 0.14 to 0.42 seconds after it, because
+    // its ramp began at the cue and ran 0.45s. Ali's note is "only sync is left"; the drawing arriving
+    // after the word that names it is the largest of the measured offsets, so the ramp starts a fifth of
+    // a second before the word and is shorter: the part is there as the word is said, not after it.
+    const lead = Math.min(0.2, Math.max(0, cue - 0.02));
+    return Math.max(0.02, Math.min(cue - lead, Math.max(0.1, (Number(dur) || 0) * 0.7)));
   };
   return {
     el: wrap,
     update(u, dur) {
       svgParts.forEach((part, index) => {
-        const p = ramp(u, partCue(index, dur), 0.45);
+        const p = ramp(u, partCue(index, dur), 0.3);
         part.node.style.opacity = p <= 0 ? '0' : String(p);
         part.node.setAttribute('transform', 'translate(' + (travel * 6 * (1 - p)).toFixed(2) + ' 0)');
         if (part.kind === 'band' && part.w > 0) {
@@ -2264,7 +2271,7 @@ C.diagram = (props, ctx) => {
       shapeLabels.forEach((node) => {
         const index = Number(node.dataset.shape || '-1');
         if (index < 0) return;
-        const p = ramp(u, partCue(index, dur), 0.45);
+        const p = ramp(u, partCue(index, dur), 0.3);
         node.style.opacity = p <= 0 ? '0' : String(p);
       });
     },
