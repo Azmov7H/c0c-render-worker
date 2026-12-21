@@ -2225,7 +2225,46 @@ C.diagram = (props, ctx) => {
       + 'font-family:var(--font-display);font-size:' + Math.round(28 * (W / 1280)) + 'px;font-weight:700;line-height:1.2;'
       + 'z-index:3;pointer-events:none';
   }
-  return { el: wrap, update() {} };
+  // A drawing that appears whole on frame one and then sits still is a slide, not animation: Ali, 22 Dec,
+  // "the animation still shows up as images, not as video animation". Each part arrives on the word it
+  // belongs to - ctx.T(i) is when the narration reaches word i - travelling a short way in the reading
+  // direction as it fades in, and a band growing from its own edge rather than blinking on. Parts past
+  // the sentence's last word land with it, and nothing waits past seven tenths of the scene: the rest is
+  // the drawing being read, not the drawing still arriving.
+  const svgParts = Array.from(svg.children).map((node, index) => {
+    const source = mirrored[index] || {};
+    return { node: node, kind: String(source.shape || ''), w: Number(source.w) || 0 };
+  });
+  const shapeLabels = Array.from(frame.querySelectorAll('.brd-elabel'));
+  const travel = PLAN.direction === 'rtl' ? 1 : -1;
+  const partCue = (index, dur) => {
+    let cue = 0.1 + index * 0.3;
+    if (ctx && typeof ctx.T === 'function') {
+      const at = Number(ctx.T(index));
+      if (isFinite(at) && at >= 0) cue = at;
+    }
+    return Math.max(0.05, Math.min(cue, Math.max(0.1, (Number(dur) || 0) * 0.7)));
+  };
+  return {
+    el: wrap,
+    update(u, dur) {
+      svgParts.forEach((part, index) => {
+        const p = ramp(u, partCue(index, dur), 0.45);
+        part.node.style.opacity = p <= 0 ? '0' : String(p);
+        part.node.setAttribute('transform', 'translate(' + (travel * 6 * (1 - p)).toFixed(2) + ' 0)');
+        if (part.kind === 'band' && part.w > 0) {
+          part.node.setAttribute('width', (part.w * (0.25 + 0.75 * p)).toFixed(2));
+        }
+      });
+      // A shape's own word arrives with the shape it names.
+      shapeLabels.forEach((node) => {
+        const index = Number(node.dataset.shape || '-1');
+        if (index < 0) return;
+        const p = ramp(u, partCue(index, dur), 0.45);
+        node.style.opacity = p <= 0 ? '0' : String(p);
+      });
+    },
+  };
 };
 
 
