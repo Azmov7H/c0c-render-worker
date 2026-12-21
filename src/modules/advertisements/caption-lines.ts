@@ -165,6 +165,29 @@ export const captionLines = (
         lines.push(list.slice(i, cut + 1));
         i = cut + 1;
     }
+    // No line of one word. A lone word is a flash, not a caption: the voice pauses before "الأزرق",
+    // the colour goes into a line of its own, and it lands a tenth of a second before the cut - so
+    // the caption reads as a sentence that stops on a preposition, and the one word the sentence is
+    // about is never on screen long enough to read. A one-word line borrows from a neighbour that
+    // can spare a word, so "باللون" and "الأزرق" are shown together from the earlier of the two.
+    for (let pass = 0; pass < lines.length; pass += 1) {
+        let moved = false;
+        for (let l = 0; l < lines.length; l += 1) {
+            if (lines[l].length !== 1) continue;
+            const prev = l > 0 ? lines[l - 1] : null;
+            const next = l + 1 < lines.length ? lines[l + 1] : null;
+            if (prev && prev.length >= 3) {
+                const word = prev.pop();
+                if (word) lines[l] = [word].concat(lines[l]);
+                moved = true;
+            } else if (next && next.length >= 3) {
+                const word = next.shift();
+                if (word) lines[l] = lines[l].concat([word]);
+                moved = true;
+            }
+        }
+        if (!moved) break;
+    }
     return lines;
 };
 

@@ -2591,9 +2591,20 @@ function seek(t) {
     // is a pause in the voice now, from captionLines, the same rule the motion engine ends a line
     // on. The character budget only decides how far a line may reach, never where it ends.
     const groups = captionLines(capWords.map((w) => ({ text: w[0], start: w[1], end: w[2] })));
+    // The last line is led: it arrives CAP_LEAD before its first word is spoken, so the sentence is
+    // legible before the cut instead of completing a tenth of a second before the picture changes.
+    // Only the choice of which line is showing moves; the accent stays on the word being spoken and
+    // no word moves against the voice.
+    const CAP_LEAD = 0.2;
+    let wiLine = wi;
+    if (wi >= 0 && wi < relWords.length - 1) {
+      const uLead = u + CAP_LEAD;
+      let k = relWords.findIndex((w) => uLead >= w[1] && uLead < w[2]);
+      if (k > wi) wiLine = k;
+    }
     let start = 0, count = relWords.length, seen = 0, prevStart = -1, prevCount = 0;
     for (let g = 0; g < groups.length; g += 1) {
-      if (wi < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
+      if (wiLine < seen + groups[g].length) { start = seen; count = groups[g].length; break; }
       prevStart = seen; prevCount = groups[g].length;
       seen += groups[g].length;
     }
@@ -2610,6 +2621,15 @@ function seek(t) {
       window.__CAPFIT__.push(Object.assign({ scene: active.idx, text: capWords.slice(s0, s0 + n0).map((w) => w[0]).join(' ') }, fit));
       return fit;
     };
+    // The whole sentence, on one line, when the band takes it at the caption's own size. A viewer
+    // reads a sentence, not a line: the last line arriving alone before the cut is a fragment even
+    // when it carries the word the sentence is about. A line that has to wrap or shrink to fit is
+    // not one line, so the probe decides, at the band's own size, and the sentence breaks as before
+    // when it will not fit.
+    if (groups.length > 1) {
+      const probe = drawRange(0, relWords.length);
+      if (captionMergedLineFits(probe, CAP_FS)) { start = 0; count = relWords.length; }
+    }
     caps.style.opacity = 1;
     let key = active.idx + ':' + start + ':' + count;
     if (key !== capKey) {
