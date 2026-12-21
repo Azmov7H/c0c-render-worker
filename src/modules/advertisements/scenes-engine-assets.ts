@@ -402,7 +402,13 @@ const topicWords = wordsOf(PLAN.topic);
 const markWords = wordsOf(channelMark ? channelMark.textContent : '');
 // The mark is cut to its first words, so a long title arrives as the start of the title: a mark that
 // is a prefix of the title is the same duplicate, shortened.
-if (channelMark && markWords && (topicWords === markWords || topicWords.indexOf(markWords + ' ') === 0)) { channelMark.remove(); channelMark = null; }
+// Only while the title is actually drawn. The header was removed - the film has no title band - and
+// this rule kept running: on a film whose mark and title are the same words it deleted the only
+// channel identity on the frame, to avoid a duplicate that was no longer there. The intent is still
+// right, so the rule asks whether the title reached the frame instead of being deleted, and it will
+// work again the day a title comes back.
+const titleDrawn = !!(head && head.parentNode);
+if (titleDrawn && channelMark && markWords && (topicWords === markWords || topicWords.indexOf(markWords + ' ') === 0)) { channelMark.remove(); channelMark = null; }
 head.style.cssText = 'gap:12px;height:auto;min-height:34px';
 // The title and the chip belong to the film, not to every frame: they show on the first scene and clear.
 // The channel mark shows once, on the last. Nothing else is chrome, so nothing else has to be read.
