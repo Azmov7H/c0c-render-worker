@@ -248,7 +248,10 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .bfill{height:100%;border-radius:12px;background:var(--accent-text)}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
 .bval{margin-top:10px;font-size:30px;font-weight:800;display:flex;gap:.35em;align-items:baseline}
 .bval-num{direction:ltr;unicode-bidi:isolate}
-.bval-unit{direction:rtl;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
+.bval-unit{direction:rtl;unicode-bidi:isolate}
+.cnt{display:inline-flex;gap:.28em;align-items:baseline}
+.cnt-num{direction:ltr;unicode-bidi:isolate}
+.cnt-unit{direction:rtl;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
 /* stat, error, flow, compare, list */
 .statcard{text-align:center;opacity:0;padding:44px 10px;border:2px solid var(--line);border-radius:20px;background:var(--surface)}
 .statcard .v{font-size:104px;font-weight:800;line-height:1.1}.statcard .l{font-size:30px;color:var(--muted);margin-top:6px}
@@ -602,6 +605,9 @@ C.table = (props, ctx) => {
   [0, 1, 2].forEach(() => el('i', '', bar));
   const ttl = el('b', 'mono', bar); ttl.textContent = props.title;
   const cnt = el('span', 'mono cnt', bar);
+  // The count is a number and a word, and they read in different directions: the digits left to right,
+  // the word in the film's own. One ltr run put the Arabic word on the right of its digits.
+  const cntNum = el('span', 'cnt-num', cnt); const cntUnit = el('span', 'cnt-unit', cnt);
   const rowsBox = el('div', 'rows mono', panel);
   const N = 8; const rows = [];
   for (let i = 0; i < N; i++) { const r = el('div', 'row', rowsBox); rows.push({ r, a: el('span', 'c1', r), b: el('span', 'c2', r), c: el('span', 'c3', r) }); }
@@ -611,7 +617,7 @@ C.table = (props, ctx) => {
   const tEnter = ctx.T(props.enterAt), s0 = ctx.T(props.scanFrom), s1 = ctx.T(props.scanTo);
   return { el: panel, update(u, dur) {
     const pe = ramp(u, tEnter - 0.1, 0.5); setIn(panel, pe, 40);
-    const count = props.total * eOut(ramp(u, tEnter, 1.0)); cnt.textContent = fmt(count) + (PLAN.language === 'ar' ? ' صف' : ' rows');
+    const count = props.total * eOut(ramp(u, tEnter, 1.0)); cntNum.textContent = fmt(count); cntUnit.textContent = PLAN.language === 'ar' ? 'صف' : 'rows';
     const scan = ramp(u, s0, s1 - s0); const cur = Math.max(1, Math.floor(1 + scan * (props.total - 1)));
     rows.forEach((o, i) => { const id = cur + i - 2; const live = u >= s0; const hot = i === 2 && live;
       const shown = live ? Math.max(1, id) : i + 1;
@@ -2248,7 +2254,11 @@ const bd = el('div', 'bd', root);
   // lines weighed; the plate is the ground the marks stand on, and a drawn scene takes the deeper
   // grade so the ink and the accent stay the brightest things in the frame.
   const DRAWN_PHOTO_GRADE = 0.82;
-  if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = drawsScene ? DRAWN_PHOTO_GRADE : photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
+  // A photograph graded until it reads as a black frame is not a photograph on screen. The plate's own
+  // mean luminance is measured once it loads, and the grade is lifted until the graded picture clears
+  // this floor - a floor, not a lift to daylight, so the marks drawn over it keep their contrast.
+  const PHOTO_FLOOR = 0.1;
+  if (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) { const plate = window.__IMAGES__[sc.backdrop.query]; const grade = drawsScene ? DRAWN_PHOTO_GRADE : photoGradeFor(); bd.style.backgroundImage = \`url(\${plate})\`; bd.dataset.dim = String(grade); (function (element, src, gradeValue) { try { var probe = new Image(); probe.crossOrigin = 'anonymous'; probe.onload = function () { try { var canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 18; var cx = canvas.getContext('2d'); cx.drawImage(probe, 0, 0, 32, 18); var data = cx.getImageData(0, 0, 32, 18).data; var sum = 0; for (var i = 0; i < data.length; i += 4) { sum += Math.pow((0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255, 2.2); } var mean = Math.pow(sum / (data.length / 4), 1 / 2.2); var graded = mean * (1 - gradeValue); if (graded > 0.001 && graded < PHOTO_FLOOR) { var lift = Math.min(2.5, PHOTO_FLOOR / graded); element.style.filter = 'saturate(.62) brightness(' + lift.toFixed(2) + ')'; } } catch (e) { } }; probe.src = src; } catch (e) { } })(bd, plate, grade); shade = el('div', 'shade', bd); shade.style.opacity = String(grade); if (sc.backdrop.clipUrl) { clip = document.createElement('video'); clip.muted = true; clip.playsInline = true; clip.preload = 'auto'; clip.setAttribute('muted', ''); clip.src = sc.backdrop.clipUrl; clip.className = 'clip'; bd.insertBefore(clip, shade); } } else bd.style.display = 'none';
   const sceneEl = el('div', 'scene', root);
   // Keep the scene's natural component sizes. A tight lane must scale the whole
   // column, not let flexbox shrink a board's bar or ornament all the way to zero.
@@ -2402,8 +2412,11 @@ const bd = el('div', 'bd', root);
   // in this layout, so an absolute line inside it landed on a box that is not the frame and never
   // showed. It sits under the caption band's z-order and carries its own contrast, because a white
   // line on a bright sky is invisible: a dark chip behind it, like the caption's own plate.
+  // No name, no node. The emptiness test used to set display:none on a node that the per-frame scene
+  // toggle then set back to block, so an empty credit still drew its 0.62 black chip on every
+  // photograph that had no credit: a dark pill, measured at 18x8px against a bright sky.
   const creditHost = document.getElementById('stage') || root;
-  const cr = el('div', 'credit', creditHost);
+  const cr = creditText ? el('div', 'credit', creditHost) : null;
   if (cr) {
     cr.textContent = creditText;
     cr.style.display = creditText ? 'block' : 'none';
