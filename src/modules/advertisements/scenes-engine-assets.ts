@@ -1410,12 +1410,16 @@ const boardQuantity = (props, ctx) => {
   // noun and the bar that gives it scale.
   const num = el('div', 'brd-num', wrap);
   const val = el('span', 'brd-val', num);
-  const unit = el('span', 'brd-unit', num); unit.textContent = props.unit || '';
-  // The noun and the unit are the same word when nothing named the thing, and the board used to
-  // print "1,650 ميجاوات" over the label "ميجاوات": one fact said twice, and the second one looks
-  // like a caption the reader has to reconcile with the figure.
-  const repeated = String(props.noun || '') === String(props.unit || '');
-  const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = repeated ? '' : props.noun;
+  // A quantity is a number and the measure it is counted in. A plan may name that measure in its unit
+  // field or in its noun field; s8's board carried noun "نانومتر" and no unit at all, so the number drew with an
+  // empty slot beside it and the ink gate refused the whole film - "the board drew no ink where its
+  // unit goes". The measure is drawn wherever the plan put it, and the label is dropped rather than
+  // repeating it: the board used to print "1,650 ميجاوات" over the label "ميجاوات".
+  const unitText = String(props.unit || props.noun || '').trim();
+  const nounText = String(props.noun || '').trim();
+  const unit = el('span', 'brd-unit', num); unit.textContent = unitText;
+  const repeated = !nounText || nounText === unitText;
+  const noun = el('div', 'brd-lab brd-name', wrap); noun.textContent = repeated ? '' : nounText;
   // No bar. A horizontal track with a partial fill under a number is a progress indicator, whatever it
   // is meant to be: a quantity is carried by the number's size and position, not by a fill.
   const t = ctx.T(props.at);
