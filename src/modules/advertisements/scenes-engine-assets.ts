@@ -246,7 +246,9 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .blab{font-size:26px;font-weight:700;margin-bottom:10px}
 .btrack{height:38px;background:var(--line);border-radius:12px;overflow:hidden;direction:inherit}
 .bfill{height:100%;border-radius:12px;background:var(--accent-text)}.bfill.bad{background:var(--bad)}.bfill.good{background:var(--pos)}
-.bval{margin-top:10px;font-size:30px;font-weight:800;direction:ltr;text-align:right;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
+.bval{margin-top:10px;font-size:30px;font-weight:800;display:flex;gap:.35em;align-items:baseline}
+.bval-num{direction:ltr;unicode-bidi:isolate}
+.bval-unit{direction:rtl;unicode-bidi:isolate}.bval.bad{color:var(--bad-text)}.bval.good{color:var(--pos-text)}
 /* stat, error, flow, compare, list */
 .statcard{text-align:center;opacity:0;padding:44px 10px;border:2px solid var(--line);border-radius:20px;background:var(--surface)}
 .statcard .v{font-size:104px;font-weight:800;line-height:1.1}.statcard .l{font-size:30px;color:var(--muted);margin-top:6px}
@@ -609,13 +611,13 @@ C.table = (props, ctx) => {
   const tEnter = ctx.T(props.enterAt), s0 = ctx.T(props.scanFrom), s1 = ctx.T(props.scanTo);
   return { el: panel, update(u, dur) {
     const pe = ramp(u, tEnter - 0.1, 0.5); setIn(panel, pe, 40);
-    const count = props.total * eOut(ramp(u, tEnter, 1.0)); cnt.textContent = fmt(count) + ' rows';
+    const count = props.total * eOut(ramp(u, tEnter, 1.0)); cnt.textContent = fmt(count) + (PLAN.language === 'ar' ? ' صف' : ' rows');
     const scan = ramp(u, s0, s1 - s0); const cur = Math.max(1, Math.floor(1 + scan * (props.total - 1)));
     rows.forEach((o, i) => { const id = cur + i - 2; const live = u >= s0; const hot = i === 2 && live;
       const shown = live ? Math.max(1, id) : i + 1;
       o.a.textContent = fmt(shown); const h = hash(shown); o.b.textContent = NAMES[h % NAMES.length]; o.c.textContent = NAMES[h % NAMES.length] + (h % 997) + '@mail.com';
       o.r.className = 'row' + (hot ? ' hot' : ''); });
-    status.textContent = u >= s0 ? \`scanning row \${fmt(cur)} / \${fmt(props.total)}\` : '';
+    status.textContent = u >= s0 ? (PLAN.language === 'ar' ? \`فحص الصف \${fmt(cur)} / \${fmt(props.total)}\` : \`scanning row \${fmt(cur)} / \${fmt(props.total)}\`) : '';
     
     const ps = ramp(u, s1 + 0.05, 0.35); stat.style.opacity = ps; stat.style.transform = \`scale(\${0.85 + 0.15 * eBack(ps)}) translateX(\${Math.sin(ps * 22) * (1 - ps) * 8}px)\`;
   } };
@@ -683,7 +685,7 @@ C.code = (props, ctx) => {
 C.bars = (props, ctx) => {
   const box = el('div', 'bars', null); const g = ctx.T(props.growAt);
   const rows = props.rows.map((r, i) => { const row = el('div', 'brow', box); const lab = el('div', 'blab', row); lab.textContent = r.label;
-    const track = el('div', 'btrack', row); const fill = el('div', 'bfill' + (r.tone ? ' ' + r.tone : ''), track); const val = el('div', 'bval mono' + (r.tone ? ' ' + r.tone : ''), row); return { r, row, fill, val }; });
+    const track = el('div', 'btrack', row); const fill = el('div', 'bfill' + (r.tone ? ' ' + r.tone : ''), track); const val = el('div', 'bval mono' + (r.tone ? ' ' + r.tone : ''), row); const valNum = el('span', 'bval-num', val); const valUnit = el('span', 'bval-unit', val); return { r, row, fill, val, valNum, valUnit }; });
   const max = Math.max(...props.rows.map((r) => r.value));
   return { el: box, update(u) { rows.forEach((o, i) => { // The rows are on screen within a third of a second; only the growth waits for its word, so the\n    // first thing the eye meets in this scene is never a near-black frame.\n    const pe = ramp(u, Math.min(g - 0.4, 0.05) + i * 0.1, 0.3); setIn(o.row, pe, 24);
     const p = eOut(ramp(u, g + 0.2 + i * 0.5, 0.9)); const frac = Math.max(o.r.value / max, 0.012);
@@ -691,7 +693,12 @@ C.bars = (props, ctx) => {
     o.fill.style.width = (frac * 100 * p * over) + '%';
     // Same rule as the single figure: the row's number is its number from the moment it appears, and
     // only the bar grows. A value scaled by the animation shows figures nobody said.
-    o.val.textContent = (o.r.value < 1 ? o.r.value.toFixed(2) : fmt(o.r.value)) + ' ' + o.r.unit; }); } };
+    // The digits read left to right in either language and the unit is its own run in the film's
+    // direction: one node pinned to ltr put an Arabic unit on the wrong side of its number, and an
+    // absent unit used to draw the word "undefined" under the bar.
+    o.valNum.textContent = o.r.value < 1 ? o.r.value.toFixed(2) : fmt(o.r.value);
+    o.valUnit.textContent = o.r.unit ? String(o.r.unit) : '';
+    o.valUnit.style.display = o.r.unit ? 'inline-block' : 'none'; }); } };
 };
 
 
@@ -2378,8 +2385,8 @@ const bd = el('div', 'bd', root);
   // The label is Arabic because the film is, and the photographer and the provider stay in Latin
   // because a name is a name: the prefix is the only part that is translated, and it is counted in
   // the cap so the whole line still fits the box.
-  const creditLabel = '\u0635\u0648\u0631\u0629 \u062a\u0648\u0636\u064a\u062d\u064a\u0629: ';
-  const creditText = creditLabel + (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
+  const creditLabel = PLAN.language === 'ar' ? '\u0635\u0648\u0631\u0629 \u062a\u0648\u0636\u064a\u062d\u064a\u0629: ' : 'Illustrative photo: ';
+  const creditName = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
       .replace(/<[^>]*>/g, ' ')
       .replace(/[\\p{Cc}]+/gu, ' ')
       .replace(/ +/g, ' ')
@@ -2387,6 +2394,10 @@ const bd = el('div', 'bd', root);
       // The provider's own label is English, and the line is Arabic now: one label, not two.
       .replace(/^(?:illustrative|stock|source|file) photo:[ ]*/i, '')
       .slice(0, Math.max(0, 64 - creditLabel.length));
+  // The label goes on only when a name sits under it. Built the other way round the string was never
+  // empty, so the emptiness test below could never fire and every scene in the film drew a chip
+  // reading "صورة توضيحية:" with a dangling colon, photograph or not.
+  const creditText = creditName ? creditLabel + creditName : '';
   // The source line goes on the stage, not on the scene root: the root is not a positioned ancestor
   // in this layout, so an absolute line inside it landed on a box that is not the frame and never
   // showed. It sits under the caption band's z-order and carries its own contrast, because a white
@@ -2408,7 +2419,7 @@ const bd = el('div', 'bd', root);
     cr.style.opacity = '0.82';
     cr.style.textAlign = 'right';
     cr.style.maxWidth = '42%';
-    cr.style.direction = 'ltr';
+    cr.style.direction = PLAN.language === 'ar' ? 'rtl' : 'ltr';
     cr.style.whiteSpace = 'nowrap';
     cr.style.overflow = 'hidden';
     cr.style.textOverflow = 'ellipsis';

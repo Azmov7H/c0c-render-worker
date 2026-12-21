@@ -177,7 +177,7 @@ export const resolveQueries = async (
     let rejected = 0;
     const outcomes: string[] = [];
     // What one search means: a photograph this film can use, or why it cannot.
-    const attempt = async (text: string): Promise<{ url?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' }> => {
+    const attempt = async (text: string): Promise<{ url?: string; credit?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' }> => {
         try {
             const searchOnce = () => port.search(text, { exclude: [...used] });
             let found = await searchOnce();
@@ -191,7 +191,6 @@ export const resolveQueries = async (
             const url = hit?.url;
             if (!hit || !url) return { why: 'empty' };
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return { why: 'not-allowed' };
-            if (hit.credit && credits) credits[text] = hit.credit;
             if (used.has(photoKey(url))) return { why: 'duplicate' };
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. One word of a multi-word query is enough when the query itself is the
@@ -199,7 +198,10 @@ export const resolveQueries = async (
             const score = backdropScore(text, hit);
             const floor = queryWords(text).length > 1 ? MIN_BACKDROP_SCORE : 1;
             if (score >= 0 && score < floor) return { why: 'rejected' };
-            return { url, why: 'ok' };
+            // The creator travels out with the photograph, not on its own: a hit that is rejected
+            // below is never drawn, and crediting it put another photographer's name on the picture
+            // that was drawn.
+            return { url, why: 'ok', credit: hit.credit };
         } catch (error) {
             outcomes.push(`${text}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
             return { why: 'error' };
@@ -211,7 +213,7 @@ export const resolveQueries = async (
         // four times for one scene and usually once.
         const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
         const candidates = [query, ...words, ...(words.length ? [`${words[0]} close up`, `${words[0]} texture`] : [])];
-        let placed: { url?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' } = {};
+        let placed: { url?: string; credit?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' } = {};
         let last: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' = 'empty';
         for (const candidate of candidates) {
             if (!candidate.trim()) continue;
@@ -226,6 +228,9 @@ export const resolveQueries = async (
         }
         used.add(photoKey(placed.url));
         images[query] = placed.url;
+        // Keyed by the scene's own query, because that is what the renderer looks up, and written only
+        // for a photograph that is actually placed.
+        if (credits && placed.credit) credits[query] = placed.credit;
         outcomes.push(`${query}=ok`);
     }
     if (rejected > 0) {
