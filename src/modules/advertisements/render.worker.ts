@@ -1009,6 +1009,38 @@ export const executeRenderJob = async (
         const prepared = await preparePage(html, job.config.width, job.config.height);
         browser = prepared.browser;
         const page = prepared.page;
+        // The channel mark is the one element on the frame that is neither the sentence nor the
+        // photograph, and it went missing from two films while the engine that draws it was right.
+        // Assert the input and the box here, at the renderer, rather than inferring either from the
+        // engine's version: a mark passed and not found on the page is a defect in this path, and a
+        // mark not passed is a defect upstream of it.
+        if (renderDocument.kind === 'scenes') {
+            const markText = identity?.mark?.text ?? null;
+            const markBox = await page
+                .evaluate(() => {
+                    const node = document.getElementById('channel-mark');
+                    if (!node) return null;
+                    const box = node.getBoundingClientRect();
+                    const style = getComputedStyle(node);
+                    return {
+                        left: Math.round(box.left),
+                        top: Math.round(box.top),
+                        width: Math.round(box.width),
+                        opacity: Number(style.opacity),
+                        display: style.display,
+                        viewport: `${window.innerWidth}x${window.innerHeight}`,
+                    };
+                })
+                .catch(() => null);
+            logger.info(
+                `render scenes: mark=${JSON.stringify(markText)} frame=${job.config.width}x${job.config.height} box=${
+                    markBox ? JSON.stringify(markBox) : 'no #channel-mark element'
+                }`
+            );
+            if (markText && !markBox) {
+                logger.warn('render scenes: a mark was passed and the page has no #channel-mark element');
+            }
+        }
         if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
             await assertSceneDocumentDrawable(
                 page,
