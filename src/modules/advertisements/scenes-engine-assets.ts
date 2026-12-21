@@ -608,6 +608,9 @@ C.table = (props, ctx) => {
   // The count is a number and a word, and they read in different directions: the digits left to right,
   // the word in the film's own. One ltr run put the Arabic word on the right of its digits.
   const cntNum = el('span', 'cnt-num', cnt); const cntUnit = el('span', 'cnt-unit', cnt);
+  // The row itself has to run in the film's direction: .mono pins ltr, so a flex row laid the digits
+  // first from the left and put the Arabic word on their right, where an Arabic reader meets it first.
+  cnt.style.direction = PLAN.language === 'ar' ? 'rtl' : 'ltr';
   const rowsBox = el('div', 'rows mono', panel);
   const N = 8; const rows = [];
   for (let i = 0; i < N; i++) { const r = el('div', 'row', rowsBox); rows.push({ r, a: el('span', 'c1', r), b: el('span', 'c2', r), c: el('span', 'c3', r) }); }
