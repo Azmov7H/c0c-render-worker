@@ -2279,7 +2279,19 @@ C.diagram = (props, ctx) => {
 };
 
 
-const scenes = PLAN.scenes.map((sc, idx) => {
+// A scene's picture ends at its last word, and the next sentence often begins a pause later: s3s2 ended
+// at 13.59s and s4 began at 14.25s, so the film dropped to a bare backdrop for two thirds of a second
+// before the next picture. Measured on film35, the picture disappeared 0.85s before the sentence in four
+// scenes. A scene now holds until the next one begins - at most 1.2s of extra hold, so a long pause is
+// not one frozen frame - and the cut is the only change the eye sees.
+const PLAN_SCENES = PLAN.scenes.map((sc, index, all) => {
+  const next = all[index + 1];
+  if (!next) return sc;
+  const hold = Math.min(Number(next.start) || sc.end, Number(sc.end) + 1.2);
+  return hold > sc.end + 0.01 ? Object.assign({}, sc, { end: hold }) : sc;
+});
+
+const scenes = PLAN_SCENES.map((sc, idx) => {
   // Where the picture ends. The backdrop is a sibling of the scene column, so it has to stop at the
   // same place or the photograph runs under the caption and the strip is the image again.
   const SCENE_BOTTOM = Number(window.__SCENE_BOTTOM__ || 0) || SCENE_INSET_Y;

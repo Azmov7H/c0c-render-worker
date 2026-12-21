@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '42ef2b281917965b', // a scene holds until the next picture
     '76bd610bc62cca5f', // a drawn part and a number board land on their word
     'e12c6e58a564c7ca', // a quantity board draws the measure the plan names
     '572d1961559dcdd9', // a drawing builds part by part on its own words
