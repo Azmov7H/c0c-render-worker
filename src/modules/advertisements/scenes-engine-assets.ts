@@ -1886,9 +1886,6 @@ const figurePart = (props, ctx) => {
     // clipped in half at the frame edge; only a part with no place of its own is distributed along the
     // horizon. Distributing everything is what drew a planet as a half-disc at the edge of the frame.
     const n = Math.max(1, parts.length);
-    const x = typeof p.x === 'number'
-      ? 52 + (Math.max(0, Math.min(100, p.x)) / 100) * 226
-      : (n === 1 ? 186 : 36 + (parts.indexOf(p) * 228) / (n - 1));
     const scale = typeof p.scale === 'number' ? p.scale : 0.8;
     const grp = bsvg('g', {}, svg);
     // A part at scale 1 covers about a fifth of the frame, which is what the composition rule counts.
@@ -1903,6 +1900,16 @@ const figurePart = (props, ctx) => {
     const subjectScale = parts.length === 1 ? ${FIGURE_SUBJECT_SCALE} : 1;
     const wanted = Math.max(parts.length > 1 ? 1.45 : 0, (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 1)));
     const size = Math.min(wanted, 1);
+    // The plan places parts in a 0-100 frame and checks that their boxes stay inside it. The stage drew
+    // them into a narrower band (52 to 278 of 300), so a gap the plan calls clear was two thirds of its
+    // width on screen while each part is about 85 stage units wide: two parts 35 units apart in the plan
+    // were drawn 79 units apart with 85-unit bodies, one on the other's shoulder. The stage now maps the
+    // plan's frame one to one - x/100 of the stage - and keeps the art inside the edge by its own half
+    // width, so the frame the planner reasons about is the frame that is drawn.
+    const ART_HALF = 42 * size;
+    const x = typeof p.x === 'number'
+      ? Math.max(ART_HALF, Math.min(300 - ART_HALF, (Math.max(0, Math.min(100, p.x)) / 100) * 300))
+      : (n === 1 ? 186 : 36 + (parts.indexOf(p) * 228) / (n - 1));
     const horizon = parts.length > 1 ? 96 : 88;
     // A transform is a LIST, not a nesting: "translate(x y scale(s) translate(-50 -100))" is invalid SVG and
     // Chrome drops the whole attribute, which drew every part of a multi-part figure at the origin, one on
