@@ -1904,7 +1904,11 @@ const figurePart = (props, ctx) => {
     const wanted = Math.max(parts.length > 1 ? 1.45 : 0, (${FIGURE_BAND_HEIGHT} * scale * subjectScale) / Math.sqrt(Math.max(1, Math.min(2, parts.length))) / Math.sqrt(Math.max(1, parts.length - 1)));
     const size = Math.min(wanted, 1);
     const horizon = parts.length > 1 ? 96 : 88;
-    const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' ' + horizon + ' scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
+    // A transform is a LIST, not a nesting: "translate(x y scale(s) translate(-50 -100))" is invalid SVG and
+    // Chrome drops the whole attribute, which drew every part of a multi-part figure at the origin, one on
+    // top of another - the placement test measured the same box twice and was right. The three subject
+    // groups below had the same shape.
+    const inner = bsvg('g', { transform: 'translate(' + x.toFixed(2) + ' ' + horizon + ') scale(' + size.toFixed(3) + ') translate(-50 -100)' }, grp);
     drawPart(inner, p.part, tone, p);
     const label = el('div', 'brd-lab brd-det', labelRow);
     label.textContent = p.label || '';
