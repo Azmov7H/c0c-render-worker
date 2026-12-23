@@ -581,6 +581,12 @@ export const sceneSchema = z
         // Empty is legal: a scene with the on-video word layer turned off can be a photograph and a
         // caption, and refusing it here made the preparation throw instead of drawing the picture.
         components: z.array(sceneComponentSchema).max(MAX_COMPONENTS_PER_SCENE),
+        /**
+         * The shot the composer chose for this scene's sentence: an image, a clip, a composed
+         * animation, or the sentence set as words. Recorded on the scene rather than derived, so the
+         * plan can be read back sentence by sentence and a film that collapsed to one beat says so.
+         */
+        beat: z.enum(['image', 'video', 'animation', 'type']).optional(),
         /** Hybrid style only, on story or summary scenes. Never on a diagram scene. */
         backdrop: z
             .object({

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '443c3dc57755ac27', // a scene records the shot the composer chose for its sentence
     '21abedc564987c73', // a shape's word comes out of the drawing's region
     'ea6b4d63fcd69e93', // a shape's own label is part of the drawing's measured box
     '0859982a13b65ce8', // the caption strip is the height the caption actually takes
