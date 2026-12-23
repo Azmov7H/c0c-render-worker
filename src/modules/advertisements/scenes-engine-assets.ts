@@ -436,6 +436,24 @@ const sect = el('div', 'sect', chrome);
 if (window.__LOGO__) { const lg = el('img', 'logo', sect); lg.src = window.__LOGO__; } const sectText = el('span', '', sect);
 const prog = el('div', 'prog', root); const progFill = el('div', 'progfill', prog);
 const caps = el('div', 'caps', root); const capPill = el('div', 'pill', caps); let capKey = '';
+// The ground look: the picture carries the frame, the words are a label rather than a band, and a
+// drawing appears only where the sentence is explaining something. Off unless the plan asks for it.
+const LOOK_GROUND = PLAN.look !== 'band';
+// The band was the largest object on every frame: full width, dark plate, centred. In the ground look the
+// same words, on the same timings, are one small line in the lower third with no plate - the picture is
+// the frame and the words are a label on it. The caption itself is untouched: same words, same highlight.
+if (LOOK_GROUND) {
+  const groundStyle = document.createElement('style');
+  groundStyle.textContent = '.caps{background:none !important;box-shadow:none !important;justify-content:flex-start !important;'
+    + 'align-items:flex-start !important;text-align:right !important;padding:0 26px 34px 26px !important;font-size:22px !important}'
+    + '.caps .pill{background:none !important;box-shadow:none !important;padding:0 !important;text-align:right !important;'
+    + 'max-width:64% !important;white-space:normal !important;text-shadow:0 1px 6px rgba(0,0,0,.65)}'
+    + '.prog{display:none !important}';
+  (document.head || document.documentElement).appendChild(groundStyle);
+}
+const EXPLAINS = /(سبب|السبب|لأن|لان|عشان|علشان|يعني|معناها|أكتر من|اكتر من|أقل من|اقل من|ضعف|نسبة|في المية|٪|بالمية|خطوات|مراحل|عملية|بيتحول|يتحول|بيمتص|بينعكس|بينكسر|بيتشتت|كل ما|لما|بسبب|نتيجة|الفرق|مقارنة|أول|تاني|تالت)/u;
+const explainsScene = (sc) => EXPLAINS.test(String(sc.narration || ''));
+if (LOOK_GROUND) { caps.style.display = 'none'; }
 // The chrome is not a band across the top: the title and the chip are the caption column's first
 // two lines, inside the ground the caption already draws. No second background, and the
 // photograph keeps the top of the frame. The space is reserved on every frame, so the ground
@@ -2437,6 +2455,24 @@ const bd = el('div', 'bd', root);
     // A kind this engine cannot draw used to vanish without a word. It still cannot be drawn,
     // but it is said out loud now, where the worker can read it.
     if (!draw) { (window.__SCENES_SKIPPED__ = window.__SCENES_SKIPPED__ || []).push(sc.id + ':' + c.kind); return { el: el('div', 'scene', content), update() {} }; }
+    // A figure on a sentence that is not explaining anything is decoration mounted on the frame: the
+    // picture keeps it instead, and the label carries the words. A scene that explains keeps its drawing.
+    // Only when there is a picture to keep the frame. A figure dropped from a scene with no photograph
+    // leaves a blank card with a label on it, which is worse than the figure it replaced.
+    const groundPlate = sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query];
+    // A planet beside a star is not a drawing of anything a sentence says: it is the same pair the plan
+    // reaches for whatever the scene is about. A figure made only of those icons, with no part carrying a
+    // label from the sentence, does not draw at all - the photograph and the label carry the scene.
+    const INVENTED_ICON = /^(planet|stars|star|atom|person|pin|bulb|lightbulb|rocket|brain|cloud|clouds)$/;
+    const parts = (c.props && Array.isArray(c.props.parts)) ? c.props.parts : [];
+    const iconOnly = parts.length > 0
+      && parts.every((part) => INVENTED_ICON.test(String(part && part.part || '')))
+      && !parts.some((part) => String(part && part.label || '').trim());
+    if (LOOK_GROUND && c.kind === 'figure' && (iconOnly || (!explainsScene(sc) && groundPlate))) {
+      const blank = el('div', '', content);
+      blank.style.display = 'none';
+      return { el: blank, update: function () {} };
+    }
     const inst = draw(c.props, ctx);
     if (duo) {
       const isCard = c.kind === 'board' && c.props && c.props.relation === 'portrait';
@@ -2528,13 +2564,13 @@ const bd = el('div', 'bd', root);
     cr.style.position = 'absolute';
     cr.style.right = Math.round(22 * (W / 1280)) + 'px';
     cr.style.bottom = Math.round(10 * (H / 720)) + 'px';
-    cr.style.fontSize = Math.round(15 * (H / 720)) + 'px';
+    cr.style.fontSize = Math.round((LOOK_GROUND ? 12 : 15) * (H / 720)) + 'px';
     cr.style.lineHeight = '1.2';
-    cr.style.padding = Math.round(4 * (H / 720)) + 'px ' + Math.round(9 * (H / 720)) + 'px';
+    cr.style.padding = LOOK_GROUND ? '0' : Math.round(4 * (H / 720)) + 'px ' + Math.round(9 * (H / 720)) + 'px';
     cr.style.borderRadius = Math.round(6 * (H / 720)) + 'px';
-    cr.style.background = 'rgba(0,0,0,0.62)';
+    cr.style.background = LOOK_GROUND ? 'transparent' : 'rgba(0,0,0,0.62)';
     cr.style.color = '#FFFFFF';
-    cr.style.opacity = '0.82';
+    cr.style.opacity = LOOK_GROUND ? '0.55' : '0.82';
     cr.style.textAlign = 'right';
     cr.style.maxWidth = '72%';
     cr.style.direction = PLAN.language === 'ar' ? 'rtl' : 'ltr';
