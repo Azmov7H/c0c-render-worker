@@ -1089,6 +1089,7 @@ export const executeRenderJob = async (
         // outside its own scene. A render that looks wrong can then be read from its own log.
         if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
             const drawn = renderDocument.scenes;
+            let wordsOnly: Array<{ index: number; atSec: number }> = [];
             try {
                 const read = (await page.evaluate(() => {
                     const scenes = Array.from(document.querySelectorAll('.scene'));
@@ -1096,11 +1097,35 @@ export const executeRenderJob = async (
                     return {
                         scenes: scenes.length,
                         visible: scenes
-                            .map((el, index) => ({ index, display: getComputedStyle(el).display, brd: el.querySelectorAll('.brd').length }))
+                            .map((el, index) => ({
+                                index,
+                                display: getComputedStyle(el).display,
+                                brd: el.querySelectorAll('.brd').length,
+                                // A picture is a drawing or a photograph. Type in a band is neither, and a
+                                // scene made only of type is the frame a viewer calls empty however
+                                // neatly it is set.
+                                photo:
+                                    Boolean(el.querySelector('img, video, canvas')) ||
+                                    Array.from(el.querySelectorAll('*')).some((node) => {
+                                        const background = getComputedStyle(node).backgroundImage;
+                                        return typeof background === 'string' && background.includes('url(');
+                                    }),
+                            }))
                             .filter((entry) => entry.display !== 'none'),
                         stray,
                     };
-                })) as { scenes: number; visible: Array<{ index: number; brd: number }>; stray: number };
+                })) as { scenes: number; visible: Array<{ index: number; brd: number; photo: boolean }>; stray: number };
+                const starts: number[] = [0];
+                {
+                    let elapsed = introSec;
+                    for (const scene of motion.scenes.slice(0, -1)) {
+                        elapsed += scene.durationSec;
+                        starts.push(Number(elapsed.toFixed(3)));
+                    }
+                }
+                wordsOnly = read.visible
+                    .filter((entry) => entry.brd === 0 && !entry.photo)
+                    .map((entry) => ({ index: entry.index, atSec: starts[entry.index] ?? 0 }));
                 const kinds = (drawn.scenes ?? [])
                     .slice(0, 8)
                     .map((scene, index) => `${index}:${(scene.components ?? []).map((component) => component.kind).join('+') || 'none'}`)
@@ -1112,6 +1137,18 @@ export const executeRenderJob = async (
                 );
             } catch (error) {
                 logger.warn(`render job ${jobId}: the page could not be read before capture: ${(error as Error).message}`);
+            }
+            // Enforced, not just logged. A scene that paints only words is the frame he rejects, and the
+            // renderer is where that rule belongs: a plan can be talked into a text scene, the page it
+            // mounts cannot. Not retryable - the same page produces the same frame.
+            if (wordsOnly.length) {
+                const list = wordsOnly.map((entry) => `${entry.atSec.toFixed(2)}s`).join(', ');
+                throw Object.assign(
+                    new Error(
+                        `${wordsOnly.length} scene(s) paint words and nothing else: ${list}. A scene has to paint something a viewer would call an image - a drawing or a photograph - and type in a band is neither.`
+                    ),
+                    { code: 'SCENE_WORDS_ONLY', retryable: false }
+                );
             }
         }
         let poster: Buffer | null = null;
