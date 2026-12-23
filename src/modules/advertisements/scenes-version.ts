@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'd5da13f7ea5af039', // a drawn scene keeps its caption out of the drawing
     '55784518b14c0b3a', // the picture is the ground, and the planet does not draw
     '41862a0b02a139d0', // the credit name goes in whole and the fitter decides
     'dd3a111585c8a26d', // the fitted credit keeps its regex inside the template

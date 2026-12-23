@@ -3101,9 +3101,15 @@ function growToUnion(s) {
   // displayed, so a scene grown before its label is shown still leaves the room for it.
   const labelRect = labelEl ? labelEl.getBoundingClientRect() : null;
   const labelTop = labelRect && labelRect.height > 0 ? labelRect.top - 6 : bandTop - Math.round(stage.height * 0.05);
+  // The caption's own strip is reserved too. The band's top edge is where the caption sits, and a caption
+  // drawn above the band - which is what the caption's own layout does on a drawn scene - is text the
+  // drawing is allowed to reach through unless its height is taken out of the region as well.
+  const capsEl = root.querySelector('.caps');
+  const capsRect = capsEl && CAP_BAND <= 0 ? capsEl.getBoundingClientRect() : null;
+  const captionTop = capsRect && capsRect.height > 0 ? capsRect.top - 8 : bandTop;
   const region = {
     left: stage.left + padX, right: stage.right - padX,
-    top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop),
+    top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop, captionTop),
   };
   const regionW = region.right - region.left, regionH = region.bottom - region.top;
   if (regionW <= 0 || regionH <= 0) { root.style.transform = savedRootTransform; return; }
