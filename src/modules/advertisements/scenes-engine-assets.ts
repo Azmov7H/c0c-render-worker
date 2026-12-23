@@ -2504,7 +2504,11 @@ const bd = el('div', 'bd', root);
       const source = creditSourceOf(creditPlate);
       creditName = source ? creditRaw + ' / ' + source : creditRaw;
   }
-  creditName = creditName.slice(0, Math.max(0, 64 - creditLabel.length));
+  // The cap used to sit here, over the whole string: 64 characters minus the label, cut before the
+  // fitter ever ran. A long creator name therefore lost the end of the line - "...Al-Khatib / Unspl"
+  // and, worse, "...Rodriguez /" with the library gone - on a chip that was nowhere near the frame's
+  // width. fitCredit already fits: it shrinks the type, then shortens the name word by word, and it
+  // never touches the library. So the name goes in whole and the fitter decides.
   // The label goes on only when a name sits under it. Built the other way round the string was never
   // empty, so the emptiness test below could never fire and every scene in the film drew a chip
   // reading "صورة توضيحية:" with a dangling colon, photograph or not.
