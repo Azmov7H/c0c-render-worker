@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'ea6b4d63fcd69e93', // a shape's own label is part of the drawing's measured box
     '0859982a13b65ce8', // the caption strip is the height the caption actually takes
     'f0f99c8d5f06e791', // the caption strip is reserved even before its words arrive
     '5af055476dcbe94a', // the caption's strip is reserved wherever the caption sits

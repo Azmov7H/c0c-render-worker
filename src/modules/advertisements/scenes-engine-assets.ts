@@ -3085,6 +3085,14 @@ function growToUnion(s) {
       top = Math.min(top, r.top - half); bottom = Math.max(bottom, r.bottom + half);
       left = Math.min(left, r.left - half); right = Math.max(right, r.right + half);
     });
+    // A shape's own word is part of the drawing. The marks are what the SVG draws, and the word under a
+    // bar is a div beside it - so the box stopped at the shape and the label was laid on the caption.
+    // Every label's own height is added to the bottom, for any shape that has one.
+    const labels = [...root.querySelectorAll('.brd-elabel')].filter((node) => node.getClientRects().length);
+    if (labels.length && Number.isFinite(bottom)) {
+      const tallest = labels.reduce((most, node) => Math.max(most, node.getBoundingClientRect().height), 0);
+      bottom += tallest + 4;
+    }
     return Number.isFinite(top) ? { top, bottom, left, right, h: bottom - top, w: right - left } : null;
   };
   // The region the drawing has to live in: the stage above the caption band, less a margin, less the
