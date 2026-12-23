@@ -3106,7 +3106,11 @@ function growToUnion(s) {
   // drawing is allowed to reach through unless its height is taken out of the region as well.
   const capsEl = root.querySelector('.caps');
   const capsRect = capsEl ? capsEl.getBoundingClientRect() : null;
-  const captionTop = capsRect && capsRect.height > 0 ? capsRect.top - 8 : bandTop;
+  // The caption's box is empty at the moment a scene is fitted - its words arrive as they are spoken -
+  // so measuring it alone reserved nothing and the drawing was laid through the sentence. The strip is
+  // the measured box when there is one, and a fixed share of the stage when there is not.
+  const captionStrip = Math.round(stage.height * 0.12);
+  const captionTop = capsRect && capsRect.height > 0 ? Math.min(capsRect.top - 8, bandTop) : bandTop - captionStrip;
   const region = {
     left: stage.left + padX, right: stage.right - padX,
     top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop, captionTop),
