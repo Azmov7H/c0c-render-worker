@@ -106,3 +106,12 @@ export const RENDER_JOB_STATUSES = [
 export const RENDER_MAX_ATTEMPTS = 2;
 
 export const VOICE_SOURCES = ['existing', 'generated', 'none'] as const;
+
+/**
+ * The most words one kinetic row may carry.
+ *
+ * One constant, read by the scene schema and by the repair pass. Two caps for the same field is how a
+ * composition failed on 23 December with `words: Array must contain at most 5 element(s)` after the
+ * composer started answering type beats: the row was written by one path and checked by another.
+ */
+export const KINETIC_WORD_CAP = 5;

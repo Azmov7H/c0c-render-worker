@@ -96,7 +96,8 @@ const at = z.number().int().min(0).max(200);
 const tone = z.enum(['good', 'bad', 'warn']);
 
 /** How many words one kinetic row may hold. The caller that builds a row reads this, never a literal. */
-export const KINETIC_MAX_WORDS = 5;
+import { KINETIC_WORD_CAP } from './advertisement-limits';
+export const KINETIC_MAX_WORDS = KINETIC_WORD_CAP;
 
 const kineticProps = z.object({
     words: z.array(z.object({ text: txt(24), at, accent: z.boolean().optional() })).min(1).max(KINETIC_MAX_WORDS),
