@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from '../src/modules/advertisements/render-document';
+import {
+    chooseRenderDocument,
+    mergeDurationSec,
+    renderDocumentHtml,
+    scenesPlanRefusal,
+} from '../src/modules/advertisements/render-document';
 import { SCENES_SCHEMA_VERSION, type Scene } from '../src/modules/advertisements/scenes.schema';
 
 /**
@@ -116,13 +121,16 @@ describe('choosing the document a render draws', () => {
         expect(choice.fallbackReason).toBeUndefined();
     });
 
-    it('falls back to the composition and says why when a hybrid ad has no scenes plan', () => {
+    it('names a missing plan as missing, which the worker then refuses to draw', () => {
         const choice = chooseRenderDocument({
             videoStyle: 'hybrid',
             motionTotalDurationSec: 26,
             introSec: 2.4,
         });
 
+        // The choice still answers "motion" because that is the only document it has. What changed on
+        // 23 Dec is what the worker does with that answer: it refuses (scenesPlanRefusal) instead of
+        // drawing the composition. This test used to say "falls back to the composition".
         expect(choice.kind).toBe('motion');
         expect(choice.durationSec).toBeCloseTo(28.4);
         // A plan that was never produced is named as missing, not as a field that failed a check.
@@ -130,16 +138,18 @@ describe('choosing the document a render draws', () => {
         expect(choice.fallbackReason).not.toContain('(root): Required');
     });
 
-    it('falls back and says why when the stored plan is not a valid scenes project', () => {
-        const choice = chooseRenderDocument({
-            videoStyle: 'animation',
-            scenesProject: { version: SCENES_SCHEMA_VERSION, scenes: [] },
-            motionTotalDurationSec: 20,
-            introSec: 0,
-        });
-
-        expect(choice.kind).toBe('motion');
-        expect(choice.fallbackReason).toContain('does not validate');
+    it('refuses a stored plan that is not a valid scenes project, instead of drawing the composition', () => {
+        // This test used to expect a motion film with a reason attached: a plan that broke the
+        // engine's own rules was drawn by the other engine. That substitution is the one the person
+        // has rejected twice, so the plan is now refused and the composition is never drawn.
+        expect(() =>
+            chooseRenderDocument({
+                videoStyle: 'animation',
+                scenesProject: { version: SCENES_SCHEMA_VERSION, scenes: [] },
+                motionTotalDurationSec: 20,
+                introSec: 0,
+            })
+        ).toThrow(/cannot be drawn/i);
     });
 
     it('hands back exactly the motion document for an images job', () => {
@@ -219,5 +229,79 @@ describe('a chunk of a scenes video', () => {
 
         expect(choice.kind).toBe('motion');
         expect(choice.durationSec).toBe(50);
+    });
+});
+
+/**
+ * The refusal that keeps a substitute off the screen.
+ *
+ * On 23 Dec the plan was gone by the time the worker claimed the job, the worker drew the motion
+ * composition, and the job completed as a success: a finished-looking film that was not the one the
+ * composer wrote. These cases pin the refusal to the exact conditions that produced it.
+ */
+describe('refusing to draw a substitute for a plan that is not there', () => {
+    it('refuses a hybrid ad whose plan is missing, and says so in words a person can act on', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: undefined,
+            motionTotalDurationSec: 64,
+            introSec: 2.4,
+        });
+        expect(choice.kind).toBe('motion');
+
+        const refusal = scenesPlanRefusal({ videoStyle: 'hybrid', fallbackReason: choice.fallbackReason });
+        expect(refusal?.code).toBe('SCENES_PLAN_INCOMPLETE');
+        expect(refusal?.message).toContain('Nothing was rendered');
+        expect(refusal?.message).toContain('did not finish');
+        expect(refusal?.message).toContain('hybrid');
+    });
+
+    it('carries the planner\'s own failure, so the sentence says whether asking again will help', () => {
+        const choice = chooseRenderDocument({
+            videoStyle: 'animation',
+            scenesProject: undefined,
+            motionTotalDurationSec: 40,
+            introSec: 0,
+            plannerFailure: 'the planner failed: The video composition took too long to generate',
+        });
+        const refusal = scenesPlanRefusal({
+            videoStyle: 'animation',
+            fallbackReason: choice.fallbackReason,
+            plannerFailure: 'the planner failed: The video composition took too long to generate',
+        });
+        expect(refusal?.message).toContain('took too long to generate');
+    });
+
+    it('refuses a chunk of a drawn style that carries no window of its own', () => {
+        const refusal = scenesPlanRefusal({
+            videoStyle: 'hybrid',
+            forcedMotionReason: 'chunk 2/3 of a hybrid ad carries no scenes window of its own',
+        });
+        expect(refusal?.code).toBe('SCENES_PLAN_INCOMPLETE');
+        expect(refusal?.message).toContain('did not finish');
+    });
+
+    it('does not refuse a plan that is there, or the images style that never asked for one', () => {
+        const drawn = chooseRenderDocument({
+            videoStyle: 'hybrid',
+            scenesProject: plannedScenesProject,
+            motionTotalDurationSec: 26,
+            introSec: 0,
+        });
+        expect(drawn.kind).toBe('scenes');
+        expect(
+            scenesPlanRefusal({ videoStyle: 'hybrid', ...(drawn.fallbackReason ? { fallbackReason: drawn.fallbackReason } : {}) })
+        ).toBeNull();
+
+        const images = chooseRenderDocument({
+            videoStyle: 'images',
+            scenesProject: undefined,
+            motionTotalDurationSec: 26,
+            introSec: 0,
+        });
+        expect(images.kind).toBe('motion');
+        expect(
+            scenesPlanRefusal({ videoStyle: 'images', ...(images.fallbackReason ? { fallbackReason: images.fallbackReason } : {}) })
+        ).toBeNull();
     });
 });

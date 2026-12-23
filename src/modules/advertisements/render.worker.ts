@@ -33,7 +33,7 @@ import { AudioSuggestion } from '../audio/audio.model';
 import { Project } from '../projects/projects.model';
 import { logger } from '../../shared/utils/logger';
 import { storageService } from '../../shared/services/storage.service';
-import { AdvertisementRenderJob } from './advertisements.model';
+import { AdvertisementRenderJob, AdvertisementProject } from './advertisements.model';
 import type { IAdvertisementRenderJob } from './advertisements.model';
 import { advertisementsRepository } from './advertisements.repository';
 import { renderService } from './render-queue';
@@ -46,7 +46,7 @@ import {
     scenesCompositionHashMatches,
 } from './composition-hash';
 import { assertExecutableMotionComposition } from './creative-direction';
-import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml } from './render-document';
+import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml, scenesPlanRefusal } from './render-document';
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { assertSceneDocumentDrawable } from './scene-document-guard';
 import { boardGateTargets, checkBoardFrame, frameFor, measureBoardFrame } from './scenes-board-gate';
@@ -888,6 +888,9 @@ export const executeRenderJob = async (
                 : job.config.scenesOverride ?? (ad as unknown as { scenesProject?: unknown }).scenesProject,
             motionTotalDurationSec: motion.totalDurationSec,
             introSec: identity && introEligible ? 2.4 : 0,
+            // The planner's own failure travels into the reason, so the sentence a person reads says
+            // whether asking again will help instead of naming a state with no cause.
+            plannerFailure: (ad as unknown as { drawFallbackReason?: string | null }).drawFallbackReason ?? null,
         });
         // A chunk forced onto the motion composition because it carries no window of its own is a
         // fallback too: the choice above never sees it, so its reason is made here and reported with
@@ -905,6 +908,35 @@ export const executeRenderJob = async (
             logger.warn(
                 `render job ${jobId}: requested the ${job.config.videoStyle} style but drew the motion composition (${renderDocument.fallbackReason})`
             );
+        }
+        // A plan, or no film. The choice above can still land on the motion composition for a style
+        // that asked to be drawn, and drawing it is the substitution that has now happened twice: the
+        // person gets a finished-looking film that is not the one the composer wrote, and the only
+        // record is a warning line. The plan can also go missing between the queue and this point (a
+        // re-plan unsets it), which is exactly why the refusal has to live here, at the last door
+        // before a frame is drawn, and not only at the door that queued the job.
+        const refusal = scenesPlanRefusal({
+            ...(job.config.videoStyle ? { videoStyle: job.config.videoStyle } : {}),
+            ...(renderDocument.fallbackReason ? { fallbackReason: renderDocument.fallbackReason } : {}),
+            ...(forcedMotionReason ? { forcedMotionReason } : {}),
+            plannerFailure: (ad as unknown as { drawFallbackReason?: string | null }).drawFallbackReason ?? null,
+        });
+        if (refusal) {
+            logger.error(`render job ${jobId}: refusing to draw - ${refusal.message}`);
+            // The reason goes on the advertisement as well as on the job: the job row is the record,
+            // and the panel reads the ad. A refusal nobody can read is the same as a silent one.
+            await AdvertisementProject.updateOne(
+                { _id: job.advertisementId, isDeleted: false },
+                { $set: { drawFallbackReason: refusal.message.slice(0, 500) } }
+            ).catch((error: unknown) => {
+                logger.warn(
+                    `render job ${jobId}: its refusal could not be recorded on the ad (${(error as Error).message})`
+                );
+            });
+            throw Object.assign(new Error(refusal.message), {
+                code: refusal.code,
+                retryable: false,
+            });
         }
         const introSec = renderDocument.introSec;
         const totalSec = renderDocument.durationSec;

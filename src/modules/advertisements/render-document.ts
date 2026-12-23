@@ -19,6 +19,8 @@ export interface RenderDocumentChoiceInput {
     motionTotalDurationSec: number;
     /** The branded intro the motion engine prepends; zero when the ad has no brand. */
     introSec: number;
+    /** Why the planner produced nothing, when the advertisement recorded it. */
+    plannerFailure?: string | null;
 }
 
 export interface RenderDocumentChoice {
@@ -34,7 +36,9 @@ export interface RenderDocumentChoice {
 }
 
 export const chooseRenderDocument = (input: RenderDocumentChoiceInput): RenderDocumentChoice => {
-    const plan = planRender(input.videoStyle ?? 'images', input.scenesProject);
+    const plan = planRender(input.videoStyle ?? 'images', input.scenesProject, {
+        plannerFailure: input.plannerFailure ?? null,
+    });
     if (plan.builder === 'scenes' && plan.scenes) {
         const scenes = plan.scenes;
         return {
@@ -49,6 +53,48 @@ export const chooseRenderDocument = (input: RenderDocumentChoiceInput): RenderDo
         durationSec: input.motionTotalDurationSec + input.introSec,
         introSec: input.introSec,
         ...(plan.fallbackReason ? { fallbackReason: plan.fallbackReason } : {}),
+    };
+};
+
+/**
+ * A render that asked for a drawn style and would draw the motion composition instead.
+ *
+ * The composition is not a worse version of the film the composer wrote. It is a different film, and
+ * it arrives looking finished: on 23 Dec the plan was gone by the time the worker claimed the job,
+ * so the worker drew the slideshow, completed the job as a success and reported a fallback reason
+ * that nobody reads before watching. The person got a substitute for the video they asked for and
+ * nothing on it said so. A refusal is honest and costs nothing; the substitute costs a render and
+ * the trust that the panel shows the film it promised.
+ *
+ * Pure, so the sentence and the decision can be tested without a queue, a browser or a database.
+ */
+export interface ScenesPlanRefusal {
+    code: 'SCENES_PLAN_INCOMPLETE';
+    message: string;
+}
+
+export const scenesPlanRefusal = (input: {
+    videoStyle?: string;
+    /** From the document choice: the style asked for scenes and there was no usable plan. */
+    fallbackReason?: string;
+    /** From the chunk: a chunk of a drawn style carries no window of its own. */
+    forcedMotionReason?: string;
+    /** The planner's own failure, as the advertisement recorded it. */
+    plannerFailure?: string | null;
+}): ScenesPlanRefusal | null => {
+    const reason = input.fallbackReason ?? input.forcedMotionReason;
+    if (!reason) return null;
+    const style = input.videoStyle && input.videoStyle !== 'images' ? input.videoStyle : 'animation';
+    const recorded = (input.plannerFailure ?? '').trim();
+    // The planner's own words when it left one ("The video composition took too long to generate"),
+    // because that is the sentence a person can act on: it says whether asking again will help.
+    const detail = recorded || reason;
+    return {
+        code: 'SCENES_PLAN_INCOMPLETE',
+        message:
+            `Nothing was rendered: the plan for this ${style} video did not finish, so there is no ` +
+            `drawing to make the film from (${detail}). Ask for the plan again - the scenes are planned ` +
+            `in slices, so a second pass continues where the first stopped - and then start the render.`,
     };
 };
 
