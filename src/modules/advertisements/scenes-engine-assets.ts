@@ -3109,7 +3109,7 @@ function growToUnion(s) {
   // The caption's box is empty at the moment a scene is fitted - its words arrive as they are spoken -
   // so measuring it alone reserved nothing and the drawing was laid through the sentence. The strip is
   // the measured box when there is one, and a fixed share of the stage when there is not.
-  const captionStrip = Math.round(stage.height * 0.12);
+  const captionStrip = Math.round(stage.height * 0.2);
   const captionTop = capsRect && capsRect.height > 0 ? Math.min(capsRect.top - 8, bandTop) : bandTop - captionStrip;
   const region = {
     left: stage.left + padX, right: stage.right - padX,
