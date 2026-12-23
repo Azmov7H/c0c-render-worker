@@ -2564,7 +2564,7 @@ const bd = el('div', 'bd', root);
       }
       // A frame narrower than the line at 9px is not a frame this credit can sit on: the name goes
       // entirely and the library stands alone, which is still a true credit.
-      if (!fits() && source) node.textContent = label + source.replace(/^ \/ /, '');
+      if (!fits() && source) node.textContent = label + source.replace(/^ \\/ /, '');
     })(cr, creditLabel, creditName);
   }
   // The lane takes the chip’s exact occupied height, with a gap above it.
