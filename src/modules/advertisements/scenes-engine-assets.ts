@@ -3105,7 +3105,7 @@ function growToUnion(s) {
   // drawn above the band - which is what the caption's own layout does on a drawn scene - is text the
   // drawing is allowed to reach through unless its height is taken out of the region as well.
   const capsEl = root.querySelector('.caps');
-  const capsRect = capsEl && CAP_BAND <= 0 ? capsEl.getBoundingClientRect() : null;
+  const capsRect = capsEl ? capsEl.getBoundingClientRect() : null;
   const captionTop = capsRect && capsRect.height > 0 ? capsRect.top - 8 : bandTop;
   const region = {
     left: stage.left + padX, right: stage.right - padX,
