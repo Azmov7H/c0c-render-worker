@@ -2478,14 +2478,33 @@ const bd = el('div', 'bd', root);
   // because a name is a name: the prefix is the only part that is translated, and it is counted in
   // the cap so the whole line still fits the box.
   const creditLabel = PLAN.language === 'ar' ? '\u0635\u0648\u0631\u0629 \u062a\u0648\u0636\u064a\u062d\u064a\u0629: ' : 'Illustrative photo: ';
-  const creditName = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
+  // The provider's own label is English, and the line is Arabic now: one label, not two. The strip used
+  // to name "photo" alone, so a clip's own label - "Illustrative clip:" - survived it and every clip
+  // frame carried both: the Arabic prefix and the English one, one after the other.
+  const creditRaw = (sc.backdrop && sc.backdrop.credit ? String(sc.backdrop.credit) : '')
       .replace(/<[^>]*>/g, ' ')
       .replace(/[\\p{Cc}]+/gu, ' ')
       .replace(/ +/g, ' ')
       .trim()
-      // The provider's own label is English, and the line is Arabic now: one label, not two.
-      .replace(/^(?:illustrative|stock|source|file) photo:[ ]*/i, '')
-      .slice(0, Math.max(0, 64 - creditLabel.length));
+      .replace(/^(?:illustrative|stock|source|file)[ ]+(?:photo|photograph|clip|video|image):[ ]*/i, '');
+  // A credit with no " / Source" is not a credit: the name alone leaves the library unstated, which is
+  // the licence line, not a caption. The library is known from the picture's own URL, so it is filled
+  // in rather than dropped - a name that cannot be sourced keeps its name and gains the source.
+  const creditSourceOf = (u) => {
+      const s = String(u || '');
+      if (s.indexOf('images.unsplash.com') >= 0) return 'Unsplash';
+      if (s.indexOf('images.pexels.com') >= 0 || s.indexOf('videos.pexels.com') >= 0) return 'Pexels';
+      if (s.indexOf('cdn.pixabay.com') >= 0) return 'Pixabay';
+      return '';
+  };
+  const creditPlate = (sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query]) || (sc.backdrop && sc.backdrop.clipUrl) || '';
+  const creditParts = creditRaw.split(' / ');
+  let creditName = creditParts.length > 1 ? creditRaw : '';
+  if (!creditName && creditRaw) {
+      const source = creditSourceOf(creditPlate);
+      creditName = source ? creditRaw + ' / ' + source : creditRaw;
+  }
+  creditName = creditName.slice(0, Math.max(0, 64 - creditLabel.length));
   // The label goes on only when a name sits under it. Built the other way round the string was never
   // empty, so the emptiness test below could never fire and every scene in the film drew a chip
   // reading "صورة توضيحية:" with a dangling colon, photograph or not.
@@ -2513,16 +2532,40 @@ const bd = el('div', 'bd', root);
     cr.style.color = '#FFFFFF';
     cr.style.opacity = '0.82';
     cr.style.textAlign = 'right';
-    cr.style.maxWidth = '42%';
+    cr.style.maxWidth = '72%';
     cr.style.direction = PLAN.language === 'ar' ? 'rtl' : 'ltr';
     cr.style.whiteSpace = 'nowrap';
-    cr.style.overflow = 'hidden';
-    cr.style.textOverflow = 'ellipsis';
+    // The line is fitted, not clipped. It used to be capped at 42% with the overflow hidden, and on a
+    // clip frame the box cut the end of the string: the frame read "/ Pex" where the library was
+    // Pexels, which is a false credit on the one frame a licence cares about. Type shrinks first, then
+    // the creator's name shortens, and the library at the end of the line is never touched.
+    cr.style.overflow = 'visible';
     // Above the caption band, not under it: the band is an overlay at z-index 6 with a fade over
     // the foot of the frame, and a credit under that fade measured on the frame at about a quarter
     // of its colour - a white line on a dark chip that reads as a smudge. Same fix the diagram
     // label needed: on the stage, above the fade, still small and still at 0.82.
     cr.style.zIndex = '7';
+    (function fitCredit(node, label, name) {
+      var split = name.lastIndexOf(' / ');
+      var person = split > 0 ? name.slice(0, split) : name;
+      var source = split > 0 ? name.slice(split) : '';
+      var size = Math.round(15 * (H / 720));
+      node.style.fontSize = size + 'px';
+      var fits = function () { return node.scrollWidth <= node.clientWidth + 1; };
+      while (!fits() && size > 9) { size -= 1; node.style.fontSize = size + 'px'; }
+      // Still too wide: give up letters of the name, never the library. Word by word, so the name stays
+      // readable rather than turning into a stump.
+      if (!fits() && source) {
+        var words = person.split(' ');
+        while (!fits() && words.length > 1) {
+          words.pop();
+          node.textContent = label + words.join(' ') + '…' + source;
+        }
+      }
+      // A frame narrower than the line at 9px is not a frame this credit can sit on: the name goes
+      // entirely and the library stands alone, which is still a true credit.
+      if (!fits() && source) node.textContent = label + source.replace(/^ \/ /, '');
+    })(cr, creditLabel, creditName);
   }
   // The lane takes the chip’s exact occupied height, with a gap above it.
   if (chip) {
