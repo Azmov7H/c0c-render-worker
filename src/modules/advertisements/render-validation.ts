@@ -661,10 +661,13 @@ export const validateRenderedVideo = async (
                 }
             }
             if (blank) {
+                // Not retryable. The same frames come from the same code, so a second run re-renders the
+                // whole film to fail at the same second - and each attempt is minutes of runner time for
+                // an answer already known. A blank scene is a plan that needs a change, not a hiccup.
                 fail(
                     'SCENE_BLANK',
                     `The scene at ${blank.sceneStart.toFixed(2)}s draws nothing for ${blank.seconds.toFixed(2)}s from ${blank.startSec.toFixed(2)}s: ${(blank.lowest * 100).toFixed(2)}% of the band sits off its own median, under the ${(SCENE_INK_FLOOR * 100).toFixed(2)}% floor. Every scene, lowest: ${table.join(', ')}`,
-                    true,
+                    false,
                     { frameTimeSec: blank.startSec + Math.min(0.5, blank.seconds / 2) }
                 );
             }
