@@ -3088,11 +3088,7 @@ function growToUnion(s) {
     // A shape's own word is part of the drawing. The marks are what the SVG draws, and the word under a
     // bar is a div beside it - so the box stopped at the shape and the label was laid on the caption.
     // Every label's own height is added to the bottom, for any shape that has one.
-    const labels = [...root.querySelectorAll('.brd-elabel')].filter((node) => node.getClientRects().length);
-    if (labels.length && Number.isFinite(bottom)) {
-      const tallest = labels.reduce((most, node) => Math.max(most, node.getBoundingClientRect().height), 0);
-      bottom += tallest + 4;
-    }
+
     return Number.isFinite(top) ? { top, bottom, left, right, h: bottom - top, w: right - left } : null;
   };
   // The region the drawing has to live in: the stage above the caption band, less a margin, less the
@@ -3118,10 +3114,17 @@ function growToUnion(s) {
   // so measuring it alone reserved nothing and the drawing was laid through the sentence. The strip is
   // the measured box when there is one, and a fixed share of the stage when there is not.
   const captionStrip = Math.round(stage.height * 0.2);
+  // A shape's own word is drawn under the shape, and those words live on the stage rather than inside the
+  // scene - so the box the fitter measured stopped at the marks and the word was laid on the caption.
+  // Their height comes out of the region for every drawing that has one.
+  const labelStrip = (() => {
+    const nodes = [...document.querySelectorAll('.brd-elabel')].filter((node) => node.getClientRects().length);
+    return nodes.length ? Math.round(Math.max(...nodes.map((node) => node.getBoundingClientRect().height)) + 6) : 0;
+  })();
   const captionTop = capsRect && capsRect.height > 0 ? Math.min(capsRect.top - 8, bandTop) : bandTop - captionStrip;
   const region = {
     left: stage.left + padX, right: stage.right - padX,
-    top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop, captionTop),
+    top: stage.top + padY, bottom: Math.min(bandTop - padY, labelTop, captionTop) - labelStrip,
   };
   const regionW = region.right - region.left, regionH = region.bottom - region.top;
   if (regionW <= 0 || regionH <= 0) { root.style.transform = savedRootTransform; return; }
