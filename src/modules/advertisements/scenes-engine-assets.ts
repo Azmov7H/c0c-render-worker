@@ -2707,6 +2707,13 @@ function seek(t) {
     if (!on) return;
     if (s.clip && s.clip.readyState >= 2) { const d = s.clip.duration || 0; const want = d > 0.2 ? Math.min(Math.max(u, 0), d - 0.08) : 0; if (Math.abs(s.clip.currentTime - want) > 0.004) { CLIP_SEEKS.push(new Promise((res) => { const done = () => { s.clip.removeEventListener('seeked', done); res(); }; s.clip.addEventListener('seeked', done); setTimeout(res, 500); s.clip.currentTime = want; })); } }
     s.comps.forEach((c) => c.update(u, dur));
+    // A shape's word follows its shape for the whole scene, not just for the layout pass. The label divs
+    // live on the stage and are placed once, from the svg's box at that moment; the caption's own words
+    // arrive as they are spoken, the drawing column re-centres under them, and the svg's box moves and
+    // shrinks after the placement - on the sky film the red bar's label sat 100px right of its bar, half
+    // on the ground. Placing them again for the scene that is on screen costs one rect read a frame and
+    // keeps every label on the shape it names.
+    if (s.elLabels && s.elLabels.length) placeElementLabels(s);
     if (s.chip) {
       const fit = Math.min(1, Math.max(1, s.sceneEl.clientHeight) / Math.max(1, s.content.offsetHeight));
       s.content.style.transform = fit < 1 ? 'scale(' + fit + ')' : '';
