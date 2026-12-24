@@ -281,7 +281,9 @@ export const renderService = {
                 outputSet[`output.verification.${key}`] = output.verification[key];
             }
         }
-        for (const key of ['posterUrl', 'publicId', 'posterPublicId', 'thumbnailCardUrl', 'drawnWith', 'drawFallbackReason'] as const) {
+        // photoGate belongs in this list for the same reason drawnWith does: this is the worker's own
+        // completion, and a field the worker sends but this list does not name is dropped on the floor.
+        for (const key of ['posterUrl', 'publicId', 'posterPublicId', 'thumbnailCardUrl', 'drawnWith', 'drawFallbackReason', 'photoGate'] as const) {
             if (output[key] !== undefined) outputSet[`output.${key}`] = output[key];
         }
         const job = await AdvertisementRenderJob.findOneAndUpdate(

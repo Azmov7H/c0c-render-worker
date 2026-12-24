@@ -235,6 +235,8 @@ export interface IAdvertisementRenderJob extends Document {
         drawnWith?: 'motion' | 'scenes';
         /** Why the requested style could not draw it, when the two differ. */
         drawFallbackReason?: string;
+        /** One line per photograph the film considered, with its score and the verdict. */
+        photoGate?: string[];
         sizeBytes?: number;
         durationSec?: number;
         width?: number;
