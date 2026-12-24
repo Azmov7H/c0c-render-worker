@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '0ab5992813b91c77', // the provider's own allowance travels with a rate-limited search
     'c461da125bb5ef09', // one search a scene, a spent allowance reported as itself, and Pexels behind it
     '1be0e0f744b828a6', // one cap for the kinetic row, read by the schema and the repair pass
     '443c3dc57755ac27', // a scene records the shot the composer chose for its sentence

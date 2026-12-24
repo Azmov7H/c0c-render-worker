@@ -232,7 +232,9 @@ export const resolveQueries = async (
             // A spent allowance is not this query's fault, and writing it down as one is what sent a
             // whole afternoon after the wrong cause. It stops the search and is reported as itself.
             if (isRateLimitedError(error)) {
-                outcomes.push(`${text}=rate-limited`);
+                // The provider's own numbers travel with the outcome: "rate-limited" alone is what let
+                // a guess about the allowance stand for a whole afternoon.
+                outcomes.push(`${text}=rate-limited:${String((error as Error)?.message ?? '').slice(0, 160)}`);
                 return { why: 'rate-limited' };
             }
             outcomes.push(`${text}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
