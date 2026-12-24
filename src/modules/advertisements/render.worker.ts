@@ -736,6 +736,13 @@ const executeMergeJob = async (
                 done.map((chunkJob) => chunkJob.output as { drawnWith?: 'motion' | 'scenes'; drawFallbackReason?: string } | undefined),
                 Boolean(scenesPlan)
             ),
+            // The gate's lines live on the chunk that drew the picture, and the merge job's completion is
+            // the one the API receives - so they were being thrown away with the chunks. They travel out
+            // here the same way drawnWith does.
+            ...(() => {
+                const lines = done.flatMap((chunkJob) => ((chunkJob.output as { photoGate?: string[] } | undefined)?.photoGate ?? []));
+                return lines.length ? { photoGate: lines } : {};
+            })(),
             publicId: video.publicId,
             sizeBytes: videoBuffer.length,
             durationSec: verified.durationSec,

@@ -2327,6 +2327,12 @@ C.diagram = (props, ctx) => {
 const PLAN_SCENES = PLAN.scenes.map((sc, index, all) => {
   const next = all[index + 1];
   if (!next) return sc;
+  // A drawing does not survive a scene boundary. The hold exists so a photograph does not vanish into a
+  // bare ground before the next sentence; on a scene that draws it carried the drawing into the next
+  // scene's caption, and the sky film's call to action played under the previous scene's prism. A scene
+  // with a drawing ends with its own sentence.
+  const draws = (sc.components || []).some((c) => c && c.kind && c.kind !== 'photograph' && c.kind !== 'cta');
+  if (draws) return sc;
   const hold = Math.min(Number(next.start) || sc.end, Number(sc.end) + 1.2);
   return hold > sc.end + 0.01 ? Object.assign({}, sc, { end: hold }) : sc;
 });

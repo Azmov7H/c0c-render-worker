@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '7cf3b215c00df7b3', // a drawing ends with its own sentence, and the gate's lines travel out of the chunks
     '4c86f5497c098845', // a scene leaves with the cut, never faded to a ghost while its sentence is on screen
     'c2313fcf5b80ffe5', // the photograph gate records a verdict for every picture it sees, skipped ones included
     'de797bab19c6575f', // a photograph is scored against its scene's sentence, and one that is a picture of something else is dropped
