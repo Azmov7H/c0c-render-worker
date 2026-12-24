@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '1bf42bb565da7936', // one fitter: growToUnion measures the marks, and a second one measuring the box fought it
     '31e1aa294cb9707b', // the caption's zone and the picture's foot are one number, and the document refuses to draw under the words
     '878b1074ac9a77b2', // the box measures its children, and a drawing fills the box it is given
     '2fde27758b18d628', // a component is fitted to the box it is given, and the box ends at the caption

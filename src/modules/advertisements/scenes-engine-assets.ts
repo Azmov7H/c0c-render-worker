@@ -2507,38 +2507,10 @@ const bd = el('div', 'bd', root);
     if (inst.el) inst.el.dataset.comp = sc.id + ':' + componentIndex.get(c);
     content.appendChild(inst.el); return inst;
   });
-  // A component is fitted to the box it is given, in both directions.
-  //
-  // Downwards: a component taller than the box ran past the picture's foot and landed on the caption
-  // band - on the QA film the comparison's red column covered the words in the caption. Upwards: a
-  // component at its natural size in a box four times bigger is a dot in a black field, which is the
-  // same defect seen from the other side. So the box measures the union of its children and the
-  // drawing fills it: the union is scaled to the box, bounded at both ends so one short word cannot
-  // become a poster and a tall board cannot shrink to a smudge.
-  //
-  // The wrapper is not the measurement: its height is the box by construction, so measuring it always
-  // answered "it fits" and the first attempt at this fixed nothing. The children are what overflow.
-  sceneEl.style.overflow = 'hidden';
-  requestAnimationFrame(() => {
-    try {
-      const availH = sceneEl.clientHeight, availW = sceneEl.clientWidth;
-      if (!availH || !availW) return;
-      const kids = [...content.children].filter((n) => n && n.getBoundingClientRect().height > 0 && n.style.display !== 'none');
-      if (!kids.length) return;
-      const style = getComputedStyle(content);
-      const gap = parseFloat(style.rowGap || style.gap || '0') || 0;
-      const rects = kids.map((n) => n.getBoundingClientRect());
-      const unionH = rects.reduce((h, r) => h + r.height, 0) + gap * Math.max(0, kids.length - 1);
-      const unionW = Math.max(...rects.map((r) => r.width));
-      if (unionH <= 0 || unionW <= 0) return;
-      const fit = Math.min(availH / unionH, availW / unionW);
-      const scale = Math.max(0.45, Math.min(1.6, fit));
-      if (Math.abs(scale - 1) > 0.02) {
-        content.style.transformOrigin = 'center center';
-        content.style.transform = 'scale(' + scale.toFixed(3) + ')';
-      }
-    } catch (e) { }
-  });
+  // The fit is growToUnion's job and only its job. A second fitter lived here for an
+  // afternoon and the two fought: this one scaled the content from a layout measured before the fonts
+  // and the marks settled, the other measured the marks themselves, and the frame ended up with a
+  // drawing 41% wider than its box. One mechanism, in one place.
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   // The credit sits below the caption's glyph box, not inside it: 22px of clear space, its baseline 40px
   // above the foot of the frame, 16px at 70 percent so it reads as a credit rather than a smudge.
