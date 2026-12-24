@@ -55,11 +55,18 @@ export class SceneUndrawableError extends UnprocessableEntityError {
 /** How the panel names a scene: the number it shows, with the plan's id in brackets. */
 export const sceneLabel = (sceneNumber: number, sceneId: string): string => `Scene ${sceneNumber} (${sceneId})`;
 
-/** A refusal about one scene, with the same sentence shape every time. */
+/**
+ * A refusal about one scene, with the same sentence shape every time.
+ *
+ * The fix line says what the platform could not do and what it is doing about it. It used to say
+ * "Edit that scene, or re-plan the film, then render again", which handed the platform's own job
+ * back to the person reading it: the scene is empty because a search found nothing, not because they
+ * wrote it wrong.
+ */
 export const sceneUndrawable = (
     scene: { id: string; number: number },
     problem: string,
-    fix = 'Edit that scene, or re-plan the film, then render again.'
+    fix = 'Nothing is drawn for that frame, so the film stops here rather than shipping a hole; a new plan asks the composer for a picture the library can find.'
 ): SceneUndrawableError =>
     new SceneUndrawableError({
         sceneId: scene.id,
@@ -69,7 +76,10 @@ export const sceneUndrawable = (
     });
 
 /** A refusal about the plan as a whole, where no single scene is the cause. */
-export const filmUndrawable = (problem: string, fix = 'Re-plan the film, then render again.'): SceneUndrawableError =>
+export const filmUndrawable = (
+    problem: string,
+    fix = 'The film stops here rather than shipping a hole; a new plan asks the composer for one the engine can draw.'
+): SceneUndrawableError =>
     new SceneUndrawableError({
         reason: problem,
         message: `This film cannot be drawn: ${problem}. ${fix}`,
