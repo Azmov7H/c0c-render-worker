@@ -1007,6 +1007,7 @@ export const executeRenderJob = async (
         // sentences; the rule keeps it only when it clears a floor and beats the runner-up by a margin,
         // and a rejected picture leaves the scene on the film's ground rather than showing something else.
         let gatedBackdrops = job.config.backdrops;
+        const photoGate: string[] = [];
         try {
             const relevance = await clipPhotoRelevance({});
             if (relevance && job.config.backdrops) {
@@ -1015,12 +1016,13 @@ export const executeRenderJob = async (
                     const scene = sceneList.find((entry) => String(entry.backdrop?.query ?? '') === query);
                     return String(scene?.narration ?? '').trim();
                 };
-                const audit: string[] = [];
-                gatedBackdrops = await gateBackdrops(job.config.backdrops, textFor, relevance, audit);
-                if (audit.length) logger.info(`render job ${jobId}: photograph relevance - ${audit.join('; ')}`);
+                gatedBackdrops = await gateBackdrops(job.config.backdrops, textFor, relevance, photoGate);
+                if (photoGate.length) logger.info(`render job ${jobId}: photograph relevance - ${photoGate.join('; ')}`);
             }
         } catch (error) {
-            logger.info(`render job ${jobId}: the photograph gate was skipped (${error instanceof Error ? error.message.slice(0, 120) : 'unknown'})`);
+            const reason = error instanceof Error ? error.message.slice(0, 120) : 'unknown';
+            photoGate.push(`the gate did not run: ${reason}`);
+            logger.info(`render job ${jobId}: the photograph gate was skipped (${reason})`);
         }
         const html = renderDocumentHtml({
             choice: renderDocument,
@@ -1481,6 +1483,9 @@ export const executeRenderJob = async (
                 posterPublicId: posterUpload?.publicId,
                 thumbnailCardUrl: cardUpload?.secureUrl,
                 drawnWith: renderDocument.kind,
+                // The gate's decisions travel with the job, so the question "did it run and what did it
+                // think" is answered by the job record rather than by a CI log.
+                ...(photoGate.length ? { photoGate } : {}),
                 ...((renderDocument.fallbackReason ?? forcedMotionReason)
                     ? { drawFallbackReason: (renderDocument.fallbackReason ?? forcedMotionReason) as string }
                     : {}),

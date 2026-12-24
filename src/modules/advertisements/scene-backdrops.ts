@@ -548,27 +548,34 @@ export const gateBackdrops = async (
     relevance: PhotoRelevance | null,
     audit?: string[]
 ): Promise<Record<string, string>> => {
-    if (!relevance) return images;
     const entries = Object.entries(images);
+    // A gate that skips silently reports its own absence as a fact about the picture. Every photograph
+    // gets a line, including the ones that were never scored and why.
+    if (!relevance) {
+        entries.forEach(([query, url]) => audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: the relevance model did not load`));
+        return images;
+    }
     if (!entries.length) return images;
     const texts = entries.map(([query]) => textFor(query)).filter((text) => text.trim().length > 0);
     const kept: Record<string, string> = {};
     for (const [query, url] of entries) {
         const text = textFor(query);
         if (!text.trim()) {
+            audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: no sentence was found for this scene, so nothing could be scored`);
             kept[query] = url;
             continue;
         }
         const contrasts = texts.filter((other) => other !== text).slice(0, 6);
         const scored = await relevance.score(url, text, contrasts).catch(() => null);
         if (!scored) {
+            audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: the model returned no score`);
             kept[query] = url;
             continue;
         }
         const margin = scored.best - scored.runnerUp;
         const pass = scored.best >= MIN_PHOTO_SCORE && margin >= MIN_PHOTO_MARGIN;
         audit?.push(
-            `${query} -> ${url.split('/').pop()} best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} ${pass ? 'KEPT' : 'DROPPED (not a picture of this sentence)'}`
+            `${query} | sentence="${text.slice(0, 60)}" | best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} floor=${MIN_PHOTO_SCORE} need=${MIN_PHOTO_MARGIN} | ${pass ? 'KEPT' : 'DROPPED (not a picture of this sentence)'}`
         );
         if (pass) kept[query] = url;
     }
