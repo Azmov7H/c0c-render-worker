@@ -1021,7 +1021,14 @@ export const executeRenderJob = async (
         try {
             const relevance = await clipPhotoRelevance({});
             if (relevance && job.config.backdrops) {
-                const sceneList = ((motion as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ?? []);
+                // The scenes the document actually draws. Reading them off `motion` found none of the
+                // queries the map is keyed by, so every picture was skipped as "no sentence for this
+                // scene" - a mapping miss that read, in the record, like a considered verdict.
+                const sceneList = ((
+                    (renderDocument as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ??
+                    (motion as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ??
+                    []
+                ));
                 const textFor = (query: string): string => {
                     const scene = sceneList.find((entry) => String(entry.backdrop?.query ?? '') === query);
                     return String(scene?.narration ?? '').trim();
