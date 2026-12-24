@@ -72,6 +72,17 @@ const queryWords = (query: string): string[] =>
  * read the way the images step reads alt text: a word present in it counts, and a provider that
  * sends no description is not punished for it.
  */
+/**
+ * What this is, and what it is not.
+ *
+ * It is NOT a relevance check for the film. It compares the search phrase with the caption the library
+ * wrote for the photograph - its description and tags - and never compares the photograph with the
+ * sentence the scene is about. Two words of overlap and a photograph passes however wrong it is: a
+ * sentence about particles was illustrated with a picture of a full letterbox, because "press" and
+ * "full" were in its description. Anything that reads this function as evidence that a retrieved
+ * picture is about the scene is reading it wrong, and that misreading is written here so nobody makes
+ * it again.
+ */
 export const backdropScore = (query: string, hit: { alt?: string; tags?: string[] }): number => {
     const text = `${hit.alt ?? ''} ${(hit.tags ?? []).join(' ')}`.toLowerCase().trim();
     if (!text) return -1;

@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '24dab58e753b4424', // the search's own note: it compares the phrase with the library's caption, not the picture with the sentence
     '6e317db20732504f', // the search audit: what each candidate looked like and how it scored
     '0ab5992813b91c77', // the provider's own allowance travels with a rate-limited search
     'c461da125bb5ef09', // one search a scene, a spent allowance reported as itself, and Pexels behind it
