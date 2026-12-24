@@ -190,7 +190,9 @@ export const resolveQueries = async (
     /** Filled with the creator each resolved photograph reports, keyed like the image map. */
     credits?: Record<string, string>,
     /** Filled with what happened to the provider: a spent allowance is not a failed query. */
-    signal?: ResolveQueriesSignal
+    signal?: ResolveQueriesSignal,
+    /** Filled with what each candidate looked like and how it scored, for the record. */
+    audit?: string[]
 ): Promise<Record<string, string>> => {
     // One query at a time, so a photograph already used behind another scene is not handed back for
     // this one: the provider's first hit for two similar queries is often the same picture.
@@ -217,13 +219,21 @@ export const resolveQueries = async (
             const url = hit?.url;
             if (!hit || !url) return { why: 'empty' };
             if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return { why: 'not-allowed' };
-            if (used.has(photoKey(url))) return { why: 'duplicate' };
+            if (used.has(photoKey(url))) {
+                audit?.push(`${text} -> duplicate of a picture already in the film`);
+                return { why: 'duplicate' };
+            }
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. One word of a multi-word query is enough when the query itself is the
             // word: "blue" under a photograph of the sky is the sky.
             const score = backdropScore(text, hit);
             const floor = queryWords(text).length > 1 ? MIN_BACKDROP_SCORE : 1;
-            if (score >= 0 && score < floor) return { why: 'rejected' };
+            const described = `alt="${String(hit.alt ?? '').slice(0, 70)}" tags="${(hit.tags ?? []).slice(0, 5).join(', ')}"`;
+            if (score >= 0 && score < floor) {
+                audit?.push(`${text} -> ${described} score=${score}/${floor} REJECTED (carries too few of the query's words)`);
+                return { why: 'rejected' };
+            }
+            audit?.push(`${text} -> ${described} score=${score === -1 ? 'no description' : `${score}/${floor}`} ACCEPTED`);
             // The creator travels out with the photograph, not on its own: a hit that is rejected
             // below is never drawn, and crediting it put another photographer's name on the picture
             // that was drawn.
@@ -321,6 +331,13 @@ export interface JobBackdropOptions {
     /** Filled with the creator each photograph reports, so the renderer can draw its source line. */
     credits?: Record<string, string>;
     /**
+     * Filled with what the search found and what the pipeline thought of it, one line per candidate:
+     * the query, the photograph's own description and tags, the relevance score and the floor it had
+     * to clear. Written onto the job so the question "is it finding too few, or settling for any
+     * picture" can be answered from the record instead of from opinion.
+     */
+    audit?: string[];
+    /**
      * A second provider, used only when the first says its allowance is spent.
      *
      * Unsplash answers better photographs, so it is asked first and always. Pexels is not a split of
@@ -404,7 +421,14 @@ export const backdropsForJob = async (
     }
 
     const signal: ResolveQueriesSignal = { rateLimited: false, unsearched: [] };
-    const resolved = await resolveQueries(queries.slice(0, MAX_BACKDROP_QUERIES), port, [], options.credits, signal);
+    const resolved = await resolveQueries(
+        queries.slice(0, MAX_BACKDROP_QUERIES),
+        port,
+        [],
+        options.credits,
+        signal,
+        options.audit
+    );
     if (signal.rateLimited) {
         const stillMissing = queries.filter((query) => !resolved[query]);
         options.warn?.(
@@ -416,7 +440,9 @@ export const backdropsForJob = async (
                 stillMissing,
                 options.fallbackPort,
                 Object.values(resolved),
-                options.credits
+                options.credits,
+                undefined,
+                options.audit
             );
             const recovered = Object.keys(second).length;
             Object.assign(resolved, second);
