@@ -2733,8 +2733,12 @@ function seek(t) {
     // frame at any second is measurably not the frame at the one before it.
     const driftX = (prog - 0.5) * 26 * DIR;
     const driftY = (0.5 - prog) * 12;
-    s.sceneEl.style.opacity = 1 - ex;
-    if (s.labelEl) s.labelEl.style.opacity = String(Math.max(0, 1 - ex));
+    // A scene leaves with the cut, not with a fade. The exit took the whole column to zero over the last
+    // 0.4s, so a drawing was a ghost for a second while its own sentence was still on screen - measured
+    // on the sky film at 56s, where the bands read 62,46,41 against 73,69,58 two seconds later. The
+    // entrance was fixed the same way: a drawing is whole until it is gone.
+    s.sceneEl.style.opacity = 1;
+    if (s.labelEl) s.labelEl.style.opacity = '1';
     s.sceneEl.style.transform = \`translate(\${driftX.toFixed(2)}px, \${(driftY - ex * 24).toFixed(2)}px) scale(\${push - ex * 0.02})\`;
   });
   const sc = active.sc; const u = t - sc.start;
