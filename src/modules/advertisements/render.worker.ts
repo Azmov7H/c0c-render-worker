@@ -1024,19 +1024,39 @@ export const executeRenderJob = async (
                 // The scenes the document actually draws. Reading them off `motion` found none of the
                 // queries the map is keyed by, so every picture was skipped as "no sentence for this
                 // scene" - a mapping miss that read, in the record, like a considered verdict.
-                // An array or a map of scenes, whichever the document carries: reading it as an array
-                // threw "sceneList.find is not a function", which the record now says out loud instead
-                // of leaving a skip that looks like a verdict.
+                // The plan the document carries is a ScenesProject, whose scenes sit one level down in
+                // `scenes.scenes`; reading the wrapper's own values found no scene either and produced
+                // the same skip. So unwrap every shape a document can carry - the plan itself, an array
+                // of scenes, or a map of them - before looking for the sentence.
+                type SceneEntry = { id?: string; narration?: string; backdrop?: { query?: string } };
                 const rawScenes = ((renderDocument as unknown as { scenes?: unknown }).scenes ??
                     (motion as unknown as { scenes?: unknown }).scenes ??
                     []) as unknown;
-                const sceneList: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> = Array.isArray(rawScenes)
-                    ? (rawScenes as Array<{ id?: string; narration?: string; backdrop?: { query?: string } }>)
-                    : Object.values((rawScenes ?? {}) as Record<string, { id?: string; narration?: string; backdrop?: { query?: string } }>);
-                const textFor = (query: string): string => {
-                    const scene = sceneList.find((entry) => String(entry.backdrop?.query ?? '') === query);
-                    return String(scene?.narration ?? '').trim();
+                const sceneEntries = (raw: unknown): SceneEntry[] => {
+                    if (Array.isArray(raw)) return raw as SceneEntry[];
+                    const inner = (raw as { scenes?: unknown } | null | undefined)?.scenes;
+                    if (Array.isArray(inner)) return inner as SceneEntry[];
+                    return Object.values((raw ?? {}) as Record<string, SceneEntry>).filter(
+                        (entry) => Boolean(entry) && typeof entry === 'object'
+                    );
                 };
+                const sceneList = sceneEntries(rawScenes);
+                // A repeated search is renamed `${query} ${n}` on its way to the job, so the scene that
+                // holds the sentence is still the one that asked for the original words.
+                const textByQuery = new Map<string, string>();
+                for (const scene of sceneList) {
+                    const query = String(scene?.backdrop?.query ?? '').trim();
+                    if (!query || textByQuery.has(query)) continue;
+                    textByQuery.set(query, String(scene?.narration ?? '').trim());
+                }
+                const textFor = (query: string): string =>
+                    textByQuery.get(query) ?? textByQuery.get(query.replace(/ \d+$/, '')) ?? '';
+                const withSentence = Object.keys(job.config.backdrops ?? {}).filter((query) => textFor(query)).length;
+                // How far the lookup got, as a fact on the record: a gate that scores nothing has to
+                // say whether the pictures were wrong or the plan never reached it.
+                photoGate.push(
+                    `the plan's ${sceneList.length} scene(s) carried a sentence for ${withSentence} of them`
+                );
                 gatedBackdrops = await gateBackdrops(job.config.backdrops, textFor, relevance, photoGate);
                 if (photoGate.length) logger.info(`render job ${jobId}: photograph relevance - ${photoGate.join('; ')}`);
             }
