@@ -1007,7 +1007,10 @@ export const executeRenderJob = async (
         // sentences; the rule keeps it only when it clears a floor and beats the runner-up by a margin,
         // and a rejected picture leaves the scene on the film's ground rather than showing something else.
         let gatedBackdrops = job.config.backdrops;
-        const photoGate: string[] = [];
+        // A line even when there is nothing to say. The job's photoGate is an array, and an array's
+        // default is empty, so "the gate ran and saw nothing" and "the gate never ran" read the same in
+        // the record - which is the reporting failure this record exists to end.
+        const photoGate: string[] = [`gate ran on ${Object.keys(job.config.backdrops ?? {}).length} resolved picture(s)`];
         try {
             const relevance = await clipPhotoRelevance({});
             if (relevance && job.config.backdrops) {
