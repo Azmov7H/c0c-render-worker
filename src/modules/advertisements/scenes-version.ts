@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '4ecc5277ace9ce62', // a drawing part arrives whole and travels; it never fades up from the ground
     'bd9dc566c38c68e9', // the plan records the rules version that made it, so a film is judged by the rules it was made under
     'ea1c4e5db86d0a87', // the grade is asked of the photograph behind the words, not of the scene's kind
     '1bf42bb565da7936', // one fitter: growToUnion measures the marks, and a second one measuring the box fought it

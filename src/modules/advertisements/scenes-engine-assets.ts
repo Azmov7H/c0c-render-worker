@@ -2298,7 +2298,10 @@ C.diagram = (props, ctx) => {
     update(u, dur) {
       svgParts.forEach((part, index) => {
         const p = ramp(u, partCue(index, dur), 0.3);
-        part.node.style.opacity = p <= 0 ? '0' : String(p);
+        // A part arrives whole and travels into place; it does not fade up. A drawing at 40 percent is a
+        // drawing that can be missed, and the reviewer who skims a second of a scene is the person this
+        // film is for. Opacity is the switch for "not here yet"; the movement is what makes it arrive.
+        part.node.style.opacity = p <= 0 ? '0' : '1';
         part.node.setAttribute('transform', 'translate(' + (travel * 6 * (1 - p)).toFixed(2) + ' 0)');
         if (part.kind === 'band' && part.w > 0) {
           part.node.setAttribute('width', (part.w * (0.25 + 0.75 * p)).toFixed(2));
@@ -2309,7 +2312,7 @@ C.diagram = (props, ctx) => {
         const index = Number(node.dataset.shape || '-1');
         if (index < 0) return;
         const p = ramp(u, partCue(index, dur), 0.3);
-        node.style.opacity = p <= 0 ? '0' : String(p);
+        node.style.opacity = p <= 0 ? '0' : '1';
       });
     },
   };
