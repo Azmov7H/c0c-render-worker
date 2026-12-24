@@ -630,6 +630,10 @@ export { themeTokensSchema as sceneThemeSchema };
 
 export const scenesProjectSchema = z.object({
     version: z.literal(SCENES_SCHEMA_VERSION),
+    // The rules that chose what each scene draws, as they stood when this plan was made. A plan is an
+    // input with a vintage: shapes are emitted here and stored, so a rule added later cannot reach a
+    // film already planned, and a film is judged by the rules it was made under.
+    rulesVersion: z.string().optional(),
     language: z.enum(['ar', 'en']),
     direction: z.enum(['rtl', 'ltr']),
     topic: txt(60),
