@@ -1024,11 +1024,15 @@ export const executeRenderJob = async (
                 // The scenes the document actually draws. Reading them off `motion` found none of the
                 // queries the map is keyed by, so every picture was skipped as "no sentence for this
                 // scene" - a mapping miss that read, in the record, like a considered verdict.
-                const sceneList = ((
-                    (renderDocument as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ??
-                    (motion as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ??
-                    []
-                ));
+                // An array or a map of scenes, whichever the document carries: reading it as an array
+                // threw "sceneList.find is not a function", which the record now says out loud instead
+                // of leaving a skip that looks like a verdict.
+                const rawScenes = ((renderDocument as unknown as { scenes?: unknown }).scenes ??
+                    (motion as unknown as { scenes?: unknown }).scenes ??
+                    []) as unknown;
+                const sceneList: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> = Array.isArray(rawScenes)
+                    ? (rawScenes as Array<{ id?: string; narration?: string; backdrop?: { query?: string } }>)
+                    : Object.values((rawScenes ?? {}) as Record<string, { id?: string; narration?: string; backdrop?: { query?: string } }>);
                 const textFor = (query: string): string => {
                     const scene = sceneList.find((entry) => String(entry.backdrop?.query ?? '') === query);
                     return String(scene?.narration ?? '').trim();
