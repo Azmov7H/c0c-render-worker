@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'de797bab19c6575f', // a photograph is scored against its scene's sentence, and one that is a picture of something else is dropped
     '0ae4ec98cf13c373', // a shape's word is placed again while its scene is on screen, so it stays on its shape
     '4ecc5277ace9ce62', // a drawing part arrives whole and travels; it never fades up from the ground
     'bd9dc566c38c68e9', // the plan records the rules version that made it, so a film is judged by the rules it was made under

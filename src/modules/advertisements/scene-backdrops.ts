@@ -475,3 +475,104 @@ export const backdropsForJob = async (
     }
     return resolved;
 };
+
+/**
+ * Whether a photograph is a picture of the sentence, decided by a number rather than an opinion.
+ *
+ * The word-overlap score above compares the search phrase with the library's own caption for the
+ * picture, and the comment on it says plainly that this is not a relevance check: a sentence about
+ * particles was illustrated with a full letterbox because "press" and "full" were in its description.
+ * This is the check that compares the picture with the scene itself. CLIP embeds the image and the
+ * sentences into one space, so the picture scores against the sentence the scene is about and against
+ * the film's other sentences at the same time; the best of those is the score, and the runner-up says
+ * whether the picture is about THIS sentence or merely about the film's subject. A photograph has to
+ * clear a floor and beat the runner-up by a margin, and one that cannot is dropped so the scene falls
+ * back to its ground rather than showing a picture of something else.
+ *
+ * The number informs and the rule decides: nothing here asks a model to choose a picture.
+ */
+export interface PhotoRelevance {
+    score(url: string, text: string, contrasts: readonly string[]): Promise<{ best: number; runnerUp: number } | null>;
+}
+
+/** Below this the picture is not about the sentence. */
+export const MIN_PHOTO_SCORE = 0.3;
+/** And it has to beat the film's other sentences by this much, or it is only about the subject. */
+export const MIN_PHOTO_MARGIN = 0.04;
+
+/**
+ * CLIP through the transformer runtime the worker already installs for alignment, so this costs no
+ * new dependency: the model is the same kind of download as the alignment one and lives in the same
+ * cache directory. Returns null when the model cannot load, and the caller keeps today's behaviour.
+ */
+export const clipPhotoRelevance = async (options: { cacheDir?: string } = {}): Promise<PhotoRelevance | null> => {
+    try {
+        const transformers = '@huggingface/transformers';
+        const loaded = (await import(transformers)) as unknown as {
+            env: { cacheDir?: string };
+            pipeline: (task: string, model: string, options?: Record<string, unknown>) => Promise<unknown>;
+        };
+        if (options.cacheDir) loaded.env.cacheDir = options.cacheDir;
+        const classify = (await loaded.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', {
+            dtype: 'q8',
+        })) as (image: string, labels: string[]) => Promise<Array<{ label: string; score: number }>>;
+        return {
+            async score(url, text, contrasts) {
+                const labels = [text, ...contrasts].map((label) => String(label || '').trim()).filter(Boolean);
+                if (labels.length < 2) return null;
+                const answer = await classify(url, labels);
+                if (!Array.isArray(answer) || !answer.length) return null;
+                const own = answer.find((row) => row.label === labels[0]);
+                const others = answer.filter((row) => row.label !== labels[0]);
+                if (!own) return null;
+                const runnerUp = others.reduce((top, row) => Math.max(top, Number(row.score) || 0), 0);
+                return { best: Number(own.score) || 0, runnerUp };
+            },
+        };
+    } catch (error) {
+        logger.info(`backdrops: the relevance model did not load, so photographs are taken as the library ranks them: ${error instanceof Error ? error.message.slice(0, 120) : 'unknown'}`);
+        return null;
+    }
+};
+
+/**
+ * The photographs that show the sentence they were searched for, and the ones that go back.
+ *
+ * A rejected picture leaves its scene without one on purpose: the engine draws the scene on the film's
+ * own ground, which is a plain frame rather than a wrong picture - and a wrong picture is the thing the
+ * reviewer sees first.
+ */
+export const gateBackdrops = async (
+    images: Record<string, string>,
+    textFor: (query: string) => string,
+    relevance: PhotoRelevance | null,
+    audit?: string[]
+): Promise<Record<string, string>> => {
+    if (!relevance) return images;
+    const entries = Object.entries(images);
+    if (!entries.length) return images;
+    const texts = entries.map(([query]) => textFor(query)).filter((text) => text.trim().length > 0);
+    const kept: Record<string, string> = {};
+    for (const [query, url] of entries) {
+        const text = textFor(query);
+        if (!text.trim()) {
+            kept[query] = url;
+            continue;
+        }
+        const contrasts = texts.filter((other) => other !== text).slice(0, 6);
+        const scored = await relevance.score(url, text, contrasts).catch(() => null);
+        if (!scored) {
+            kept[query] = url;
+            continue;
+        }
+        const margin = scored.best - scored.runnerUp;
+        const pass = scored.best >= MIN_PHOTO_SCORE && margin >= MIN_PHOTO_MARGIN;
+        audit?.push(
+            `${query} -> ${url.split('/').pop()} best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} ${pass ? 'KEPT' : 'DROPPED (not a picture of this sentence)'}`
+        );
+        if (pass) kept[query] = url;
+    }
+    const dropped = entries.length - Object.keys(kept).length;
+    if (dropped > 0) logger.info(`backdrops: ${dropped} photograph(s) dropped as pictures of something else`);
+    return kept;
+};

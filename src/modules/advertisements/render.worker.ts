@@ -50,6 +50,7 @@ import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml, scenesPlanR
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { assertSceneDocumentDrawable } from './scene-document-guard';
 import { boardGateTargets, checkBoardFrame, frameFor, measureBoardFrame } from './scenes-board-gate';
+import { clipPhotoRelevance, gateBackdrops } from './scene-backdrops';
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
@@ -1000,6 +1001,27 @@ export const executeRenderJob = async (
                 `render job ${jobId}: ${captioned.removed} spoken sentence layer(s) moved out of the frame into the caption band`
             );
         }
+        // A photograph has to be a picture of its sentence, not of the film's subject. The library
+        // answered on the words in its own caption, so a sentence about the atmosphere came back with a
+        // desert road. CLIP scores the picture against the scene's sentence and against the film's other
+        // sentences; the rule keeps it only when it clears a floor and beats the runner-up by a margin,
+        // and a rejected picture leaves the scene on the film's ground rather than showing something else.
+        let gatedBackdrops = job.config.backdrops;
+        try {
+            const relevance = await clipPhotoRelevance({});
+            if (relevance && job.config.backdrops) {
+                const sceneList = ((motion as unknown as { scenes?: Array<{ id?: string; narration?: string; backdrop?: { query?: string } }> }).scenes ?? []);
+                const textFor = (query: string): string => {
+                    const scene = sceneList.find((entry) => String(entry.backdrop?.query ?? '') === query);
+                    return String(scene?.narration ?? '').trim();
+                };
+                const audit: string[] = [];
+                gatedBackdrops = await gateBackdrops(job.config.backdrops, textFor, relevance, audit);
+                if (audit.length) logger.info(`render job ${jobId}: photograph relevance - ${audit.join('; ')}`);
+            }
+        } catch (error) {
+            logger.info(`render job ${jobId}: the photograph gate was skipped (${error instanceof Error ? error.message.slice(0, 120) : 'unknown'})`);
+        }
         const html = renderDocumentHtml({
             choice: renderDocument,
             motionHtml: () =>
@@ -1027,7 +1049,7 @@ export const executeRenderJob = async (
                     // The photographs the app resolved when it queued the job: this process has no
                     // image provider of its own, and a backdrop scene without one screenshots as
                     // the theme's near-black ground.
-                    images: job.config.backdrops,
+                    images: gatedBackdrops,
                     // The user's own choice, carried on the job like the video style.
                     captions: job.config.captions !== false,
                     // The same strip the motion engine is handed, so a hybrid video and an images
