@@ -186,7 +186,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .prog{position:absolute;bottom:0;left:0;right:0;height:6px;background:color-mix(in srgb,var(--text) 9%,transparent)}
 .progfill{height:100%;width:0;background:var(--accent-text);float:right}
 .caps{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;font-size:34px;font-weight:700;line-height:1.35;color:var(--text);z-index:6;padding:0 40px;pointer-events:none}
-.caps .pill{display:inline-block;max-width:100%;box-sizing:border-box;padding:.6em 1em;border-radius:calc(12px * var(--bs,1));text-align:center;color:#FFFFFF;background:rgba(0,0,0,.72);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.caps .pill{display:block;width:100%;max-width:100%;box-sizing:border-box;padding:.6em 1em;border-radius:calc(12px * var(--bs,1));text-align:center;color:#FFFFFF;background:rgba(0,0,0,.72);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 .caps .on{color:var(--cap-on,var(--warn-text))}
 /* scene layout */
 .scene{position:absolute;left:32px;right:32px;top:150px;bottom:150px;display:none;flex-direction:column;justify-content:center;gap:40px;z-index:2}
@@ -2499,21 +2499,35 @@ const bd = el('div', 'bd', root);
     if (inst.el) inst.el.dataset.comp = sc.id + ':' + componentIndex.get(c);
     content.appendChild(inst.el); return inst;
   });
-  // A component taller than the box it is given runs past the picture's foot and lands on the caption
-  // band: on the QA film the comparison's red column covered the words "الأزرق أكتر من" in the caption.
-  // The box is the picture, and the caption band is a reserved region, so the component is fitted to
-  // the box rather than allowed to overflow it. The scene clips as a guarantee behind the measurement,
-  // because a measurement taken once at mount can be wrong by a frame's worth of layout.
+  // A component is fitted to the box it is given, in both directions.
+  //
+  // Downwards: a component taller than the box ran past the picture's foot and landed on the caption
+  // band - on the QA film the comparison's red column covered the words in the caption. Upwards: a
+  // component at its natural size in a box four times bigger is a dot in a black field, which is the
+  // same defect seen from the other side. So the box measures the union of its children and the
+  // drawing fills it: the union is scaled to the box, bounded at both ends so one short word cannot
+  // become a poster and a tall board cannot shrink to a smudge.
+  //
+  // The wrapper is not the measurement: its height is the box by construction, so measuring it always
+  // answered "it fits" and the first attempt at this fixed nothing. The children are what overflow.
   sceneEl.style.overflow = 'hidden';
   requestAnimationFrame(() => {
     try {
-      const avail = sceneEl.clientHeight;
-      if (!avail) return;
-      const rect = content.getBoundingClientRect();
-      const natural = Math.max(content.scrollHeight, Math.round(rect.height));
-      if (natural > avail + 1) {
+      const availH = sceneEl.clientHeight, availW = sceneEl.clientWidth;
+      if (!availH || !availW) return;
+      const kids = [...content.children].filter((n) => n && n.getBoundingClientRect().height > 0 && n.style.display !== 'none');
+      if (!kids.length) return;
+      const style = getComputedStyle(content);
+      const gap = parseFloat(style.rowGap || style.gap || '0') || 0;
+      const rects = kids.map((n) => n.getBoundingClientRect());
+      const unionH = rects.reduce((h, r) => h + r.height, 0) + gap * Math.max(0, kids.length - 1);
+      const unionW = Math.max(...rects.map((r) => r.width));
+      if (unionH <= 0 || unionW <= 0) return;
+      const fit = Math.min(availH / unionH, availW / unionW);
+      const scale = Math.max(0.45, Math.min(1.6, fit));
+      if (Math.abs(scale - 1) > 0.02) {
         content.style.transformOrigin = 'center center';
-        content.style.transform = 'scale(' + (avail / natural).toFixed(3) + ')';
+        content.style.transform = 'scale(' + scale.toFixed(3) + ')';
       }
     } catch (e) { }
   });
