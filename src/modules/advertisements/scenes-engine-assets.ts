@@ -492,7 +492,15 @@ if (CAP_BAND > 0) {
   // the caption 22px above the credit, and the type right-aligned to that margin so a long caption grows
   // toward the margin instead of into anything.
   const fadeH = Math.round(H * 0.39);
-  caps.style.bottom = '0px'; caps.style.height = fadeH + 'px';
+  // The caption's zone and the picture's foot are the same number now.
+  //
+  // They were two: the zone was 39% of the frame and the reserved strip the picture stopped at was
+  // 19%, so on a 720p frame the caption's first line sat 141px inside the drawing - the comparison's
+  // red column covered the words, and the band-shaped black areas were really the strip showing
+  // through where the drawing stopped short. One number decides both, and the ground look's single
+  // line sits at the top of it rather than in the middle of the picture.
+  const capsH = LOOK_GROUND ? CAP_BAND : fadeH;
+  caps.style.bottom = '0px'; caps.style.height = capsH + 'px';
   // The document is RTL, so the cross axis runs right to left: flex-start puts the column against the
   // right margin, which is where the title already sits.
   caps.style.flexDirection = 'column'; caps.style.justifyContent = 'flex-end'; caps.style.alignItems = 'center';
@@ -2671,6 +2679,19 @@ const bd = el('div', 'bd', root);
   }
   return { sc, sceneEl, content, bd, cr, chip, shade, clip, labelEl, elLabels, hasBd: bd.style.display !== 'none', comps, idx, plate: sc.components.length === 1 && sc.components[0].kind === 'cta' };
 });
+// The picture and the caption cannot overlap, and a film that draws under its words is not a film
+// anyone can review. Both numbers come from the band above; this refuses the document if a future
+// change lets them drift apart again, which is how the collision survived a whole afternoon.
+if (CAP_BAND > 0) {
+  const capsTop = H - CAP_BAND;
+  const offenders = scenes.filter((entry) => {
+    const rect = entry.sceneEl.getBoundingClientRect();
+    return rect.height > 0 && Math.round(rect.bottom) > Math.round(capsTop) + 2;
+  });
+  if (offenders.length) {
+    throw new Error('the picture runs under the caption: ' + offenders.map((entry) => entry.sc.id + '@' + Math.round(entry.sceneEl.getBoundingClientRect().bottom) + 'px').join(', ') + ' against a caption top of ' + capsTop + 'px');
+  }
+}
 const TOTAL = PLAN.scenes[PLAN.scenes.length - 1].end;
 const EXIT = 0.4 / E;
 
