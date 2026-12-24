@@ -2499,6 +2499,24 @@ const bd = el('div', 'bd', root);
     if (inst.el) inst.el.dataset.comp = sc.id + ':' + componentIndex.get(c);
     content.appendChild(inst.el); return inst;
   });
+  // A component taller than the box it is given runs past the picture's foot and lands on the caption
+  // band: on the QA film the comparison's red column covered the words "الأزرق أكتر من" in the caption.
+  // The box is the picture, and the caption band is a reserved region, so the component is fitted to
+  // the box rather than allowed to overflow it. The scene clips as a guarantee behind the measurement,
+  // because a measurement taken once at mount can be wrong by a frame's worth of layout.
+  sceneEl.style.overflow = 'hidden';
+  requestAnimationFrame(() => {
+    try {
+      const avail = sceneEl.clientHeight;
+      if (!avail) return;
+      const rect = content.getBoundingClientRect();
+      const natural = Math.max(content.scrollHeight, Math.round(rect.height));
+      if (natural > avail + 1) {
+        content.style.transformOrigin = 'center center';
+        content.style.transform = 'scale(' + (avail / natural).toFixed(3) + ')';
+      }
+    } catch (e) { }
+  });
   // The source line sits on the stage, not inside the backdrop: the backdrop is scaled for its slow zoom and would push a bottom line out of frame.
   // The credit sits below the caption's glyph box, not inside it: 22px of clear space, its baseline 40px
   // above the foot of the frame, 16px at 70 percent so it reads as a credit rather than a smudge.

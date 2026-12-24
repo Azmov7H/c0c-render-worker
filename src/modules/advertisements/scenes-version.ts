@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '2fde27758b18d628', // a component is fitted to the box it is given, and the box ends at the caption
     '77613a095e31de8c', // a refusal says what the platform did and not what the person should fix
     '24dab58e753b4424', // the search's own note: it compares the phrase with the library's caption, not the picture with the sentence
     '6e317db20732504f', // the search audit: what each candidate looked like and how it scored
