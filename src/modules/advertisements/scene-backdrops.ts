@@ -159,12 +159,38 @@ export const screenQueries = (project: ScenesProject): string[] => {
 export const MAX_BACKDROP_QUERIES = Number.POSITIVE_INFINITY;
 
 /** Resolve a list of queries, one at a time, never handing back a photograph already in use. */
+/**
+ * Whether a provider refused because the allowance is spent rather than because the query found nothing.
+ *
+ * These are different facts and they used to be written down as the same one. On 24 Dec seven of twelve
+ * photographs resolved, the five misses were recorded as queries that found nothing, and the whole
+ * afternoon went into the queries - which were fine. The allowance was gone. A rate limit stops the
+ * search instead of being counted against the sentence, and the caller can fall to the second provider
+ * or wait.
+ */
+export const isRateLimitedError = (error: unknown): boolean => {
+    const candidate = error as { statusCode?: unknown; status?: unknown; name?: unknown; message?: unknown };
+    if (candidate?.statusCode === 429 || candidate?.status === 429) return true;
+    if (String(candidate?.name ?? '').toLowerCase().includes('quota')) return true;
+    return /rate limit|too many requests|quota/i.test(String(candidate?.message ?? ''));
+};
+
+/** What the resolution learned about the provider, beside the map it produced. */
+export interface ResolveQueriesSignal {
+    /** True once a provider said its allowance is spent: the rest of the film was not searched. */
+    rateLimited: boolean;
+    /** The queries that were never searched because of it, so the caller can hand them on. */
+    unsearched: string[];
+}
+
 export const resolveQueries = async (
     queries: readonly string[],
     port: BackdropPort,
     exclude: readonly string[] = [],
     /** Filled with the creator each resolved photograph reports, keyed like the image map. */
-    credits?: Record<string, string>
+    credits?: Record<string, string>,
+    /** Filled with what happened to the provider: a spent allowance is not a failed query. */
+    signal?: ResolveQueriesSignal
 ): Promise<Record<string, string>> => {
     // One query at a time, so a photograph already used behind another scene is not handed back for
     // this one: the provider's first hit for two similar queries is often the same picture.
@@ -177,7 +203,7 @@ export const resolveQueries = async (
     let rejected = 0;
     const outcomes: string[] = [];
     // What one search means: a photograph this film can use, or why it cannot.
-    const attempt = async (text: string): Promise<{ url?: string; credit?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' }> => {
+    const attempt = async (text: string): Promise<{ url?: string; credit?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' }> => {
         try {
             const searchOnce = () => port.search(text, { exclude: [...used] });
             let found = await searchOnce();
@@ -203,35 +229,67 @@ export const resolveQueries = async (
             // that was drawn.
             return { url, why: 'ok', credit: hit.credit };
         } catch (error) {
+            // A spent allowance is not this query's fault, and writing it down as one is what sent a
+            // whole afternoon after the wrong cause. It stops the search and is reported as itself.
+            if (isRateLimitedError(error)) {
+                outcomes.push(`${text}=rate-limited`);
+                return { why: 'rate-limited' };
+            }
             outcomes.push(`${text}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
             return { why: 'error' };
         }
     };
-    for (const query of queries) {
-        // The query, then its words one at a time, then the query with a word that names a different
-        // photograph of the same thing. Each step is a real search, so the provider is asked at most
-        // four times for one scene and usually once.
-        const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
-        const candidates = [query, ...words, ...(words.length ? [`${words[0]} close up`, `${words[0]} texture`] : [])];
-        let placed: { url?: string; credit?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' } = {};
-        let last: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' = 'empty';
-        for (const candidate of candidates) {
-            if (!candidate.trim()) continue;
-            placed = await attempt(candidate);
-            last = placed.why ?? 'empty';
-            if (placed.url) break;
-        }
-        if (!placed.url) {
-            if (last === 'rejected') rejected += 1;
-            outcomes.push(`${query}=${last}`);
-            continue;
-        }
+    type Attempt = { url?: string; credit?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' };
+    const place = (query: string, placed: Attempt): boolean => {
+        if (!placed.url) return false;
         used.add(photoKey(placed.url));
         images[query] = placed.url;
         // Keyed by the scene's own query, because that is what the renderer looks up, and written only
         // for a photograph that is actually placed.
         if (credits && placed.credit) credits[query] = placed.credit;
         outcomes.push(`${query}=ok`);
+        return true;
+    };
+    // One search per scene first, and the variants only for the scenes that genuinely found nothing.
+    //
+    // The resolver used to try the query, then each of its words, then a close-up and a texture variant
+    // for every scene: up to four searches each, which is forty-eight for a twelve-scene film against a
+    // free allowance of about fifty an hour. The film spends it twice - once when the plan is made and
+    // once when the render resolves - so the allowance ran out mid-film and the tail lost its
+    // photographs. The fallbacks are still there; they are for the scenes that need them.
+    const missing: string[] = [];
+    for (const query of queries) {
+        if (signal?.rateLimited) { signal.unsearched.push(query); continue; }
+        const placed = await attempt(query);
+        if (placed.why === 'rate-limited') {
+            if (signal) signal.rateLimited = true;
+            signal?.unsearched.push(query);
+            continue;
+        }
+        if (place(query, placed)) continue;
+        missing.push(query);
+    }
+    for (const query of missing) {
+        if (signal?.rateLimited) { signal.unsearched.push(query); continue; }
+        const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
+        const candidates = [...words, ...(words.length ? [`${words[0]} close up`, `${words[0]} texture`] : [])];
+        let placed: Attempt = {};
+        let last: Attempt['why'] = 'empty';
+        for (const candidate of candidates) {
+            if (!candidate.trim()) continue;
+            placed = await attempt(candidate);
+            last = placed.why ?? 'empty';
+            if (placed.url || placed.why === 'rate-limited') break;
+        }
+        if (placed.why === 'rate-limited') {
+            if (signal) signal.rateLimited = true;
+            signal?.unsearched.push(query);
+            continue;
+        }
+        if (!place(query, placed)) {
+            if (last === 'rejected') rejected += 1;
+            outcomes.push(`${query}=${last}`);
+        }
     }
     if (rejected > 0) {
         logger.info(`backdrops: ${rejected} photograph(s) dropped for carrying none of the words they were searched for`);
@@ -260,6 +318,14 @@ export interface JobBackdropOptions {
     warn?: (message: string) => void;
     /** Filled with the creator each photograph reports, so the renderer can draw its source line. */
     credits?: Record<string, string>;
+    /**
+     * A second provider, used only when the first says its allowance is spent.
+     *
+     * Unsplash answers better photographs, so it is asked first and always. Pexels is not a split of
+     * the work: it is what stops a film losing the tail of its pictures because one free allowance ran
+     * out at scene eight.
+     */
+    fallbackPort?: BackdropPort;
 }
 
 /**
@@ -335,7 +401,28 @@ export const backdropsForJob = async (
         return images;
     }
 
-    const resolved = await resolveQueries(queries.slice(0, MAX_BACKDROP_QUERIES), port, [], options.credits);
+    const signal: ResolveQueriesSignal = { rateLimited: false, unsearched: [] };
+    const resolved = await resolveQueries(queries.slice(0, MAX_BACKDROP_QUERIES), port, [], options.credits, signal);
+    if (signal.rateLimited) {
+        const stillMissing = queries.filter((query) => !resolved[query]);
+        options.warn?.(
+            `the first provider's allowance is spent after ${Object.keys(resolved).length} photograph(s); ` +
+                `${stillMissing.length} scene(s) were not searched`
+        );
+        if (options.fallbackPort && stillMissing.length > 0) {
+            const second = await resolveQueries(
+                stillMissing,
+                options.fallbackPort,
+                Object.values(resolved),
+                options.credits
+            );
+            const recovered = Object.keys(second).length;
+            Object.assign(resolved, second);
+            options.warn?.(
+                `the second provider answered ${recovered} of ${stillMissing.length} photograph(s) the first could not`
+            );
+        }
+    }
     // Requested against resolved, in one line: a provider that answers nothing is silent by design,
     // and that silence once read as "the plan asked for one photograph" when it had asked for
     // seventeen.

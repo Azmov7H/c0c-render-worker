@@ -54,6 +54,8 @@ export const MAX_KEYFRAMES_PER_LAYER = 20;
 export const ALLOWED_ASSET_HOSTS = [
     'res.cloudinary.com',
     'images.unsplash.com',
+    // The second backdrop provider. Hotlinked like Unsplash's, never re-hosted.
+    'images.pexels.com',
     'plus.unsplash.com',
     'dashscope.aliyuncs.com',
     'dashscope-intl.aliyuncs.com',
