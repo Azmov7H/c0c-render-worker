@@ -322,6 +322,9 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
             thumbnailCardUrl: { type: String, trim: true },
             drawnWith: { type: String, enum: ['motion', 'scenes'] },
             drawFallbackReason: { type: String, maxlength: 500 },
+            // The photograph gate's lines. The interface alone is not enough: Mongoose drops any path
+            // the schema does not name, which is how a value that was set arrived as an empty array.
+            photoGate: { type: [String] },
             sizeBytes: { type: Number, min: 0 },
             durationSec: { type: Number, min: 0 },
             width: { type: Number, min: 1 },
