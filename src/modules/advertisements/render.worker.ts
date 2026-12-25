@@ -1068,22 +1068,26 @@ export const executeRenderJob = async (
         // A gated-out photograph can leave a scene with nothing at all.
         //
         // The gate judges whether a picture fits the sentence, and a scene that draws nothing else has
-        // no frame left when the answer is no. The guard then refuses the whole film for that one
-        // frame - "Scene 1 (s1) has no drawable component or usable background" stopped the pyramids
-        // film three times - while the photograph it was refused for sat in the job one key away. So a
-        // picture is kept for any scene that would otherwise draw nothing, and the record says so.
-        const planScenes = ((renderDocument as unknown as { scenes?: { scenes?: Array<{ id?: string; components?: unknown[]; backdrop?: { query?: string } }> } })
-            .scenes?.scenes) ?? [];
-        const bareQueries = planScenes
-            .filter((scene) => (scene.components ?? []).length === 0)
-            .map((scene) => String(scene.backdrop?.query ?? '').trim())
-            .filter(Boolean);
-        for (const query of bareQueries) {
-            const kept = job.config.backdrops?.[query];
-            if (kept && !gatedBackdrops?.[query]) {
-                gatedBackdrops = { ...(gatedBackdrops ?? {}), [query]: kept };
-                photoGate.push(`kept "${query}": its scene draws nothing else`);
-            }
+        // no frame left when the answer is no - so the guard refused the whole film for that one frame,
+        // three times on the pyramids film, while the photograph it was refused for sat in the job one
+        // key away. Keeping that picture would show a frame the engine itself judged wrong, which is
+        // the complaint the gate exists to answer. So the scene is DRAWN instead: its own longest word
+        // as a chip, or a single band when it has no words at all. The record says which and why.
+        type PlanScene = { id?: string; narration?: string; components?: unknown[]; backdrop?: { query?: string } };
+        const planScenes = ((renderDocument as unknown as { scenes?: { scenes?: PlanScene[] } }).scenes?.scenes) ?? [];
+        for (const scene of planScenes) {
+            if ((scene.components ?? []).length > 0) continue;
+            const query = String(scene.backdrop?.query ?? '').trim();
+            if (query && gatedBackdrops?.[query]) continue;
+            const words = String(scene.narration ?? '').split(/\s+/).filter(Boolean);
+            const longest = [...words].sort((a, b) => b.length - a.length)[0] ?? '';
+            const text = longest.slice(0, 24);
+            scene.components = [
+                text ? { kind: 'term', props: { text } } : { kind: 'diagram', props: { shapes: [{ shape: 'band' }] } },
+            ];
+            photoGate.push(
+                `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else`
+            );
         }
         const html = renderDocumentHtml({
             choice: renderDocument,
