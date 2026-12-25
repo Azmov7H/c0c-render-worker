@@ -1,0 +1,103 @@
+name: Restore a stored plan
+
+# Operator tool: write a snapshot's plan back onto one advertisement.
+#
+# There is no HTTP route that writes a plan - the only writer of `scenesProject` is the API's planning
+# pass - so a plan lost to a control that wipes before it plans (25 Dec: the pyramids ad, 2 of 16
+# scenes) has to be restored from here. It lives in this repository because the API's own repository is
+# private and its Actions do not start on this account ("recent account payments have failed or your
+# spending limit needs to be increased"), while this one is public and its minutes are free.
+#
+# It restores, it does not repair, and it does nothing else: scenesProject set from the snapshot,
+# scenesPlanSlices and scenesPlanCursor cleared, drawFallbackReason cleared. One advertisement, the one
+# the snapshot names, and the run refuses when that advertisement is not the one found. No other mode,
+# no arbitrary field writes.
+#
+# Two ways in, both deliberate and both narrow:
+#   - `workflow_dispatch`, for a person in the Actions UI;
+#   - `repository_dispatch` of type `restore-plan`, for a token that may write contents but may not
+#     dispatch workflows. The snapshot travels in the client payload.
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: 'The snapshot JSON, whole file, pasted'
+        required: false
+      ad_id:
+        description: 'The advertisement id this must restore. Must match the snapshot.'
+        required: false
+      check_only:
+        description: 'Validate the snapshot and print what would be written, without touching the database'
+        required: false
+        default: 'false'
+  repository_dispatch:
+    types: [restore-plan]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-plan
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: restore
+    # Never runs on a fork: forks do not inherit this repository's name.
+    if: github.repository == 'Azmov7H/c0c-render-worker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # The snapshot and the id are written from the event payload through the environment, never
+      # interpolated into a shell line.
+      - name: write the snapshot and the id
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          INPUT_SNAPSHOT: ${{ inputs.snapshot }}
+          INPUT_AD_ID: ${{ inputs.ad_id }}
+          INPUT_CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const payload = JSON.parse(process.env.PAYLOAD || '{}');
+            const snapshot = payload.snapshot ?? process.env.INPUT_SNAPSHOT ?? '';
+            const adId = String(payload.ad_id ?? process.env.INPUT_AD_ID ?? '');
+            const checkOnly = String(payload.check_only ?? process.env.INPUT_CHECK_ONLY ?? 'false') === 'true';
+            if (!snapshot) { console.error('[restore-plan] refusing: no snapshot in this event'); process.exit(1); }
+            fs.writeFileSync('/tmp/snapshot.json', typeof snapshot === 'string' ? snapshot : JSON.stringify(snapshot));
+            fs.writeFileSync('/tmp/ad-id.txt', adId);
+            fs.writeFileSync('/tmp/check-only.txt', checkOnly ? 'true' : 'false');
+            console.log('[restore-plan] payload received; snapshot bytes:', fs.statSync('/tmp/snapshot.json').size);
+          "
+      - name: refuse a snapshot for a different advertisement
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const snap = JSON.parse(fs.readFileSync('/tmp/snapshot.json', 'utf8'));
+            const named = String(snap.id ?? '');
+            const asked = String(fs.readFileSync('/tmp/ad-id.txt', 'utf8')).trim();
+            console.log('[restore-plan] snapshot names:', named, '| the request says:', asked);
+            if (!named || named !== asked) { console.error('[restore-plan] refusing: the snapshot and the request disagree'); process.exit(1); }
+          "
+      - name: restore
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          if [ "$(cat /tmp/check-only.txt)" = "true" ]; then
+            node dist/scripts/restore-plan.js /tmp/snapshot.json --check
+          else
+            node dist/scripts/restore-plan.js /tmp/snapshot.json
+          fi
