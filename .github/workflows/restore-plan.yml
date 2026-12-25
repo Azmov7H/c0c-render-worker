@@ -59,7 +59,9 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      # --ignore-scripts, as the render workflow installs: the dependency set carries build scripts
+      # (onnxruntime, mongodb-memory-server) that this job does not need and pnpm refuses by policy.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
       # The snapshot and the id are written from the event payload through the environment, never
       # interpolated into a shell line.
