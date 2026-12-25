@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { deriveTheme, ensureContrast, type ThemeTokens } from './scene-theme';
+import { deriveTheme, ensureContrast, mix, type ThemeTokens } from './scene-theme';
 
 /**
  * identity.v1 - the editable brand identity that drives how an animated video
@@ -544,6 +544,50 @@ export const themeFromIdentity = (
 });
 
 /** A stored identity when the project has one, otherwise the derived default for that project. */
+
+/**
+ * A ground the render can see.
+ *
+ * ffmpeg's blackdetect calls a picture black when its pixels sit under 0.10 of the pixel range, and
+ * the render validator refuses a film that spends more than 35% of its length there. A drawn scene
+ * stands on the film's own ground, so a project whose palette ground is near-black turns every drawn
+ * scene into a black frame: the pyramids film's #1B0B0D measures 0.063, ten of its fifteen scenes are
+ * drawn, and the render was refused on 25 Dec at 26.167s against a 25.34s limit.
+ *
+ * So a render identity carries no ground below GROUND_LUMA_FLOOR. The hue is kept - the lift is a mix
+ * towards white - and the palette's own surfaces rise with it by the same amount, so the film keeps
+ * one ground rather than a light panel sitting on a dark page. A palette already above the floor is
+ * returned untouched, and no other role moves: text, muted and accent already clear their targets on
+ * the lifted ground.
+ */
+export const GROUND_LUMA_FLOOR = 0.18;
+
+/** The pixel luma ffmpeg measures, on the 0-1 scale its black threshold is stated in. */
+const pixelLuma = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+};
+
+const liftGround = <P extends { background: string; backgroundAlt: string; surface: string; surfaceAlt: string }>(
+    palette: P
+): P => {
+    if (pixelLuma(palette.background) >= GROUND_LUMA_FLOOR) return palette;
+    let step = 0;
+    let background = palette.background;
+    while (step < 20 && pixelLuma(background) < GROUND_LUMA_FLOOR) {
+        step += 1;
+        background = mix(palette.background, '#ffffff', step * 0.03);
+    }
+    const share = step * 0.03;
+    return {
+        ...palette,
+        background,
+        backgroundAlt: mix(palette.backgroundAlt, '#ffffff', share),
+        surface: mix(palette.surface, '#ffffff', share),
+        surfaceAlt: mix(palette.surfaceAlt, '#ffffff', share),
+    };
+};
+
 export const identityForProject = (project: {
     platform?: string | null;
     topic?: string | null;
@@ -556,14 +600,15 @@ export const identityForProject = (project: {
 }): Identity => {
     const stored = parseIdentity(project.identity);
     if (stored.success) {
-        if (stored.data.mark?.text) return stored.data;
+        const grounded = { ...stored.data, palette: liftGround(stored.data.palette) };
+        if (stored.data.mark?.text) return grounded;
         // An identity stored before marks existed: derive the mark now rather than render a frame
         // with no channel on it, and rather than rewriting anybody's stored identity to add one.
         const mark = channelMarkFor({
             channelName: project.channelName ?? project.title ?? null,
             platform: project.platform ?? null,
         });
-        return mark ? { ...stored.data, mark: { text: mark } } : stored.data;
+        return mark ? { ...grounded, mark: { text: mark } } : grounded;
     }
     return deriveProjectIdentity({
         platform: project.platform ?? 'youtube',
