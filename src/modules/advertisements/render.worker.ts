@@ -1075,10 +1075,24 @@ export const executeRenderJob = async (
         // as a chip, or a single band when it has no words at all. The record says which and why.
         type PlanScene = { id?: string; narration?: string; components?: unknown[]; backdrop?: { query?: string } };
         const planScenes = ((renderDocument as unknown as { scenes?: { scenes?: PlanScene[] } }).scenes?.scenes) ?? [];
+        // A picture one scene already shows is not a second picture: a renamed query ("stone blocks 2")
+        // can resolve to the same photograph as the scene before it, and a scene that draws nothing
+        // else then repeats a frame AND reads flat when that photograph is dark. The first scene keeps
+        // it; a later scene that would show it again is drawn instead.
+        const firstUser = new Map<string, string>();
+        for (const scene of planScenes) {
+            const query = String(scene.backdrop?.query ?? '').trim();
+            const url = query ? gatedBackdrops?.[query] : undefined;
+            if (!url) continue;
+            const owner = firstUser.get(url);
+            if (!owner) firstUser.set(url, String(scene.id ?? '?'));
+        }
         for (const scene of planScenes) {
             if ((scene.components ?? []).length > 0) continue;
             const query = String(scene.backdrop?.query ?? '').trim();
-            if (query && gatedBackdrops?.[query]) continue;
+            const url = query ? gatedBackdrops?.[query] : undefined;
+            const repeats = Boolean(url) && firstUser.get(String(url)) !== String(scene.id ?? '?');
+            if (url && !repeats) continue;
             const words = String(scene.narration ?? '').split(/\s+/).filter(Boolean);
             const longest = [...words].sort((a, b) => b.length - a.length)[0] ?? '';
             const text = longest.slice(0, 24);
@@ -1086,7 +1100,9 @@ export const executeRenderJob = async (
                 text ? { kind: 'term', props: { text } } : { kind: 'diagram', props: { shapes: [{ shape: 'band' }] } },
             ];
             photoGate.push(
-                `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else`
+                repeats
+                    ? `drew ${scene.id ?? '?'} instead: its picture is one another scene already shows`
+                    : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else`
             );
         }
         const html = renderDocumentHtml({
