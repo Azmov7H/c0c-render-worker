@@ -186,12 +186,34 @@ export const isRateLimitedError = (error: unknown): boolean => {
     return /rate limit|too many requests|quota/i.test(String(candidate?.message ?? ''));
 };
 
+/**
+ * A provider that is not there at all, as distinct from one that has answered and spent its allowance.
+ *
+ * On 25 Dec this deployment had no Unsplash key. Every search threw "not configured", the resolver
+ * counted it as a query that found nothing, and the render refused to draw a photograph scene with no
+ * photograph - while the Pexels key the deployment does hold was never asked for, because the second
+ * provider was only ever consulted when the first said its allowance was spent. An absent provider is
+ * not a spent one, and the record now says which of the two happened.
+ */
+export const isProviderUnavailableError = (error: unknown): boolean => {
+    const candidate = error as { statusCode?: unknown; status?: unknown; code?: unknown; message?: unknown };
+    if (candidate?.statusCode === 503 || candidate?.status === 503) return true;
+    if (String(candidate?.code ?? '') === 'SERVICE_UNAVAILABLE') return true;
+    return /not configured|unavailable|no api key|missing key/i.test(String(candidate?.message ?? ''));
+};
+
 /** What the resolution learned about the provider, beside the map it produced. */
 export interface ResolveQueriesSignal {
     /** True once a provider said its allowance is spent: the rest of the film was not searched. */
     rateLimited: boolean;
     /** The queries that were never searched because of it, so the caller can hand them on. */
     unsearched: string[];
+    /**
+     * Set when a provider could not be asked at all, in the provider's own words. Kept apart from
+     * `rateLimited` because they are different facts about the world, and because the caller has to
+     * say which one stopped the search.
+     */
+    unavailable?: string | null;
 }
 
 export const resolveQueries = async (
@@ -216,7 +238,7 @@ export const resolveQueries = async (
     let rejected = 0;
     const outcomes: string[] = [];
     // What one search means: a photograph this film can use, or why it cannot.
-    const attempt = async (text: string): Promise<{ url?: string; credit?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' }> => {
+    const attempt = async (text: string): Promise<{ url?: string; credit?: string; why: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' | 'unavailable' }> => {
         try {
             const searchOnce = () => port.search(text, { exclude: [...used] });
             let found = await searchOnce();
@@ -258,11 +280,17 @@ export const resolveQueries = async (
                 outcomes.push(`${text}=rate-limited:${String((error as Error)?.message ?? '').slice(0, 160)}`);
                 return { why: 'rate-limited' };
             }
+            if (isProviderUnavailableError(error)) {
+                const detail = String((error as Error)?.message ?? 'unknown').slice(0, 160);
+                if (signal) signal.unavailable = detail;
+                outcomes.push(`${text}=provider-unavailable:${detail}`);
+                return { why: 'unavailable' };
+            }
             outcomes.push(`${text}=error:${error instanceof Error ? error.message.slice(0, 40) : 'unknown'}`);
             return { why: 'error' };
         }
     };
-    type Attempt = { url?: string; credit?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' };
+    type Attempt = { url?: string; credit?: string; why?: 'ok' | 'empty' | 'not-allowed' | 'duplicate' | 'rejected' | 'error' | 'rate-limited' | 'unavailable' };
     const place = (query: string, placed: Attempt): boolean => {
         if (!placed.url) return false;
         used.add(photoKey(placed.url));
@@ -282,10 +310,14 @@ export const resolveQueries = async (
     // photographs. The fallbacks are still there; they are for the scenes that need them.
     const missing: string[] = [];
     for (const query of queries) {
-        if (signal?.rateLimited) { signal.unsearched.push(query); continue; }
+        if (signal?.rateLimited || signal?.unavailable) { signal.unsearched.push(query); continue; }
         const placed = await attempt(query);
         if (placed.why === 'rate-limited') {
             if (signal) signal.rateLimited = true;
+            signal?.unsearched.push(query);
+            continue;
+        }
+        if (placed.why === 'unavailable') {
             signal?.unsearched.push(query);
             continue;
         }
@@ -293,7 +325,7 @@ export const resolveQueries = async (
         missing.push(query);
     }
     for (const query of missing) {
-        if (signal?.rateLimited) { signal.unsearched.push(query); continue; }
+        if (signal?.rateLimited || signal?.unavailable) { signal.unsearched.push(query); continue; }
         const words = queryWords(query).slice().sort((a, b) => b.length - a.length);
         const candidates = [...words, ...(words.length ? [`${words[0]} close up`, `${words[0]} texture`] : [])];
         let placed: Attempt = {};
@@ -440,11 +472,15 @@ export const backdropsForJob = async (
         signal,
         options.audit
     );
-    if (signal.rateLimited) {
+    if (signal.rateLimited || signal.unavailable) {
         const stillMissing = queries.filter((query) => !resolved[query]);
+        const absent = signal.unavailable;
         options.warn?.(
-            `the first provider's allowance is spent after ${Object.keys(resolved).length} photograph(s); ` +
-                `${stillMissing.length} scene(s) were not searched`
+            absent
+                ? `the first provider could not be asked (${absent}); ` +
+                      `${stillMissing.length} scene(s) went to the second provider`
+                : `the first provider's allowance is spent after ${Object.keys(resolved).length} photograph(s); ` +
+                      `${stillMissing.length} scene(s) were not searched`
         );
         if (options.fallbackPort && stillMissing.length > 0) {
             const second = await resolveQueries(
@@ -457,8 +493,12 @@ export const backdropsForJob = async (
             );
             const recovered = Object.keys(second).length;
             Object.assign(resolved, second);
-            options.warn?.(
-                `the second provider answered ${recovered} of ${stillMissing.length} photograph(s) the first could not`
+            const why = absent ? `after the first could not be asked (${absent})` : 'after the first ran out of allowance';
+            options.warn?.(`the second provider answered ${recovered} of ${stillMissing.length} photograph(s) ${why}`);
+            // Which provider supplied the film's photographs, and why the first one did not: a fallback
+            // that works silently is a fallback nobody knows is carrying the film.
+            options.audit?.push(
+                `photographs: ${recovered} of ${stillMissing.length} came from the second provider ${why}`
             );
         }
     }
