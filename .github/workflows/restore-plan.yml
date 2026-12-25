@@ -8,6 +8,18 @@ name: Restore a stored plan
 # private and its Actions do not start on this account ("recent account payments have failed or your
 # spending limit needs to be increased"), while this one is public and its minutes are free.
 #
+# Two things this workflow learned the hard way, and the next operator script in this repository should
+# take from it:
+#
+#   1. Print the field before and after, every step. The second attempt at this restore reported
+#      "set scenesProject: modified 1" and then read back null, because mongoose's strict mode stripped a
+#      field this repository's copy of the ad schema does not carry. A run that printed a green tick
+#      would have claimed a restore that never happened. Read and write the collection, and prove the
+#      write by reading it back.
+#   2. A job that cannot start looks nothing like a job that failed. Private-repository Actions on this
+#      account do not start at all ("recent account payments have failed or your spending limit needs to
+#      be increased"), which is why this lives in a public repository.
+#
 # It restores, it does not repair, and it does nothing else: scenesProject set from the snapshot,
 # scenesPlanSlices and scenesPlanCursor cleared, drawFallbackReason cleared. One advertisement, the one
 # the snapshot names, and the run refuses when that advertisement is not the one found. No other mode,
