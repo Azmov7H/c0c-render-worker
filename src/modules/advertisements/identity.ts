@@ -568,7 +568,9 @@ const pixelLuma = (hex: string): number => {
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 };
 
-const liftGround = <P extends { background: string; backgroundAlt: string; surface: string; surfaceAlt: string }>(
+const liftGround = <
+    P extends { background: string; backgroundAlt: string; surface: string; surfaceAlt: string; accent: string }
+>(
     palette: P
 ): P => {
     if (pixelLuma(palette.background) >= GROUND_LUMA_FLOOR) return palette;
@@ -579,12 +581,16 @@ const liftGround = <P extends { background: string; backgroundAlt: string; surfa
         background = mix(palette.background, '#ffffff', step * 0.03);
     }
     const share = step * 0.03;
+    // The accent keeps its hue and only moves as far as the contrast target needs: a lifted ground
+    // costs #DE5757 its 4.5:1, and an accent that reads as a smear is worse than a bright one.
+    const accent = ensureContrast(palette.accent, background, 4.5);
     return {
         ...palette,
         background,
         backgroundAlt: mix(palette.backgroundAlt, '#ffffff', share),
         surface: mix(palette.surface, '#ffffff', share),
         surfaceAlt: mix(palette.surfaceAlt, '#ffffff', share),
+        accent,
     };
 };
 
