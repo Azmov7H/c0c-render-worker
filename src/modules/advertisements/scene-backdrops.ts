@@ -45,6 +45,27 @@ export interface BackdropPort {
  */
 export const MIN_BACKDROP_SCORE = 2;
 
+/**
+ * How many of the query's words a photograph must carry, given what the provider told us about it.
+ *
+ * The two libraries describe their pictures differently. Unsplash sends a sentence and a tag list;
+ * Pexels sends a short caption and no tags at all. Judging both by "two of the query's words" made
+ * Pexels answer nothing for photographs it had just returned: "Giza plateau" against a caption that
+ * says "The Great Pyramid of Giza" carries one word of two, and the search was recorded as a library
+ * with nothing for the subject. On 25 Dec that read as "the library has nothing" for seven scenes of
+ * a sixteen-scene film, and the plan drew words on the ground instead.
+ *
+ * So a provider that sends no tags is judged on half the query's words, rounded up, with the same
+ * one-word floor a one-word query gets. A provider that sends tags keeps the two-word bar: its record
+ * is rich enough to clear it, and a weaker bar there would let an unrelated photograph through.
+ */
+export const backdropFloorFor = (query: string, hit: { tags?: string[] }): number => {
+    const words = queryWords(query).length;
+    if (words <= 1) return 1;
+    const described = (hit.tags ?? []).length > 0;
+    return described ? MIN_BACKDROP_SCORE : Math.max(1, Math.ceil(words / 2));
+};
+
 /** Words that say nothing about the picture, so they never count towards a match. */
 const BACKDROP_STOPWORDS = new Set([
     'the', 'and', 'with', 'for', 'from', 'that', 'this', 'its', 'his', 'her', 'are', 'was',
@@ -260,7 +281,7 @@ export const resolveQueries = async (
             // something else. One word of a multi-word query is enough when the query itself is the
             // word: "blue" under a photograph of the sky is the sky.
             const score = backdropScore(text, hit);
-            const floor = queryWords(text).length > 1 ? MIN_BACKDROP_SCORE : 1;
+            const floor = backdropFloorFor(text, hit);
             const described = `alt="${String(hit.alt ?? '').slice(0, 70)}" tags="${(hit.tags ?? []).slice(0, 5).join(', ')}"`;
             if (score >= 0 && score < floor) {
                 audit?.push(`${text} -> ${described} score=${score}/${floor} REJECTED (carries too few of the query's words)`);
