@@ -2412,7 +2412,26 @@ const bd = el('div', 'bd', root);
   // Word times are absolute in the plan and every component compares them with u, its own
   // scene-relative clock. Left absolute, a scene that starts at 13.5s never reached its words:
   // the first scene drew, the later ones stayed empty. Converted once, here.
-  const ctx = { T: (i) => sc.words[Math.min(i, sc.words.length - 1)][1] - sc.start, root: sceneEl };
+  // A mark is clamped to the scene it lives in.
+  //
+  // The mark's at is a word index: a board or a chip arrives when that word is spoken. Two ways that makes an
+  // undrawable scene, both seen on 25 Dec: a plan that names a word the scene does not have, so the
+  // index runs past the last word, and a mark placed so late that the scene ends before it arrives -
+  // a 3.2s scene asking for its fifth word. The mark then never draws, the frame is refused as empty
+  // ("The frame from 7.00s holds no content for 1.0s"), and the film stops for a timing that was
+  // never possible. The clamp keeps the planner's intent and makes it drawable: a mark arrives at its
+  // word when that word is inside the scene, at the scene's first frame when the index is missing or
+  // past the end, and never later than the last moment that still leaves it on screen.
+  const sceneSpan = Math.max(0, Number(sc.end) - Number(sc.start));
+  const lastMarkAt = Math.max(0, sceneSpan - 0.35);
+  const T = (index) => {
+    const words = Array.isArray(sc.words) ? sc.words : [];
+    const at = Number(index);
+    const word = Number.isFinite(at) && words.length > 0 ? words[Math.max(0, Math.min(Math.trunc(at), words.length - 1))] : undefined;
+    const spoken = word ? Number(word[1]) - Number(sc.start) : 0;
+    return Math.max(0, Math.min(Number.isFinite(spoken) ? spoken : 0, lastMarkAt));
+  };
+  const ctx = { T, root: sceneEl };
   // A scene that pairs a portrait card with a drawing is composed as two panels: the card is the fixed
   // half and the explanation takes the rest. The share lives here, once, rather than in each template -
   // the first composition rule in the engine, and the one every later two-panel scene will use.
