@@ -1065,6 +1065,26 @@ export const executeRenderJob = async (
             photoGate.push(`the gate did not run: ${reason}`);
             logger.info(`render job ${jobId}: the photograph gate was skipped (${reason})`);
         }
+        // A gated-out photograph can leave a scene with nothing at all.
+        //
+        // The gate judges whether a picture fits the sentence, and a scene that draws nothing else has
+        // no frame left when the answer is no. The guard then refuses the whole film for that one
+        // frame - "Scene 1 (s1) has no drawable component or usable background" stopped the pyramids
+        // film three times - while the photograph it was refused for sat in the job one key away. So a
+        // picture is kept for any scene that would otherwise draw nothing, and the record says so.
+        const planScenes = ((renderDocument as unknown as { scenes?: { scenes?: Array<{ id?: string; components?: unknown[]; backdrop?: { query?: string } }> } })
+            .scenes?.scenes) ?? [];
+        const bareQueries = planScenes
+            .filter((scene) => (scene.components ?? []).length === 0)
+            .map((scene) => String(scene.backdrop?.query ?? '').trim())
+            .filter(Boolean);
+        for (const query of bareQueries) {
+            const kept = job.config.backdrops?.[query];
+            if (kept && !gatedBackdrops?.[query]) {
+                gatedBackdrops = { ...(gatedBackdrops ?? {}), [query]: kept };
+                photoGate.push(`kept "${query}": its scene draws nothing else`);
+            }
+        }
         const html = renderDocumentHtml({
             choice: renderDocument,
             motionHtml: () =>
