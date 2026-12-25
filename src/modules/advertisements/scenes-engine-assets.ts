@@ -2424,20 +2424,12 @@ const bd = el('div', 'bd', root);
   // past the end, and never later than the last moment that still leaves it on screen.
   const sceneSpan = Math.max(0, Number(sc.end) - Number(sc.start));
   const lastMarkAt = Math.max(0, sceneSpan - 0.35);
-  // ...and it may not arrive after the scene has opened either. A mark scheduled at a word a second
-  // into its scene leaves that second bare, and the render's own guard refuses a film whose frame
-  // holds no content for a second: on 25 Dec the pyramids film's s2 opened empty between s1's exit
-  // and its board, "The frame from 3.00s holds no content for 1.0s". The ceiling is the scene's first
-  // word, so a drawn scene is drawn from the moment it starts speaking. The trade is deliberate: a
-  // staggered diagram now arrives together, because a stagger is a design choice and an empty frame
-  // is a refusal.
-  const words = Array.isArray(sc.words) ? sc.words : [];
-  const firstWordAt = Math.max(0, words.length > 0 ? Number(words[0][1]) - Number(sc.start) : 0);
   const T = (index) => {
+    const words = Array.isArray(sc.words) ? sc.words : [];
     const at = Number(index);
     const word = Number.isFinite(at) && words.length > 0 ? words[Math.max(0, Math.min(Math.trunc(at), words.length - 1))] : undefined;
     const spoken = word ? Number(word[1]) - Number(sc.start) : 0;
-    return Math.max(0, Math.min(Number.isFinite(spoken) ? spoken : 0, firstWordAt, lastMarkAt));
+    return Math.max(0, Math.min(Number.isFinite(spoken) ? spoken : 0, lastMarkAt));
   };
   const ctx = { T, root: sceneEl };
   // A scene that pairs a portrait card with a drawing is composed as two panels: the card is the fixed

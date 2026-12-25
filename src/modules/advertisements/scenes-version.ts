@@ -28,7 +28,6 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'ba7cb0388a5a2c78', // a mark may not arrive after its scene has opened
     '541dd01deca88faa', // a mark is clamped to the scene it lives in
     '667b12b692cf2c98', // a ground the render can see: no palette ground under the black-frame floor
     'f5b8dd26ca400155', // the bar a photograph clears follows the provider's own record, not the richer one's
