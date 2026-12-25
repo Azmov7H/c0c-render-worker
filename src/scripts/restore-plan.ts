@@ -67,8 +67,18 @@ const printFields = (label: string, ad: PlanAd): void => {
     for (const [field, value] of Object.entries(fields)) say(`${label} ${field}: ${value}`);
 };
 
+/**
+ * Reads and writes go through the model's own collection, not through the model.
+ *
+ * This worker's copy of the advertisement schema is the part it needs to drain the queue, and
+ * `scenesProject` is not in it: with mongoose's strict mode the write matched, reported one document
+ * modified, and left the field exactly as it was - a restore that prints a green step and changes
+ * nothing. The collection is the same document the API writes, so the tool uses it directly.
+ */
+const collection = AdvertisementProject.collection;
+
 const readAd = async (id: string): Promise<PlanAd | null> =>
-    (await AdvertisementProject.findById(id).lean()) as PlanAd | null; // eslint-disable-line @typescript-eslint/no-unnecessary-type-assertion
+    (await collection.findOne({ _id: new mongoose.Types.ObjectId(id) })) as unknown as PlanAd | null;
 
 const main = async (): Promise<number> => {
     const [snapshotPath, ...flags] = process.argv.slice(2);
@@ -129,19 +139,19 @@ const main = async (): Promise<number> => {
     const steps: Array<{ name: string; run: () => Promise<unknown> }> = [
         {
             name: 'set scenesProject',
-            run: () => AdvertisementProject.updateOne({ _id: adId }, { $set: { scenesProject: snapshot.scenesProject } }),
+            run: () => collection.updateOne({ _id: new mongoose.Types.ObjectId(adId) }, { $set: { scenesProject: snapshot.scenesProject } }),
         },
         {
             name: 'clear scenesPlanSlices',
-            run: () => AdvertisementProject.updateOne({ _id: adId }, { $unset: { scenesPlanSlices: '' } }),
+            run: () => collection.updateOne({ _id: new mongoose.Types.ObjectId(adId) }, { $unset: { scenesPlanSlices: '' } }),
         },
         {
             name: 'clear scenesPlanCursor',
-            run: () => AdvertisementProject.updateOne({ _id: adId }, { $unset: { scenesPlanCursor: '' } }),
+            run: () => collection.updateOne({ _id: new mongoose.Types.ObjectId(adId) }, { $unset: { scenesPlanCursor: '' } }),
         },
         {
             name: 'clear drawFallbackReason',
-            run: () => AdvertisementProject.updateOne({ _id: adId }, { $unset: { drawFallbackReason: '' } }),
+            run: () => collection.updateOne({ _id: new mongoose.Types.ObjectId(adId) }, { $unset: { drawFallbackReason: '' } }),
         },
     ];
     for (const step of steps) {
