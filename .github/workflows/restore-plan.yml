@@ -43,6 +43,9 @@ on:
         description: 'Validate the snapshot and print what would be written, without touching the database'
         required: false
         default: 'false'
+      expected_rules_version:
+        description: 'The API''s SCENES_RULES_VERSION. When given, the run refuses a snapshot made under other rules.'
+        required: false
   repository_dispatch:
     types: [restore-plan]
 
@@ -105,6 +108,46 @@ jobs:
             const asked = String(fs.readFileSync('/tmp/ad-id.txt', 'utf8')).trim();
             console.log('[restore-plan] snapshot names:', named, '| the request says:', asked);
             if (!named || named !== asked) { console.error('[restore-plan] refusing: the snapshot and the request disagree'); process.exit(1); }
+          "
+      # A plan is an input with a vintage, and the render path refuses one that carries no stamp or a
+      # stamp from other rules - assertPlanVintage, long after a restore would have reported a clean
+      # write. So the operator learns here instead of at render time. Only scenesProject is read by that
+      # guard: scenesPlan carries no rulesVersion at all, so a plan written without the field hits the
+      # missing-stamp branch, which is correct but reads as a surprise if you expect the stale one.
+      # A plan is an input with a vintage, and the render path refuses one that carries no stamp or a
+      # stamp from other rules - assertPlanVintage, long after a restore would have reported a clean
+      # write. So the operator learns here instead of at render time. Only scenesProject is read by that
+      # guard: scenesPlan carries no rulesVersion at all, so a plan written without the field hits the
+      # missing-stamp branch, which is correct but reads as a surprise if you expect the stale one.
+      #
+      # This repository has no SCENES_RULES_VERSION of its own - the rules live in the API - so the
+      # expected value comes with the request. Without it the stale check is skipped and says so; the
+      # missing-stamp check always runs.
+      - name: check the plan's vintage
+        env:
+          PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          EXPECTED_INPUT: ${{ inputs.expected_rules_version }}
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const payload = JSON.parse(process.env.PAYLOAD || '{}');
+            const expected = String(payload.expected_rules_version ?? process.env.EXPECTED_INPUT ?? '');
+            const snap = JSON.parse(fs.readFileSync('/tmp/snapshot.json', 'utf8'));
+            const stamp = String(snap.scenesProject?.rulesVersion ?? '');
+            console.log('[restore-plan] snapshot scenesProject.rulesVersion:', stamp || '(none)');
+            console.log('[restore-plan] expected rules version:', expected || '(not supplied)');
+            if (!stamp) {
+              console.error('[restore-plan] refusing: the plan carries no rules stamp, so a render would refuse it as a plan made before the stamp existed');
+              process.exit(1);
+            }
+            if (!expected) {
+              console.log('[restore-plan] no expected version supplied, so the stale check was skipped; the stamp above is what the render will compare');
+            } else if (stamp !== expected) {
+              console.error('[restore-plan] refusing: the plan was made under other rules, so a render would refuse it as stale (SCENES_PLAN_STALE)');
+              process.exit(1);
+            } else {
+              console.log('[restore-plan] the vintage matches; the render will accept this plan');
+            }
           "
       - name: restore
         env:
