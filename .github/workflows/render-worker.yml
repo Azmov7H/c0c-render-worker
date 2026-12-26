@@ -112,6 +112,17 @@ jobs:
       - name: Drain render queue
         if: steps.peek.outputs.work == 'true'
         run: node dist/modules/advertisements/render.once.js
+      # Only when RENDER_DUMP_HTML is set on the job: the worker writes the page it screenshots, and
+      # this carries it out of the run so a frame can be traced to an element. Silent when the file is
+      # not there, which is every ordinary render.
+      - name: Upload the render document, when the dump was asked for
+        if: always() && steps.gate.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-document
+          path: render-document-*.html
+          if-no-files-found: ignore
+          retention-days: 3
       # A run stops when its 25-minute budget is spent, and the merge job is
       # created by the worker itself when the last chunk finishes, so a render
       # can end with its merge step still queued and nothing to start it. Hand

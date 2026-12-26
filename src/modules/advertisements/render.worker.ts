@@ -1140,6 +1140,26 @@ export const executeRenderJob = async (
                 }),
         });
 
+        // Which document made this film. The scenes engine and the motion engine are two renderers, and
+        // a frame nobody can explain has to start by saying which of them drew it.
+        logger.info(
+            `render job ${jobId}: the document is the ${renderDocument.kind} document (${Math.round(renderDocument.durationSec)}s)`
+        );
+        // RENDER_DUMP_HTML=1 writes the page this worker screenshots, so a frame can be traced to an
+        // element instead of to a theory. Off by default, and the workflow uploads the file when it
+        // exists. Nothing about the render changes when it is unset.
+        if (process.env.RENDER_DUMP_HTML === '1') {
+            try {
+                const dumpPath = `render-document-${jobId}.html`;
+                await writeFile(dumpPath, html, 'utf8');
+                logger.info(`render job ${jobId}: wrote the render document to ${dumpPath} (${html.length} bytes)`);
+            } catch (error) {
+                logger.warn(
+                    `render job ${jobId}: the render document could not be written (${error instanceof Error ? error.message : 'unknown'})`
+                );
+            }
+        }
+
         const prepared = await preparePage(html, job.config.width, job.config.height);
         browser = prepared.browser;
         const page = prepared.page;
