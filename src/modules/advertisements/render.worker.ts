@@ -1041,23 +1041,14 @@ export const executeRenderJob = async (
                     );
                 };
                 const sceneList = sceneEntries(rawScenes);
-                // A repeated search is renamed `${query} ${n}` on its way to the job, so the scene that
-                // holds the sentence is still the one that asked for the original words.
-                const textByQuery = new Map<string, string>();
-                for (const scene of sceneList) {
-                    const query = String(scene?.backdrop?.query ?? '').trim();
-                    if (!query || textByQuery.has(query)) continue;
-                    textByQuery.set(query, String(scene?.narration ?? '').trim());
-                }
-                const textFor = (query: string): string =>
-                    textByQuery.get(query) ?? textByQuery.get(query.replace(/ \d+$/, '')) ?? '';
-                const withSentence = Object.keys(job.config.backdrops ?? {}).filter((query) => textFor(query)).length;
-                // How far the lookup got, as a fact on the record: a gate that scores nothing has to
-                // say whether the pictures were wrong or the plan never reached it.
+                // The gate scores each photograph against the English query it was retrieved for, not
+                // against the scene's sentence: CLIP's text encoder is English and the sentences are
+                // Arabic, so every score sat at the uniform baseline and the gate was noise. The plan
+                // only has to say how many scenes and pictures reached it.
                 photoGate.push(
-                    `the plan's ${sceneList.length} scene(s) carried a sentence for ${withSentence} of them`
+                    `the plan reached the gate with ${sceneList.length} scene(s) and ${Object.keys(job.config.backdrops ?? {}).length} resolved picture(s)`
                 );
-                gatedBackdrops = await gateBackdrops(job.config.backdrops, textFor, relevance, photoGate);
+                gatedBackdrops = await gateBackdrops(job.config.backdrops, relevance, photoGate);
                 if (photoGate.length) logger.info(`render job ${jobId}: photograph relevance - ${photoGate.join('; ')}`);
             }
         } catch (error) {
@@ -1087,6 +1078,10 @@ export const executeRenderJob = async (
             const owner = firstUser.get(url);
             if (!owner) firstUser.set(url, String(scene.id ?? '?'));
         }
+        // The lines below are added after the gate's only log call, so they are logged here: a fallback
+        // that drew a scene instead of showing a picture is the difference between a frame and a hole,
+        // and the record used to say nothing about it.
+        const gateLinesBefore = photoGate.length;
         for (const scene of planScenes) {
             if ((scene.components ?? []).length > 0) continue;
             const query = String(scene.backdrop?.query ?? '').trim();
@@ -1105,6 +1100,8 @@ export const executeRenderJob = async (
                     : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else`
             );
         }
+        const drewInstead = photoGate.slice(gateLinesBefore);
+        if (drewInstead.length) logger.info(`render job ${jobId}: photographs dropped - ${drewInstead.join('; ')}`);
         const html = renderDocumentHtml({
             choice: renderDocument,
             motionHtml: () =>

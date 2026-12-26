@@ -450,6 +450,14 @@ export interface JobBackdropOptions {
  * already ask for something distinct, and a film with fewer subjects than scenes simply searches
  * more; that is the cost of not showing the same plate twice.
  */
+/**
+ * The query the draw plan uses for the film's own ground, and which is never a photograph.
+ *
+ * Written here as a value rather than imported from plan-audit because this file is copied into the
+ * worker whole and the worker carries no plan-audit. The string is the contract, not the module.
+ */
+const GROUND_QUERY = '__ground__';
+
 export const distinctSceneBackdropQueries = <
     P extends { scenes: Array<{ id?: string; backdrop?: { query?: string } }> }
 >(
@@ -457,13 +465,23 @@ export const distinctSceneBackdropQueries = <
 ): { project: P; renamed: string[] } => {
     const renamed: string[] = [];
     const seen = new Map<string, number>();
+    const baseOf = (query: string): string => query.trim().replace(/\s+\d+$/, '');
     const scenes = project.scenes.map((scene) => {
         const query = String(scene.backdrop?.query ?? '').trim();
         if (!query) return scene;
-        const count = (seen.get(query) ?? 0) + 1;
-        seen.set(query, count);
-        if (count === 1) return scene;
-        const variant = `${query} ${count}`;
+        // The ground is the film's own floor, not a photograph. Renaming it made the resolver search
+        // "__ground__ 2" as if it were a subject, hand back an arbitrary picture, and put that picture
+        // behind a drawn scene - and when the photograph gate dropped it the scene rendered black. It
+        // also turned one ground into five searches a pass.
+        if (baseOf(query).toLowerCase() === GROUND_QUERY) return scene;
+        // The counter is not part of the identity, so this is safe to run twice on the same plan: a
+        // query that already carries one keeps it, and a second pass sees the same film the first one
+        // did. The doubled "__ground__ 2 2" in the 26 Dec job was this function counting its own output.
+        const key = baseOf(query).toLowerCase();
+        const count = (seen.get(key) ?? 0) + 1;
+        seen.set(key, count);
+        if (count === 1 || query !== baseOf(query)) return scene;
+        const variant = `${baseOf(query)} ${count}`;
         renamed.push(`${String(scene.id ?? '?')}:${query}->${variant}`);
         return { ...scene, backdrop: { ...scene.backdrop, query: variant } };
     });
@@ -670,11 +688,11 @@ export const clipPhotoRelevance = async (options: { cacheDir?: string } = {}): P
  */
 export const gateBackdrops = async (
     images: Record<string, string>,
-    textFor: (query: string) => string,
     relevance: PhotoRelevance | null,
     audit?: string[]
 ): Promise<Record<string, string>> => {
     const entries = Object.entries(images);
+    const baseOf = (query: string): string => query.trim().replace(/\s+\d+$/, '').trim();
     // A gate that skips silently reports its own absence as a fact about the picture. Every photograph
     // gets a line, including the ones that were never scored and why.
     if (!relevance) {
@@ -682,17 +700,31 @@ export const gateBackdrops = async (
         return images;
     }
     if (!entries.length) return images;
-    const texts = entries.map(([query]) => textFor(query)).filter((text) => text.trim().length > 0);
+    // The labels are the film's own queries, in English, not its sentences.
+    //
+    // This used to score each photograph against the Arabic sentence its scene says, with the film's
+    // other sentences as contrasts, through CLIP's English-only text encoder. Every score on the 26 Dec
+    // film landed at the uniform baseline of the label set - 0.143 for seven labels - so the gate was
+    // noise rather than judgement and dropped thirteen photographs of fourteen. The query is where the
+    // translation already happened: the planner wrote it in English from the sentence.
+    //
+    // What this no longer catches: whether the picture is about the sentence. It checks that the picture
+    // is the one its own query describes, better than it matches the film's other queries. Sentence-level
+    // relevance for an Arabic film is not covered by anything after this, and the honest ways to cover it
+    // are a multilingual text encoder or a translated sentence - both a download and a slower render.
+    const labels = [...new Set(entries.map(([query]) => baseOf(query)).filter(Boolean))].filter(
+        (label) => label.toLowerCase() !== GROUND_QUERY
+    );
     const kept: Record<string, string> = {};
     for (const [query, url] of entries) {
-        const text = textFor(query);
-        if (!text.trim()) {
-            audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: no sentence was found for this scene, so nothing could be scored`);
+        const own = baseOf(query);
+        if (!own || own.toLowerCase() === GROUND_QUERY) {
+            audit?.push(`${query} -> the film's own ground, not a photograph, so nothing was scored`);
             kept[query] = url;
             continue;
         }
-        const contrasts = texts.filter((other) => other !== text).slice(0, 6);
-        const scored = await relevance.score(url, text, contrasts).catch(() => null);
+        const contrasts = labels.filter((label) => label !== own).slice(0, 6);
+        const scored = await relevance.score(url, own, contrasts).catch(() => null);
         if (!scored) {
             audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: the model returned no score`);
             kept[query] = url;
@@ -701,7 +733,7 @@ export const gateBackdrops = async (
         const margin = scored.best - scored.runnerUp;
         const pass = scored.best >= MIN_PHOTO_SCORE && margin >= MIN_PHOTO_MARGIN;
         audit?.push(
-            `${query} | sentence="${text.slice(0, 60)}" | best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} floor=${MIN_PHOTO_SCORE} need=${MIN_PHOTO_MARGIN} | ${pass ? 'KEPT' : 'DROPPED (not a picture of this sentence)'}`
+            `${query} | query="${own}" against ${contrasts.length} other quer${contrasts.length === 1 ? 'y' : 'ies'} | best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} floor=${MIN_PHOTO_SCORE} need=${MIN_PHOTO_MARGIN} | ${pass ? 'KEPT' : 'DROPPED (does not stand out from the film\'s other queries)'}`
         );
         if (pass) kept[query] = url;
     }
