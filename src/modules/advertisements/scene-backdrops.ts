@@ -451,6 +451,41 @@ export const distinctSceneBackdropQueries = <
     return { project: { ...project, scenes }, renamed };
 };
 
+/** The ad's own photographs, filtered the way the image map will use them. */
+export const ownBackdropImages = (images: readonly string[] | undefined): string[] =>
+    [...new Set(images ?? [])].filter((url) => url.startsWith('https://') && isAllowedAssetUrl(url));
+
+/**
+ * Which queries the ad's own photographs fill, by position: the first pictures go to the first queries.
+ *
+ * Exported because the plan audit has to know which scenes are handed a picture without a search, and a
+ * second copy of this rule is how an audit ends up judging a scene on a photograph the render never
+ * gives it.
+ */
+export const ownPictureAssignment = (queries: readonly string[], own: readonly string[]): Record<string, string> => {
+    const served: Record<string, string> = {};
+    queries.forEach((query, index) => {
+        if (index < own.length) served[query] = own[index];
+    });
+    return served;
+};
+
+/**
+ * The queries the resolver never asked, in its own words.
+ *
+ * A spent allowance and a provider that could not be reached both stop the search, and both leave the
+ * scenes behind them with no photograph and no line saying why. The scene then reads exactly like a
+ * scene whose query found nothing, and the plan audit judges it as one. Written down here so the
+ * difference between "no picture exists" and "nobody looked" is in the record.
+ */
+const logUnsearched = (signal: ResolveQueriesSignal, queries: readonly string[]): void => {
+    if (signal.unsearched.length === 0) return;
+    const why = signal.rateLimited ? 'the allowance is spent' : (signal.unavailable ?? 'the provider could not be asked');
+    logger.warn(
+        `backdrops: ${signal.unsearched.length} of ${queries.length} queries were never searched (${why}): ${signal.unsearched.join('; ')}`
+    );
+};
+
 export const backdropsForJob = async (
     videoStyle: string,
     scenesProject: unknown,
@@ -465,21 +500,30 @@ export const backdropsForJob = async (
     }
     const queries = backdropQueries(validated.project);
     if (queries.length === 0) return {};
+    // The questions before the answers. A query that never appears in the per-query line below was never
+    // attempted, and until this line existed a question nobody asked was indistinguishable from one that
+    // was asked and answered badly: on 26 Dec two scenes of the quarry were absent from the answers and
+    // the log could not say whether the resolver had been asked about them at all.
+    logger.info(`backdrops: ${queries.length} quer${queries.length === 1 ? 'y' : 'ies'} to resolve: ${queries.join('; ')}`);
 
     // The ad's own pictures first: a hybrid video is those pictures with motion over them.
-    const own = [...new Set(options.images ?? [])].filter((url) => url.startsWith('https://') && isAllowedAssetUrl(url));
+    const own = ownBackdropImages(options.images);
     if (own.length > 0) {
         // One picture per query, never the same one behind two scenes: an ad with five photographs and
         // twelve scenes used to cycle the five, so a viewer saw the same photograph again two scenes
         // later. The pictures the ad paid for come first and the rest are searched for.
-        const images: Record<string, string> = {};
-        const leftover: string[] = [];
-        queries.forEach((query, index) => {
-            if (index < own.length) images[query] = own[index];
-            else leftover.push(query);
-        });
+        const images = ownPictureAssignment(queries, own);
+        const leftover = queries.filter((query) => !images[query]);
+        // Which questions the ad's own photographs answered, so the ones that were searched can be read
+        // apart from the ones that never needed to be. Without it, a query missing from the answers reads
+        // the same whether the ad's own picture filled it or nobody ever asked.
+        logger.info(
+            `backdrops: ${own.length} of ${queries.length} quer${queries.length === 1 ? 'y' : 'ies'} served from the ad's own pictures, ${leftover.length} searched`
+        );
         if (leftover.length > 0) {
-            Object.assign(images, await resolveQueries(leftover, port, own, options.credits));
+            const ownSignal: ResolveQueriesSignal = { rateLimited: false, unsearched: [] };
+            Object.assign(images, await resolveQueries(leftover, port, own, options.credits, ownSignal, options.audit));
+            logUnsearched(ownSignal, leftover);
         }
         return images;
     }
@@ -493,6 +537,7 @@ export const backdropsForJob = async (
         signal,
         options.audit
     );
+    logUnsearched(signal, queries);
     if (signal.rateLimited || signal.unavailable) {
         const stillMissing = queries.filter((query) => !resolved[query]);
         const absent = signal.unavailable;

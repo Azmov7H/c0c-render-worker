@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '12f6a326017a7e1b', // the resolver writes down the questions, and the ones nobody asked
     'a9f379625e2071da', // the accent clears its target on the lifted ground
     '541dd01deca88faa', // a mark is clamped to the scene it lives in
     '667b12b692cf2c98', // a ground the render can see: no palette ground under the black-frame floor
