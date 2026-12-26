@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '31774f60155c89f2', // a band with nothing in it draws nothing, and a credit goes with its picture
     '17f7aee0fa3b39e3', // the gate judges the query, and the ground is never a photograph
     '0ec2431c1f6679b7', // every hit is scored, not the first: a query stops dying on one unlucky result
     '12f6a326017a7e1b', // the resolver writes down the questions, and the ones nobody asked

@@ -1078,6 +1078,26 @@ export const executeRenderJob = async (
             const owner = firstUser.get(url);
             if (!owner) firstUser.set(url, String(scene.id ?? '?'));
         }
+        // A credit is drawn from the scene's own backdrop, and the gate drops the photograph from the
+        // image map without touching it: five scenes of the 26 Dec film credited a photographer whose
+        // photograph they no longer showed. The credit belongs to the picture, so it goes when the
+        // picture goes.
+        if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
+            let uncredited = 0;
+            const scenesOfPlan = (renderDocument.scenes.scenes ?? []) as Array<{
+                backdrop?: { query?: string; credit?: string; clipUrl?: string };
+            }>;
+            for (const scene of scenesOfPlan) {
+                const query = String(scene.backdrop?.query ?? '').trim();
+                if (!query || !scene.backdrop) continue;
+                if (gatedBackdrops && gatedBackdrops[query]) continue;
+                if (scene.backdrop.credit === undefined && scene.backdrop.clipUrl === undefined) continue;
+                delete scene.backdrop.credit;
+                delete scene.backdrop.clipUrl;
+                uncredited += 1;
+            }
+            if (uncredited > 0) logger.info(`render job ${jobId}: ${uncredited} credit(s) removed with their photograph`);
+        }
         // The lines below are added after the gate's only log call, so they are logged here: a fallback
         // that drew a scene instead of showing a picture is the difference between a frame and a hole,
         // and the record used to say nothing about it.

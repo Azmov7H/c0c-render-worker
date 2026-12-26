@@ -2218,6 +2218,12 @@ C.diagram = (props, ctx) => {
         bsvg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: colours[index] || colour, 'stroke-width': width, 'stroke-linecap': 'round' }, svg);
       });
     } else if (sh.shape === 'band') {
+      // A band with no fill, no width and no height is not a drawing. It is what a plan with nothing in
+      // it leaves behind, and filling it with the text colour painted a 246 by 57 near-white block in
+      // the middle of every frame of the 26 Dec film: fourteen scenes, fourteen bare bands, and the one
+      // drawn thing on the frame was the placeholder. A real fill band always carries its own fill and
+      // its own size, so this cannot catch one.
+      if (sh.fill === undefined && sh.w === undefined && sh.h === undefined) return;
       // A fill is a bar from zero, not a pill: the rules mark a fill band with rx 0 so its value end is
       // square, and the track it sits on keeps the rounded ends.
       const bandR = sh.rx === undefined ? 3 : Number(sh.rx);
