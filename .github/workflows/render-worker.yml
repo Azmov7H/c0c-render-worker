@@ -125,7 +125,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: render-document
-          path: render-document-*.html
+          path: |
+            render-document-*.html
+            render-document-*.png
           if-no-files-found: ignore
           retention-days: 3
       # A run stops when its 25-minute budget is spent, and the merge job is

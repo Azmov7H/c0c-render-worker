@@ -1195,6 +1195,23 @@ export const executeRenderJob = async (
                 logger.warn('render scenes: a mark was passed and the page has no #channel-mark element');
             }
         }
+        // The page itself, when the dump was asked for. The html says what the document is; this says
+        // what Chrome actually paints, which is the difference between an element that exists and an
+        // element on the frame. One capture, mid-film, from the same browser that makes the film.
+        if (process.env.RENDER_DUMP_HTML === '1') {
+            try {
+                const probeSec = Math.max(0.5, Math.min(renderDocument.durationSec / 2, renderDocument.durationSec));
+                await seek(page, probeSec);
+                const png = await page.screenshot({ type: 'png' });
+                const pngPath = `render-document-${jobId}.png`;
+                await writeFile(pngPath, png);
+                logger.info(`render job ${jobId}: wrote the page at ${probeSec.toFixed(2)}s to ${pngPath} (${png.length} bytes)`);
+            } catch (error) {
+                logger.warn(
+                    `render job ${jobId}: the page could not be captured (${error instanceof Error ? error.message : 'unknown'})`
+                );
+            }
+        }
         if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
             await assertSceneDocumentDrawable(
                 page,
