@@ -33,7 +33,7 @@ export interface BackdropPort {
     search(
         query: string,
         options?: { exclude?: readonly string[] }
-    ): Promise<BackdropHit | string | null>;
+    ): Promise<BackdropHit | string | readonly (BackdropHit | string)[] | null>;
 }
 
 /**
@@ -269,29 +269,49 @@ export const resolveQueries = async (
                 await new Promise((resolve) => setTimeout(resolve, 250));
                 found = await searchOnce();
             }
-            const hit: BackdropHit | null = typeof found === 'string' ? { url: found } : found;
-            const url = hit?.url;
-            if (!hit || !url) return { why: 'empty' };
-            if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) return { why: 'not-allowed' };
-            if (used.has(photoKey(url))) {
-                audit?.push(`${text} -> duplicate of a picture already in the film`);
-                return { why: 'duplicate' };
-            }
+            // The provider answers with several pictures and was read for its first one only. On 26 Dec
+            // "quarry" searched, returned pictures, and every one was dropped: the top result for a
+            // quarry is captioned "a construction vehicle in a rocky area" while the third says "a
+            // massive terraced marble quarry with numerous cut blocks", and one unlucky first result
+            // killed the whole query. Every hit is now scored against the same floor and the best one
+            // that clears it is drawn. The floor is unchanged, the caption test is unchanged, and the
+            // relevance guard that decides whether a picture is about the scene is still CLIP at render.
+            const hits: BackdropHit[] = (Array.isArray(found) ? found : [found])
+                .map((entry) => (typeof entry === 'string' ? { url: entry } : entry))
+                .filter((hit): hit is BackdropHit => Boolean(hit && typeof hit.url === 'string' && hit.url.length > 0));
+            if (hits.length === 0) return { why: 'empty' };
             // A photograph that carries none of the words it was searched for is a picture of
             // something else. One word of a multi-word query is enough when the query itself is the
             // word: "blue" under a photograph of the sky is the sky.
-            const score = backdropScore(text, hit);
-            const floor = backdropFloorFor(text, hit);
-            const described = `alt="${String(hit.alt ?? '').slice(0, 70)}" tags="${(hit.tags ?? []).slice(0, 5).join(', ')}"`;
-            if (score >= 0 && score < floor) {
-                audit?.push(`${text} -> ${described} score=${score}/${floor} REJECTED (carries too few of the query's words)`);
-                return { why: 'rejected' };
+            let best: { url: string; credit?: string; score: number } | null = null;
+            let sawRejected = false;
+            let sawUnusable = false;
+            for (const hit of hits) {
+                const url = hit.url;
+                if (!url.startsWith('https://') || !isAllowedAssetUrl(url)) {
+                    sawUnusable = true;
+                    continue;
+                }
+                if (used.has(photoKey(url))) {
+                    audit?.push(`${text} -> duplicate of a picture already in the film`);
+                    continue;
+                }
+                const score = backdropScore(text, hit);
+                const floor = backdropFloorFor(text, hit);
+                const described = `alt="${String(hit.alt ?? '').slice(0, 70)}" tags="${(hit.tags ?? []).slice(0, 5).join(', ')}"`;
+                if (score >= 0 && score < floor) {
+                    audit?.push(`${text} -> ${described} score=${score}/${floor} REJECTED (carries too few of the query's words)`);
+                    sawRejected = true;
+                    continue;
+                }
+                audit?.push(`${text} -> ${described} score=${score === -1 ? 'no description' : `${score}/${floor}`} ACCEPTED`);
+                if (!best || score > best.score) best = { url, credit: hit.credit, score };
             }
-            audit?.push(`${text} -> ${described} score=${score === -1 ? 'no description' : `${score}/${floor}`} ACCEPTED`);
-            // The creator travels out with the photograph, not on its own: a hit that is rejected
-            // below is never drawn, and crediting it put another photographer's name on the picture
-            // that was drawn.
-            return { url, why: 'ok', credit: hit.credit };
+            // The creator travels out with the photograph, not on its own: a hit that is rejected is
+            // never drawn, and crediting it put another photographer's name on the picture that was
+            // drawn.
+            if (best) return { url: best.url, why: 'ok', credit: best.credit };
+            return { why: sawRejected ? 'rejected' : sawUnusable ? 'not-allowed' : 'empty' };
         } catch (error) {
             // A spent allowance is not this query's fault, and writing it down as one is what sent a
             // whole afternoon after the wrong cause. It stops the search and is reported as itself.
