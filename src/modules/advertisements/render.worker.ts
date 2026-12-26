@@ -1116,8 +1116,10 @@ export const executeRenderJob = async (
             ];
             photoGate.push(
                 repeats
-                    ? `drew ${scene.id ?? '?'} instead: its picture is one another scene already shows`
-                    : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else`
+                    ? `drew ${scene.id ?? '?'} instead: its picture is one another scene already shows, so the scene is drawn and the frame carries no photograph`
+                    : text
+                      ? `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else, so it draws the term "${text}" - type only, and this frame shows no picture at all`
+                      : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else and the scene has no words either, so it draws a band - an empty frame`
             );
         }
         const drewInstead = photoGate.slice(gateLinesBefore);
