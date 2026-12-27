@@ -689,7 +689,15 @@ export const clipPhotoRelevance = async (options: { cacheDir?: string } = {}): P
 export const gateBackdrops = async (
     images: Record<string, string>,
     relevance: PhotoRelevance | null,
-    audit?: string[]
+    audit?: string[],
+    /**
+     * The queries the model actually scored, collected as they are scored.
+     *
+     * A caller that needs to know which pictures were judged cannot read it back out of the audit
+     * lines: those are prose, they change when the prose changes, and a picture that produced no line
+     * at all would read as one the gate approved. The fact is carried instead of inferred.
+     */
+    scored?: Set<string>
 ): Promise<Record<string, string>> => {
     const entries = Object.entries(images);
     const baseOf = (query: string): string => query.trim().replace(/\s+\d+$/, '').trim();
@@ -724,16 +732,17 @@ export const gateBackdrops = async (
             continue;
         }
         const contrasts = labels.filter((label) => label !== own).slice(0, 6);
-        const scored = await relevance.score(url, own, contrasts).catch(() => null);
-        if (!scored) {
+        const answer = await relevance.score(url, own, contrasts).catch(() => null);
+        if (!answer) {
             audit?.push(`${query} -> ${url.split('/').pop()} SKIPPED: the model returned no score`);
             kept[query] = url;
             continue;
         }
-        const margin = scored.best - scored.runnerUp;
-        const pass = scored.best >= MIN_PHOTO_SCORE && margin >= MIN_PHOTO_MARGIN;
+        scored?.add(query);
+        const margin = answer.best - answer.runnerUp;
+        const pass = answer.best >= MIN_PHOTO_SCORE && margin >= MIN_PHOTO_MARGIN;
         audit?.push(
-            `${query} | query="${own}" against ${contrasts.length} other quer${contrasts.length === 1 ? 'y' : 'ies'} | best=${scored.best.toFixed(3)} runnerUp=${scored.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} floor=${MIN_PHOTO_SCORE} need=${MIN_PHOTO_MARGIN} | ${pass ? 'KEPT' : 'DROPPED (does not stand out from the film\'s other queries)'}`
+            `${query} | query="${own}" against ${contrasts.length} other quer${contrasts.length === 1 ? 'y' : 'ies'} | best=${answer.best.toFixed(3)} runnerUp=${answer.runnerUp.toFixed(3)} margin=${margin.toFixed(3)} floor=${MIN_PHOTO_SCORE} need=${MIN_PHOTO_MARGIN} | ${pass ? 'KEPT' : 'DROPPED (does not stand out from the film\'s other queries)'}`
         );
         if (pass) kept[query] = url;
     }
@@ -741,3 +750,22 @@ export const gateBackdrops = async (
     if (dropped > 0) logger.info(`backdrops: ${dropped} photograph(s) dropped as pictures of something else`);
     return kept;
 };
+
+/**
+ * One verdict per picture, from what the gate did rather than from what it said.
+ *
+ * `kept` is the gate's answer about the pictures it judged and `scored` the ones it actually scored;
+ * a picture in neither was never looked at - the film's own ground, or a model that did not load - and
+ * is reported as skipped, never as kept. "The gate approved it" and "the gate never looked" are
+ * different facts, and a caller that cannot tell them apart reads a silent model as an approval.
+ */
+export const photoGateVerdicts = (
+    images: Record<string, string>,
+    kept: Record<string, string>,
+    scored: ReadonlySet<string>
+): Array<{ query: string; url?: string; verdict: 'kept' | 'dropped' | 'skipped' }> =>
+    Object.keys(images).map((query) => ({
+        query,
+        url: images[query],
+        verdict: !scored.has(query) ? 'skipped' : kept[query] ? 'kept' : 'dropped',
+    }));
