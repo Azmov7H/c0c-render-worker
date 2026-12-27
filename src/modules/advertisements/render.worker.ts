@@ -50,7 +50,7 @@ import { chooseRenderDocument, mergeDurationSec, renderDocumentHtml, scenesPlanR
 import { CARD_HEIGHT, CARD_SEEK_SEC, CARD_WIDTH, cardHtml } from './thumbnail-card';
 import { assertSceneDocumentDrawable } from './scene-document-guard';
 import { boardGateTargets, checkBoardFrame, frameFor, measureBoardFrame } from './scenes-board-gate';
-import { clipPhotoRelevance, gateBackdrops } from './scene-backdrops';
+import { clipPhotoRelevance, gateBackdrops, photoGateVerdicts } from './scene-backdrops';
 import { renderScenesHtml } from './scenes-engine';
 import { CUE_MIX_VOLUME, writeCueTrack } from './scenes-cues';
 import { scenesVersionMismatch } from './scenes-version';
@@ -1704,19 +1704,17 @@ export const runPhotoGateJob = async (job: IAdvertisementRenderJob): Promise<voi
         return;
     }
     const audit: string[] = [];
+    // The verdict comes from what the gate did, not from what its log line says: a picture it never
+    // scored is skipped even when no line was written for it at all. Reading the prose was a verdict
+    // that held only while the wording held, and it called an unscored picture kept.
+    const scoredQueries = new Set<string>();
     const relevance = await clipPhotoRelevance({});
-    const kept = relevance ? await gateBackdrops(images, relevance, audit) : images;
+    const kept = relevance ? await gateBackdrops(images, relevance, audit, scoredQueries) : images;
     const lineFor = (query: string): string | undefined =>
         audit.find((line) => line.startsWith(`${query} |`) || line.startsWith(`${query} ->`));
-    const verdicts = queries.map((query) => {
-        const note = lineFor(query);
-        const skipped = !relevance || Boolean(note && (note.includes('SKIPPED') || note.includes('nothing was scored')));
-        const verdict: 'kept' | 'dropped' | 'skipped' = !kept[query]
-            ? 'dropped'
-            : skipped
-              ? 'skipped'
-              : 'kept';
-        return { query, url: images[query], verdict, ...(note ? { note } : {}) };
+    const verdicts = photoGateVerdicts(images, kept, scoredQueries).map((verdict) => {
+        const note = lineFor(verdict.query);
+        return { ...verdict, ...(note ? { note } : {}) };
     });
     await renderService.completeGate(jobId, verdicts);
     const dropped = verdicts.filter((verdict) => verdict.verdict === 'dropped').length;
