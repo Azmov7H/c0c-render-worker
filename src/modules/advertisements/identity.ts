@@ -34,17 +34,6 @@ export const identityTypographySchema = z.object({
     treatment: z.enum(['precision', 'editorial', 'friendly']),
 });
 
-export const identityMotionSchema = z.object({
-    easing: z.enum(['linear', 'ease-in', 'ease-out', 'ease-in-out']),
-    entrance: z.enum(['rise', 'fade', 'slide', 'scale', 'blur']),
-    entranceSec: z.number().min(0.1).max(2),
-    staggerSec: z.number().min(0).max(1),
-    emphasis: z.enum(['none', 'float', 'pulse']),
-    transition: z.enum(['fade', 'slide', 'none']),
-    transitionSec: z.number().min(0).max(1.5),
-    packetSpeed: z.number().min(0.25).max(3),
-});
-
 export const identityLayoutSchema = z.object({
     width: z.number().int().min(320).max(3840),
     height: z.number().int().min(320).max(3840),
@@ -73,7 +62,6 @@ export const identitySchema = z.object({
     mark: identityMarkSchema.optional(),
     palette: identityPaletteSchema,
     typography: identityTypographySchema,
-    motion: identityMotionSchema,
     layout: identityLayoutSchema,
 });
 
@@ -124,16 +112,6 @@ export const ZERO_DEV_IDENTITY: Identity = {
         muted: '#8B9499',
     },
     typography: { profile: 'arabic', treatment: 'precision' },
-    motion: {
-        easing: 'ease-out',
-        entrance: 'rise',
-        entranceSec: 0.5,
-        staggerSec: 0.09,
-        emphasis: 'float',
-        transition: 'fade',
-        transitionSec: 0.45,
-        packetSpeed: 1,
-    },
     layout: LAYOUTS.vertical,
 };
 
@@ -187,11 +165,6 @@ const NICHE_HUES: Array<[RegExp, number]> = [
     [/travel|food|restaurant|سفر|مطعم/i, 18],
 ];
 
-const TONE_MOTION: Array<[RegExp, Partial<Identity['motion']>]> = [
-    [/playful|fun|friendly|energetic|مرح|حماس/i, { entrance: 'scale', emphasis: 'pulse', entranceSec: 0.45, staggerSec: 0.12 }],
-    [/calm|elegant|luxury|serious|هادئ|راقي|جاد/i, { entrance: 'fade', emphasis: 'none', entranceSec: 0.7, staggerSec: 0.14, transitionSec: 0.6 }],
-];
-
 /**
  * Builds an identity from profile data. Deterministic: same input, same
  * output. Falls back to the Zero Dev reference for anything unknown, and a
@@ -200,7 +173,6 @@ const TONE_MOTION: Array<[RegExp, Partial<Identity['motion']>]> = [
 export const deriveIdentity = (input: IdentityProfileInput = {}): Identity => {
     const name = (input.name ?? '').trim();
     const niche = (input.niche ?? '').trim();
-    const tone = (input.tone ?? '').trim();
     const base = ZERO_DEV_IDENTITY;
 
     let accent = base.palette.accent;
@@ -211,9 +183,6 @@ export const deriveIdentity = (input: IdentityProfileInput = {}): Identity => {
         // Unknown niche keeps the reference accent rather than a random hue.
         if (matched) accent = hslToHex(matched[1], 0.9, 0.5);
     }
-
-    const motion: Identity['motion'] = { ...base.motion };
-    for (const [re, patch] of TONE_MOTION) if (re.test(tone)) Object.assign(motion, patch);
 
     const orientation = input.orientation ?? 'vertical';
     const identity: Identity = {
@@ -228,7 +197,6 @@ export const deriveIdentity = (input: IdentityProfileInput = {}): Identity => {
             profile: input.language === 'en' ? 'latin' : 'arabic',
             treatment: base.typography.treatment,
         },
-        motion,
         layout: { ...LAYOUTS[orientation] },
     };
     return identitySchema.parse(identity);
@@ -257,33 +225,28 @@ export interface ProjectIdentityInput {
 interface PlatformFeel {
     hue: number;
     treatment: Identity['typography']['treatment'];
-    motion: Partial<Identity['motion']>;
 }
 
 const PLATFORM_FEEL: Record<string, PlatformFeel> = {
     youtube: {
         hue: 8,
         treatment: 'editorial',
-        motion: { entrance: 'rise', entranceSec: 0.6, staggerSec: 0.12, transition: 'fade', transitionSec: 0.55, emphasis: 'none', easing: 'ease-out' },
     },
     tiktok: {
         hue: 330,
         treatment: 'friendly',
-        motion: { entrance: 'scale', entranceSec: 0.35, staggerSec: 0.08, transition: 'slide', transitionSec: 0.3, emphasis: 'pulse', easing: 'ease-out' },
     },
     instagram: {
         hue: 288,
         treatment: 'editorial',
-        motion: { entrance: 'blur', entranceSec: 0.45, staggerSec: 0.1, transition: 'fade', transitionSec: 0.4, emphasis: 'float', easing: 'ease-in-out' },
     },
     facebook: {
         hue: 212,
         treatment: 'precision',
-        motion: { entrance: 'slide', entranceSec: 0.5, staggerSec: 0.1, transition: 'slide', transitionSec: 0.45, emphasis: 'none', easing: 'ease-in-out' },
     },
 };
 
-const DEFAULT_FEEL: PlatformFeel = { hue: 152, treatment: 'precision', motion: {} };
+const DEFAULT_FEEL: PlatformFeel = { hue: 152, treatment: 'precision' };
 
 /** FNV-1a over the platform and topic, so the same pair always lands on the same identity. */
 const seedOf = (value: string): number => {
@@ -399,17 +362,6 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
         4.5
     );
 
-    // The platform owns how a scene arrives and how it lands. The topic only changes the pace,
-    // because a topic that picked its own entrance gave two channels the same signature, which is
-    // the one thing the platform is supposed to hold across its videos.
-    const motion: Identity['motion'] = { ...base.motion, ...feel.motion };
-    if (topic) {
-        const pace = 0.85 + ((seed >>> 3) % 5) * 0.075;
-        const stagger = 0.85 + ((seed >>> 7) % 5) * 0.075;
-        motion.entranceSec = Math.round(motion.entranceSec * pace * 100) / 100;
-        motion.staggerSec = Math.round(motion.staggerSec * stagger * 1000) / 1000;
-    }
-
     const vertical = input.aspectRatio === '9:16' || (input.aspectRatio !== '16:9' && (input.durationSec ?? 0) <= 90);
     // The mark travels with the identity so the renderer draws a channel's own label without being
     // told the project's name again, and a project that was never named still gets its platform's.
@@ -443,7 +395,6 @@ export const deriveProjectIdentity = (input: ProjectIdentityInput): Identity => 
             profile: input.language === 'en' ? 'latin' : 'arabic',
             treatment: feel.treatment,
         },
-        motion,
         layout: { ...LAYOUTS[vertical ? 'vertical' : 'landscape'] },
     };
     // The engine refuses a theme it cannot read, so a derived accent is walked toward legibility
