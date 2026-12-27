@@ -242,6 +242,29 @@ export const renderService = {
         return Boolean(job?.cancelRequested);
     },
 
+    /**
+     * A gate job's answer. No output, no verification: a gate job draws nothing, and its result is one
+     * verdict per query, which the app reads back to cache on the advertisement.
+     */
+    completeGate: async (
+        jobId: string,
+        verdicts: Array<{ query: string; url?: string; verdict: 'kept' | 'dropped' | 'skipped'; note?: string }>
+    ): Promise<void> => {
+        await AdvertisementRenderJob.updateOne(
+            { _id: jobId, isDeleted: false },
+            {
+                $set: {
+                    status: 'completed',
+                    completedAt: new Date(),
+                    heartbeatAt: new Date(),
+                    'progress.percent': 100,
+                    'progress.stage': 'completed',
+                    photoVerdicts: verdicts,
+                },
+            }
+        );
+    },
+
     complete: async (
         jobId: string,
         output: RenderOutput
