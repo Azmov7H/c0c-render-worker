@@ -1686,10 +1686,64 @@ export const executeRenderJob = async (
  */
 export type WorkerOutcome = 'idle' | 'rendered' | 'failed';
 
+/**
+ * A gate job: score the photographs the app resolved, answer per query, draw nothing.
+ *
+ * The judgement is gateBackdrops, exactly as a render runs it, with the same floor and margin. What is
+ * new is only the shape of the answer: the kept map says what survived, and the audit line the gate
+ * already writes for each picture says why. A picture that was never scored - the film's own ground, or
+ * a model that returned nothing - is reported as skipped rather than kept, because "the gate approved
+ * it" and "the gate never looked" are different facts and only one of them is true.
+ */
+export const runPhotoGateJob = async (job: IAdvertisementRenderJob): Promise<void> => {
+    const jobId = String(job._id);
+    const images = job.config.backdrops ?? {};
+    const queries = Object.keys(images);
+    if (queries.length === 0) {
+        await renderService.completeGate(jobId, []);
+        return;
+    }
+    const audit: string[] = [];
+    const relevance = await clipPhotoRelevance({});
+    const kept = relevance ? await gateBackdrops(images, relevance, audit) : images;
+    const lineFor = (query: string): string | undefined =>
+        audit.find((line) => line.startsWith(`${query} |`) || line.startsWith(`${query} ->`));
+    const verdicts = queries.map((query) => {
+        const note = lineFor(query);
+        const skipped = !relevance || Boolean(note && (note.includes('SKIPPED') || note.includes('nothing was scored')));
+        const verdict: 'kept' | 'dropped' | 'skipped' = !kept[query]
+            ? 'dropped'
+            : skipped
+              ? 'skipped'
+              : 'kept';
+        return { query, url: images[query], verdict, ...(note ? { note } : {}) };
+    });
+    await renderService.completeGate(jobId, verdicts);
+    const dropped = verdicts.filter((verdict) => verdict.verdict === 'dropped').length;
+    logger.info(
+        `photo gate job ${jobId}: ${verdicts.length} picture(s), ${dropped} dropped${relevance ? '' : ' (the model did not load, so nothing was judged)'}`
+    );
+};
+
 export const runWorkerOnce = async (): Promise<WorkerOutcome> => {
     const job = await renderService.claimNext(WORKER_ID);
     if (!job) return 'idle';
     const jobId = String(job._id);
+    // A gate job is answered, not rendered: it has no composition, no frames and no output, so it
+    // never reaches the render path.
+    if (job.kind === 'gate') {
+        try {
+            await runPhotoGateJob(job);
+            return 'rendered';
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'The gate did not answer';
+            logger.error(`photo gate job ${jobId} failed`, error);
+            await renderService.fail(jobId, { code: 'PHOTO_GATE_FAILED', message, retryable: false }).catch((failError: unknown) => {
+                logger.error(`photo gate job ${jobId}: could not record failure`, failError);
+            });
+            return 'failed';
+        }
+    }
     try {
         await executeRenderJob(job);
     } catch (error) {

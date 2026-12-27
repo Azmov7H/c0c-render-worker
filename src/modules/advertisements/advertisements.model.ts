@@ -151,6 +151,14 @@ export interface IAdvertisementRenderJob extends Document {
     projectId: mongoose.Types.ObjectId;
     userId: mongoose.Types.ObjectId;
     status: (typeof RENDER_JOB_STATUSES)[number];
+    /**
+     * What this job asks the worker for. `render` draws a film; `gate` scores the photographs the app
+     * already resolved and answers with a verdict per query, drawing nothing. Absent means `render`,
+     * which is every job queued before this field existed.
+     */
+    kind?: 'render' | 'gate';
+    /** A gate job's answer, one per query, with the gate's own line explaining it. */
+    photoVerdicts?: Array<{ query: string; url?: string; verdict: 'kept' | 'dropped' | 'skipped'; note?: string }>;
     config: {
         resolution: '720p' | '1080p';
         fps: 30;
@@ -276,6 +284,8 @@ const renderJobSchema = new Schema<IAdvertisementRenderJob>(
         projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true, index: true },
         userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
         status: { type: String, enum: RENDER_JOB_STATUSES, default: 'queued', index: true },
+        kind: { type: String, enum: ['render', 'gate'], default: 'render' },
+        photoVerdicts: { type: Schema.Types.Mixed },
         config: {
             resolution: { type: String, enum: ['720p', '1080p'], required: true },
             fps: { type: Number, enum: [30], required: true },
