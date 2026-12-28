@@ -445,6 +445,35 @@ const sampleTimes = (
  * Decode and measure one MP4. Any failure is non-HTTP-facing: the render
  * worker turns the error code into a durable, retryable job failure.
  */
+/**
+ * What the empty-frame refusal says.
+ *
+ * It named a time and nothing else: "The frame from 12.50s holds no content for 1.0s" tells a person
+ * where to look on a clock, not what was supposed to be there, so the one thing they need - which
+ * scene failed to draw - is missing from the only message they get. The scene number and its span are
+ * read from the boundaries the caller already passes, and the message says what a scene is made of,
+ * so the next person knows whether to look for a drawing, a photograph or words.
+ */
+export const emptyFrameMessage = (
+    empty: { startSec: number; seconds: number },
+    sceneBoundarySec?: readonly number[]
+): string => {
+    const at = empty.startSec.toFixed(2);
+    const held = empty.seconds.toFixed(1);
+    const boundaries = (sceneBoundarySec ?? []).filter((value) => Number.isFinite(value));
+    if (boundaries.length === 0) {
+        return `The frame from ${at}s holds no content for ${held}s - no drawing, no photograph and no words`;
+    }
+    let index = 0;
+    for (let i = 0; i < boundaries.length; i += 1) {
+        if (boundaries[i] <= empty.startSec) index = i;
+    }
+    const from = boundaries[index];
+    const to = boundaries[index + 1];
+    const span = typeof to === 'number' ? `${from.toFixed(2)}s-${to.toFixed(2)}s` : `from ${from.toFixed(2)}s`;
+    return `The frame from ${at}s holds no content for ${held}s - scene ${index + 1} (${span}) drew no drawing, no photograph and no words`;
+};
+
 export const validateRenderedVideo = async (
     path: string,
     options: ValidateVideoOptions
@@ -600,10 +629,7 @@ export const validateRenderedVideo = async (
     if (inkScan.code === 0) {
         const empty = findEmptyFrameRun(parseFrameInk(inkScan.stdout.toString("utf8")));
         if (empty) {
-            fail(
-                'EMPTY_FRAMES',
-                `The frame from ${empty.startSec.toFixed(2)}s holds no content for ${empty.seconds.toFixed(1)}s`
-            );
+            fail('EMPTY_FRAMES', emptyFrameMessage(empty, options.sceneBoundarySec));
         }
     }
 
