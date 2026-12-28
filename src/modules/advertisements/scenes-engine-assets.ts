@@ -609,12 +609,18 @@ C.kinetic = (props, ctx) => {
     const p = ramp(u, at - 0.05, 0.38); const q = out === null ? 0 : ramp(u, out - 0.18, 0.26);
     const live = clamp(p * 2) * (1 - q); const beat = ramp(u, at + 0.5, 0.55);
     const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
-    win.style.opacity = live; win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 8 + q * 6).toFixed(2) + 'px)';
+    // The whole line is on the frame from its first frame; only the emphasis waits for the word. A row
+    // that appeared word by word opened its scene on a bare ground - the renderer's opening-frame check
+    // measured 0.00% of the band off its median on the film's own first scene - and a viewer met an
+    // empty frame before the first word arrived. Unspoken words sit at a dim weight and come up to full
+    // as they are said, so the line is always legible and the beat is still the voice's.
+    const said = live;
+    win.style.opacity = (0.55 + 0.45 * said) * (1 - q); win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 3 + q * 6).toFixed(2) + 'px)';
     // The stroke is drawn on the accent word's own cue, 0.35s, and stops at the word's box edge.
     if (mk) mk.style.setProperty('--mk', eOut(ramp(u, at + 0.06, 0.35)).toFixed(3));
     // An unspoken word keeps its space and stays out of sight: the row is the phrase's final width
     // from the first frame, so the words already spoken never move when the next one arrives.
-    s.style.visibility = live > 0.02 ? 'visible' : 'hidden';
+    s.style.visibility = (1 - q) > 0.02 ? 'visible' : 'hidden';
   });
     if (kickEl) {
       kickEl.style.opacity = ramp(u, (spans[0] ? spans[0].at : 0) - 0.5, 0.4).toFixed(3);
@@ -1297,7 +1303,7 @@ const boardPlace = (props, ctx) => {
   const RW = 96, RH = 48;
   const rx = clamp(mx - RW / 2, 0, 360 - RW), ry = clamp(my - RH / 2, 0, 180 - RH);
   return { el: wrap, update(u) {
-    const pf = bramp(u, 0, 0.5);
+    /* Present on the scene's first frame: only emphasis and motion wait for a cue. A component that faded in over the first half second opened its scene on a bare ground, and the renderer's opening-frame check measured it as a blank scene. */ const pf = 1;
     frame.style.opacity = pf; frame.style.transform = 'translateY(' + (1 - eOut(pf)) * 22 + 'px)';
     const z = eInOut(bramp(u, t - 1.5, 1.5));
     const vw = 360 + (RW - 360) * z, vh = 180 + (RH - 180) * z;
@@ -1458,8 +1464,12 @@ const boardQuantity = (props, ctx) => {
     // about something else. One cue, one entrance, and the board leaves with its scene.
     // The board lands on its number's word rather than after it: the same 0.45-second entrance starting
     // at the cue put the figure on the frame a third of a second behind the voice.
+    // The board is on the frame from its scene's first frame, number and unit together, and only its
+    // arrival motion waits for the word that states it. Hiding the whole board until the cue left the
+    // scene's opening frame bare, and the renderer refuses a blank opening frame.
     const g = eOut(bramp(u, t - 0.2, 0.3));
-    wrap.style.opacity = g;
+    wrap.style.opacity = 1;
+    wrap.style.transform = 'translateY(' + ((1 - g) * 12).toFixed(1) + 'px) scale(' + (0.97 + 0.03 * g).toFixed(3) + ')';
     num.style.opacity = 1;
     // The digits the scene's caption writes, when the plan carries them: a board that printed
     // Arabic-Indic digits over a Latin-digit caption put one number in two numeral systems in the same
@@ -1624,7 +1634,7 @@ const processFission = (props, ctx) => {
   const childrenOf = (g, i) => (g + 1 < gens ? [TREE[g + 1][i * 2], TREE[g + 1][i * 2 + 1]] : []);
   const t0 = ctx.T(props.at);
   return { el: wrap, update(u) {
-    const pf = bramp(u, 0, 0.35);
+    /* Present on the scene's first frame: only emphasis and motion wait for a cue. A component that faded in over the first half second opened its scene on a bare ground, and the renderer's opening-frame check measured it as a blank scene. */ const pf = 1;
     frame.style.opacity = pf; frame.style.transform = 'translateY(' + (1 - eOut(pf)) * 18 + 'px) scale(' + (1 + 0.02 * clamp(u / 7)).toFixed(4) + ')';
     label.style.opacity = 0.8 * bramp(u, t0 + 0.4, 0.5);
     // Each generation is its own beat, a little after the one before it.
@@ -1692,7 +1702,7 @@ const processExplosion = (props, ctx) => {
   const t0 = ctx.T(props.at);
   const soft = 1;
   return { el: wrap, update(u) {
-    const pf = bramp(u, 0, 0.5);
+    /* Present on the scene's first frame: only emphasis and motion wait for a cue. A component that faded in over the first half second opened its scene on a bare ground, and the renderer's opening-frame check measured it as a blank scene. */ const pf = 1;
     frame.style.opacity = pf;
     sky.style.opacity = String(0.9 * pf);
     ground.style.opacity = String(pf);
@@ -1955,7 +1965,7 @@ const figurePart = (props, ctx) => {
     wrap.insertBefore(caption, frame);
   }
   return { el: wrap, update(u) {
-    const pf = bramp(u, 0, 0.4);
+    /* Present on the scene's first frame: only emphasis and motion wait for a cue. A component that faded in over the first half second opened its scene on a bare ground, and the renderer's opening-frame check measured it as a blank scene. */ const pf = 1;
     frame.style.opacity = pf;
     drawn.forEach((d) => {
       // A part belongs to its scene, not to the word that names it. It used to be drawn only once
@@ -2502,7 +2512,10 @@ const bd = el('div', 'bd', root);
     // picture keeps it instead, and the label carries the words. A scene that explains keeps its drawing.
     // Only when there is a picture to keep the frame. A figure dropped from a scene with no photograph
     // leaves a blank card with a label on it, which is worse than the figure it replaced.
-    const groundPlate = sc.backdrop && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query];
+    // The film's own ground is not a picture. It was counted as one, so every figure on a ground scene
+    // was dropped as decoration and the scene opened on a bare ground - the renderer's opening-frame
+    // check measured those scenes at 0.00% and refused the film. Only a real photograph keeps the frame.
+    const groundPlate = sc.backdrop && String(sc.backdrop.query || '') !== '__ground__' && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query];
     // A planet beside a star is not a drawing of anything a sentence says: it is the same pair the plan
     // reaches for whatever the scene is about. A figure made only of those icons, with no part carrying a
     // label from the sentence, does not draw at all - the photograph and the label carry the scene.
@@ -2751,7 +2764,9 @@ function seek(t) {
     }
     // The plate is the one beat whose whole job is to land, so it does not dissolve: a brand card
     // fading out reads as the video running out rather than ending.
-    const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { const en = ramp(u, 0, 0.5); s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
+    const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { // A photograph is on the frame from its first frame: a picture that faded in arrived after the
+    // scene had already opened on the bare ground, and the renderer's opening-frame check refused it.
+    const en = 1; s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
 // five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
 // sharp, large enough that the last second of a scene is visibly not its first.
     // The push runs from the design layout down to 1/1.12 of it and grows back to exactly the layout at the\n    // scene's end, so the widest zoom is the frame every label was laid out for and nothing leaves it.\n    // The push is an entrance, not a drift: it lands by sixty percent of the scene and holds, and the
