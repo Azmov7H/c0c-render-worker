@@ -204,3 +204,34 @@ describe('the crop it decodes', () => {
         expect(() => pngSize(Buffer.from('not a png at all, really'))).toThrow(/not a PNG/);
     });
 });
+
+const crop = (width: number, height: number, bars: { from: number; to: number; top: number; bottom: number }[]) => {
+    const gray = Buffer.alloc(width * height, 40);
+    for (const bar of bars) {
+        for (let x = bar.from; x <= bar.to; x += 1) {
+            for (let y = bar.top; y <= bar.bottom; y += 1) gray[y * width + x] = 220;
+        }
+    }
+    return gray;
+};
+
+describe('one word against a word broken in two', () => {
+    it('keeps a gap on one baseline as one word - the Arabic alef does not join the letter after it', () => {
+        const gray = crop(100, 50, [
+            { from: 10, to: 19, top: 10, bottom: 40 },
+            { from: 30, to: 39, top: 10, bottom: 40 },
+        ]);
+        const span = inkColumns(gray, 100, 50);
+        expect(span.largestGap).toBeGreaterThanOrEqual(8);
+        expect(span.runs).toBe(1);
+    });
+
+    it('still calls a unit broken when its second fragment sits on a second line', () => {
+        const gray = crop(100, 50, [
+            { from: 10, to: 19, top: 8, bottom: 22 },
+            { from: 30, to: 39, top: 30, bottom: 44 },
+        ]);
+        const span = inkColumns(gray, 100, 50);
+        expect(span.runs).toBe(2);
+    });
+});

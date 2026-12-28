@@ -164,24 +164,36 @@ export const inkColumns = (
     let columns = 0;
     let largestGap = 0;
     let gap = 0;
-    let runs = 0;
     const RUN_GAP = 8;
+    // A segment is a stretch of inked columns, and it carries the rows its ink occupies. Two segments
+    // are only a break in the word when they sit on different baselines: a word wrapped onto a second
+    // line puts its next fragment lower down, while a letter that does not join the one after it
+    // (Arabic alef, for one) leaves a gap on the same baseline and is still one word.
+    const segments: { top: number; bottom: number }[] = [];
+    let segment: { top: number; bottom: number } | null = null;
     for (let x = 0; x < width; x += 1) {
         let inked = 0;
+        let top = -1;
+        let bottom = -1;
         for (let y = 0; y < height; y += 1) {
-            if (Math.abs(gray[y * width + x] - ground) >= spread) inked += 1;
+            if (Math.abs(gray[y * width + x] - ground) >= spread) {
+                inked += 1;
+                if (top < 0) top = y;
+                bottom = y;
+            }
         }
         if (inked >= rows) {
-            if (first < 0) {
-                first = x;
-                runs = 1;
-            } else if (gap >= RUN_GAP) {
-                runs += 1;
-            }
             if (first < 0) first = x;
+            if (!segment || gap >= RUN_GAP) {
+                segment = { top, bottom };
+                segments.push(segment);
+            } else {
+                if (top < segment.top) segment.top = top;
+                if (bottom > segment.bottom) segment.bottom = bottom;
+            }
             // A hole counts only when ink follows it: the empty columns after the last glyph are the
             // margin of the crop, not a break in the word.
-            if (gap > largestGap) largestGap = gap;
+            if (first >= 0 && gap > largestGap) largestGap = gap;
             last = x;
             columns += 1;
             gap = 0;
@@ -189,6 +201,11 @@ export const inkColumns = (
             gap += 1;
         }
     }
+    const runs = segments.reduce(
+        (count, current, index) =>
+            index > 0 && current.top > segments[index - 1].bottom ? count + 1 : count,
+        1
+    );
     return { columns, first, last, width, largestGap, runs };
 };
 
