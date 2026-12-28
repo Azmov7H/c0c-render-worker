@@ -88,13 +88,28 @@ jobs:
           echo "$out"
           n=${out#queued=}
           if [ "${n:-0}" -gt 0 ]; then echo "align=true" >> "$GITHUB_OUTPUT"; else echo "align=false" >> "$GITHUB_OUTPUT"; fi
+      # A browser download and an apt mirror are the two things that can hang without failing, and a
+      # hang here is the worst place for one: the job row still says queued, nothing is drawn, and the
+      # run sits on the allowance until the 45-minute job timeout. Ten minutes is several times what a
+      # cold install takes, so this only ever fires on a stall.
+      - name: Cache Chromium
+        if: steps.peek.outputs.work == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       - name: Install ffmpeg, fonts and Chromium
         # The alignment drain needs ffmpeg and nothing else; a render needs the lot. Either one
         # pending means the tooling has to be installed before the drain runs.
         if: steps.peek.outputs.work == 'true' || steps.align.outputs.align == 'true'
+        timeout-minutes: 10
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-ui-core fonts-noto-color-emoji
+          # The Chromium build is pinned by the lockfile, and the cache above is keyed on that same
+          # lockfile: a CDN change cannot turn into a stalled download, because a warm cache skips it.
           pnpm exec playwright install --with-deps chromium
       - name: Restore the alignment model cache
         if: steps.align.outputs.align == 'true'
