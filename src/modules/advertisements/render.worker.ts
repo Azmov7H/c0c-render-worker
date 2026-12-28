@@ -1108,7 +1108,13 @@ export const executeRenderJob = async (
         // and the record used to say nothing about it.
         const gateLinesBefore = photoGate.length;
         for (const scene of planScenes) {
-            if ((scene.components ?? []).length > 0) continue;
+            // The shape, not the absence of components. A stored plan can already carry a term chip
+            // where its photograph was, and the old check read "has a component" as "draws" - so a
+            // plan written before this fix kept its type-only frame and the film died on it. A plan is
+            // data: a guard we fix has to make an existing plan render, not ask the user to re-plan.
+            const kinds = (scene.components ?? []).map((component) => String((component as { kind?: unknown })?.kind ?? ''));
+            const paintsInk = kinds.some((kind) => kind === 'figure' || kind === 'board' || kind === 'diagram');
+            if (paintsInk) continue;
             const query = String(scene.backdrop?.query ?? '').trim();
             const url = query ? gatedBackdrops?.[query] : undefined;
             const repeats = Boolean(url) && firstUser.get(String(url)) !== String(scene.id ?? '?');
@@ -1297,7 +1303,7 @@ export const executeRenderJob = async (
         // outside its own scene. A render that looks wrong can then be read from its own log.
         if (renderDocument.kind === 'scenes' && renderDocument.scenes) {
             const drawn = renderDocument.scenes;
-            let wordsOnly: Array<{ index: number; atSec: number }> = [];
+            let wordsOnly: Array<{ index: number; atSec: number; held: string }> = [];
             try {
                 const read = (await page.evaluate(() => {
                     const scenes = Array.from(document.querySelectorAll('.scene'));
@@ -1333,7 +1339,24 @@ export const executeRenderJob = async (
                 }
                 wordsOnly = read.visible
                     .filter((entry) => entry.brd === 0 && !entry.photo)
-                    .map((entry) => ({ index: entry.index, atSec: starts[entry.index] ?? 0 }));
+                    .map((entry) => {
+                        // What the scene held, not just when it was on screen. The refusal used to name a
+                        // time and nothing else, so the one question it raises - which scene, and what
+                        // was supposed to be on it - had to be answered by rendering the film again.
+                        const scene = planScenes[entry.index] as
+                            | { id?: string; components?: Array<{ kind?: string }>; backdrop?: { query?: string } }
+                            | undefined;
+                        const kinds = (scene?.components ?? []).map((component) => component?.kind).filter(Boolean);
+                        const query = String(scene?.backdrop?.query ?? '').trim();
+                        const picture = query
+                            ? `, and its photograph "${query}" ${gatedBackdrops?.[query] ? 'was in the gated map but did not paint' : 'was dropped by the gate'}`
+                            : ', and it has no photograph';
+                        return {
+                            index: entry.index,
+                            atSec: starts[entry.index] ?? 0,
+                            held: `${kinds.length ? `drew ${kinds.join('+')}` : 'drew nothing'}${picture}`,
+                        };
+                    });
                 const kinds = (drawn.scenes ?? [])
                     .slice(0, 8)
                     .map((scene, index) => `${index}:${(scene.components ?? []).map((component) => component.kind).join('+') || 'none'}`)
@@ -1350,7 +1373,9 @@ export const executeRenderJob = async (
             // renderer is where that rule belongs: a plan can be talked into a text scene, the page it
             // mounts cannot. Not retryable - the same page produces the same frame.
             if (wordsOnly.length) {
-                const list = wordsOnly.map((entry) => `${entry.atSec.toFixed(2)}s`).join(', ');
+                const list = wordsOnly
+                    .map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`)
+                    .join('; ');
                 throw Object.assign(
                     new Error(
                         `${wordsOnly.length} scene(s) paint words and nothing else: ${list}. A scene has to paint something a viewer would call an image - a drawing or a photograph - and type in a band is neither.`
