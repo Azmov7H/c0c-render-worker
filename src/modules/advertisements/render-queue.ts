@@ -210,6 +210,21 @@ const releaseJobCpu = async (
     return seconds;
 };
 
+/**
+ * The fields that end a render job in failure.
+ *
+ * A failed job is finished, and it has to say so. It carried `failedAt` alone, so anything reading a
+ * job's end from `completedAt` - the panel that decides whether a generation is still running, for
+ * one - saw a job that never closed and refused every later press with "a generation is running for
+ * this video" while the queue held nothing at all. Cancellation already wrote both clocks.
+ */
+export const failurePatch = (now: Date) => ({
+    status: 'failed' as const,
+    failedAt: now,
+    completedAt: now,
+    'progress.stage': 'failed' as const,
+});
+
 export const renderService = {
     claimNext: async (workerId: string): Promise<IAdvertisementRenderJob | null> =>
         advertisementsRepository.claimNextJob(workerId),
@@ -357,7 +372,14 @@ export const renderService = {
 
     fail: async (
         jobId: string,
-        error: { code: string; message: string; retryable?: boolean }
+        error: { code: string; message: string; retryable?: boolean },
+        /**
+         * What the worker knew when it gave up. A failed job that keeps nothing but a code and a
+         * message cannot be diagnosed from the record: the photograph gate's own verdicts - which
+         * picture it dropped and which scene it drew instead - lived in a CI log that is gone by the
+         * next morning, and the only way to see them again was to render the film a second time.
+         */
+        diagnostics?: { photoGate?: string[] }
     ): Promise<IAdvertisementRenderJob | null> => {
         const job = await AdvertisementRenderJob.findOneAndUpdate(
             {
@@ -367,15 +389,16 @@ export const renderService = {
             },
             {
                 $set: {
-                    status: 'failed',
+                    ...failurePatch(new Date()),
+                    ...(diagnostics?.photoGate?.length
+                        ? { 'output.photoGate': diagnostics.photoGate.slice(0, 60) }
+                        : {}),
                     error: {
                         code: error.code,
                         message: error.message.slice(0, 500),
                         retryable: error.retryable ?? true,
                     },
-                    failedAt: new Date(),
                     heartbeatAt: new Date(),
-                    'progress.stage': 'failed',
                 },
             },
             { new: true }

@@ -793,6 +793,8 @@ export const executeRenderJob = async (
     const outputPath = join(directory, 'output.mp4');
     let browser: Awaited<ReturnType<typeof preparePage>>['browser'] | null = null;
 
+    // Declared outside the try so a failure can carry the gate's verdicts into the job record.
+    const photoGate: string[] = [];
     try {
         const ad = await advertisementsRepository.findById(String(job.advertisementId));
         if (!ad) {
@@ -1017,7 +1019,7 @@ export const executeRenderJob = async (
         // A line even when there is nothing to say. The job's photoGate is an array, and an array's
         // default is empty, so "the gate ran and saw nothing" and "the gate never ran" read the same in
         // the record - which is the reporting failure this record exists to end.
-        const photoGate: string[] = [`gate ran on ${Object.keys(job.config.backdrops ?? {}).length} resolved picture(s)`];
+        photoGate.push(`gate ran on ${Object.keys(job.config.backdrops ?? {}).length} resolved picture(s)`);
         try {
             const relevance = await clipPhotoRelevance({});
             if (relevance && job.config.backdrops) {
@@ -1669,6 +1671,12 @@ export const executeRenderJob = async (
             // at the URL we just created.
             if (uploadedVideo) await storageService.destroy(uploadedVideo.publicId, 'video');
             if (uploadedPoster) await storageService.destroy(uploadedPoster.publicId, 'image');
+            // The gate's verdicts ride out on the error, because the row that records the failure is
+            // written one level up: a failed job that keeps only a code cannot be diagnosed without
+            // rendering the film again.
+            if (photoGate.length > 0 && error && typeof error === 'object') {
+                (error as { photoGate?: string[] }).photoGate = photoGate.slice();
+            }
             throw error;
         }
     } finally {
@@ -1754,7 +1762,11 @@ export const runWorkerOnce = async (): Promise<WorkerOutcome> => {
                 logger.error(`render job ${jobId}: could not record cancellation`, cancelError);
             });
         } else {
-            await renderService.fail(jobId, { code, message, retryable }).catch((failError: unknown) => {
+            await renderService.fail(
+                jobId,
+                { code, message, retryable },
+                { photoGate: (error as { photoGate?: string[] }).photoGate }
+            ).catch((failError: unknown) => {
                 logger.error(`render job ${jobId}: could not record failure`, failError);
             });
             // Recorded first, reported second: the job row is the record and the exit code is the alarm.
