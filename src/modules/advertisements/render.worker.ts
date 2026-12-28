@@ -784,6 +784,9 @@ const executeMergeJob = async (
     }
 };
 
+export { photographPartFor } from './scene-photograph-parts';
+import { photographPartFor as photographPartForUse } from './scene-photograph-parts';
+
 export const executeRenderJob = async (
     job: IAdvertisementRenderJob
 ): Promise<void> => {
@@ -1113,15 +1116,25 @@ export const executeRenderJob = async (
             const words = String(scene.narration ?? '').split(/\s+/).filter(Boolean);
             const longest = [...words].sort((a, b) => b.length - a.length)[0] ?? '';
             const text = longest.slice(0, 24);
+            // A drawing, not type. The fallback here used to be the scene's longest word as a term chip,
+            // and type in a band is exactly what the renderer's words-only guard refuses - so a scene
+            // whose photograph the gate rejected could never render, and the film died at 126.91s
+            // saying "1 scene(s) paint words and nothing else". A fallback has to produce something
+            // every guard downstream accepts; a drawing does, and it is what the sentence is about.
+            const part = photographPartForUse(scene.narration ?? '', words);
             scene.components = [
-                text ? { kind: 'term', props: { text } } : { kind: 'diagram', props: { shapes: [{ shape: 'band' }] } },
+                {
+                    kind: 'figure',
+                    props: {
+                        at: 0,
+                        parts: [{ part, at: 0, x: 50, y: 58, scale: 1, ...(text ? { label: text } : {}) }],
+                    },
+                },
             ];
             photoGate.push(
                 repeats
                     ? `drew ${scene.id ?? '?'} instead: its picture is one another scene already shows, so the scene is drawn and the frame carries no photograph`
-                    : text
-                      ? `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else, so it draws the term "${text}" - type only, and this frame shows no picture at all`
-                      : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else and the scene has no words either, so it draws a band - an empty frame`
+                    : `drew ${scene.id ?? '?'} instead: the gate left no picture for a scene that draws nothing else, so it draws a ${part}${text ? ` labelled "${text}"` : ''}`
             );
         }
         const drewInstead = photoGate.slice(gateLinesBefore);
