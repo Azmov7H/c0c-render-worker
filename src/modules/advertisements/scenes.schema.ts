@@ -634,6 +634,11 @@ export const scenesProjectSchema = z.object({
     // input with a vintage: shapes are emitted here and stored, so a rule added later cannot reach a
     // film already planned, and a film is judged by the rules it was made under.
     rulesVersion: z.string().optional(),
+    /**
+     * The kind of film this plan was made for, so the drawing rules travel with the plan: a narrative
+     * teaser may only draw where its sentence states a relation, and an explainer may draw anywhere.
+     */
+    kind: z.enum(['narrative', 'explainer', 'promo']).optional(),
     language: z.enum(['ar', 'en']),
     direction: z.enum(['rtl', 'ltr']),
     topic: txt(60),
