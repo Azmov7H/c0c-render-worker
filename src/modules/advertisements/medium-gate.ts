@@ -78,6 +78,50 @@ export const drawingAllowedAfterGate = (narration: string, backdropQuery?: strin
     return query.length > 0 && query !== '__ground__';
 };
 
+/**
+ * The gate's second judgement, made where the photographs are known.
+ *
+ * The gate runs inside preparation, before any picture is searched for. It removes a panel from a
+ * sentence that states no relation, which is right, and the frame is then a photograph - but only if
+ * a photograph was actually resolved. The zodiac film lost five scenes that way: the panel went, the
+ * query assigned afterwards had no picture behind it, and the renderer refused the whole film at 96%
+ * with SCENE_BLANK. So the trade is decided here, after the search, against the map it produced: a
+ * panel leaves only when a resolved photograph carries the frame, and it stays, named in the log, when
+ * nothing does.
+ */
+export const gateScenesAfterPhotos = <T extends { kind?: string; scenes?: unknown[] }>(
+    project: T,
+    images: Record<string, string | undefined>
+): { project: T; traded: string[]; kept: string[] } => {
+    const traded: string[] = [];
+    const kept: string[] = [];
+    const scenes = (Array.isArray(project.scenes) ? project.scenes : []).map((raw) => {
+        const scene = raw as {
+            id?: unknown;
+            narration?: string;
+            backdrop?: { query?: string };
+            components?: Array<{ kind?: string }>;
+        };
+        const components = Array.isArray(scene.components) ? scene.components : [];
+        const draws = components.some((component) => DRAWN_COMPONENT_KINDS.includes(String(component?.kind) as never));
+        if (!draws) return raw;
+        const id = String(scene.id ?? '?');
+        if (sentenceRelation(String(scene.narration ?? '')) !== null) return raw;
+        const query = String(scene.backdrop?.query ?? '').trim();
+        // The film's own ground is in the same map as the photographs - the engine paints it as a data
+        // URI - so it must not count as a picture: trading a panel for the ground is exactly the blank
+        // frame the renderer refused five times.
+        const carries = Boolean(query && query.toLowerCase() !== '__ground__' && images[query]);
+        if (!carries) {
+            kept.push(`${id} (${query || 'no query'})`);
+            return raw;
+        }
+        traded.push(`${id} (${query})`);
+        return { ...scene, components: components.filter((component) => !DRAWN_COMPONENT_KINDS.includes(String(component?.kind) as never)) };
+    });
+    return { project: { ...project, scenes } as T, traded, kept };
+};
+
 export const VARIETY_WINDOW = 3;
 
 export interface MediumGateResult<T> {
