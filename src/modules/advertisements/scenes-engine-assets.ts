@@ -610,10 +610,8 @@ C.kinetic = (props, ctx) => {
     const live = clamp(p * 2) * (1 - q); const beat = ramp(u, at + 0.5, 0.55);
     const thump = beat > 0 && beat < 1 ? 1 + 0.05 * Math.sin(Math.PI * beat) : 1;
     // The whole line is on the frame from its first frame; only the emphasis waits for the word. A row
-    // that appeared word by word opened its scene on a bare ground - the renderer's opening-frame check
-    // measured 0.00% of the band off its median on the film's own first scene - and a viewer met an
-    // empty frame before the first word arrived. Unspoken words sit at a dim weight and come up to full
-    // as they are said, so the line is always legible and the beat is still the voice's.
+    // that appeared word by word opened its scene on a bare ground, and the renderer's opening-frame
+    // check measured the film's own first scene at 0.00% and refused it.
     const said = live;
     win.style.opacity = (0.55 + 0.45 * said) * (1 - q); win.style.transform = 'scale(' + ((0.7 + 0.3 * eBack(p)) * thump).toFixed(3) + ') translateY(' + ((1 - eOut(p)) * 18 * SCALE - q * 14 * SCALE).toFixed(1) + 'px)'; win.style.filter = 'blur(' + ((1 - p) * 3 + q * 6).toFixed(2) + 'px)';
     // The stroke is drawn on the accent word's own cue, 0.35s, and stops at the word's box edge.
@@ -1464,9 +1462,7 @@ const boardQuantity = (props, ctx) => {
     // about something else. One cue, one entrance, and the board leaves with its scene.
     // The board lands on its number's word rather than after it: the same 0.45-second entrance starting
     // at the cue put the figure on the frame a third of a second behind the voice.
-    // The board is on the frame from its scene's first frame, number and unit together, and only its
-    // arrival motion waits for the word that states it. Hiding the whole board until the cue left the
-    // scene's opening frame bare, and the renderer refuses a blank opening frame.
+    // The board is on the frame from its scene's first frame; only its arrival motion waits for the word.
     const g = eOut(bramp(u, t - 0.2, 0.3));
     wrap.style.opacity = 1;
     wrap.style.transform = 'translateY(' + ((1 - g) * 12).toFixed(1) + 'px) scale(' + (0.97 + 0.03 * g).toFixed(3) + ')';
@@ -2512,9 +2508,8 @@ const bd = el('div', 'bd', root);
     // picture keeps it instead, and the label carries the words. A scene that explains keeps its drawing.
     // Only when there is a picture to keep the frame. A figure dropped from a scene with no photograph
     // leaves a blank card with a label on it, which is worse than the figure it replaced.
-    // The film's own ground is not a picture. It was counted as one, so every figure on a ground scene
-    // was dropped as decoration and the scene opened on a bare ground - the renderer's opening-frame
-    // check measured those scenes at 0.00% and refused the film. Only a real photograph keeps the frame.
+    // The film's own ground is not a picture: counting it as one dropped every figure on a ground
+    // scene as decoration, and those scenes opened on a bare ground.
     const groundPlate = sc.backdrop && String(sc.backdrop.query || '') !== '__ground__' && window.__IMAGES__ && window.__IMAGES__[sc.backdrop.query];
     // A planet beside a star is not a drawing of anything a sentence says: it is the same pair the plan
     // reaches for whatever the scene is about. A figure made only of those icons, with no part carrying a
@@ -2764,8 +2759,7 @@ function seek(t) {
     }
     // The plate is the one beat whose whole job is to land, so it does not dissolve: a brand card
     // fading out reads as the video running out rather than ending.
-    const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { // A photograph is on the frame from its first frame: a picture that faded in arrived after the
-    // scene had already opened on the bare ground, and the renderer's opening-frame check refused it.
+    const ex = s.plate ? 0 : eInOut(ramp(u, dur - EXIT, EXIT)); if (s.hasBd) { // A photograph is on the frame from its first frame.
     const en = 1; s.bd.style.display = 'block'; s.bd.style.opacity = Math.min(en, 1 - ex); if (s.cr) s.cr.style.opacity = 0.88 * Math.min(en, 1 - ex); if (s.shade) s.shade.style.transform = ''; s.bd.style.transform = CAMERA[s.idx % CAMERA.length](clamp(u / dur)); } // A scene is never frozen: a slow push runs the whole time it is on screen, so the frame at the
 // five second mark is not the frame at the first. Six percent of push and a few pixels of drift over the whole scene: small enough that type stays
 // sharp, large enough that the last second of a scene is visibly not its first.

@@ -1,0 +1,131 @@
+/**
+ * The medium gate: what a scene is allowed to draw, decided from its own sentence.
+ *
+ * The zodiac teaser carried 25 drawn panels in 29 scenes - nine number boards, eight progress bars,
+ * three bar charts, seven consecutive bars from 19s to 25s - for a crime-story film whose own script
+ * never asked for a chart. The owner's words were the spec: "ده المفروض فديو تشويقي و المحتوي يكون
+ * سردي مش رسوم بيانية". The planner chose drawings because nothing told it when a drawing was allowed.
+ *
+ * Two rules, applied to the plan every drawn film passes through:
+ *
+ * 1. A narrative or promo film draws only where its own sentence states a relation a drawing can carry -
+ *    a number, a date, a sequence of steps, a comparison, a cause, or a mechanism. Everywhere else the
+ *    scene is a picture of its subject, and the photograph the plan already resolved for it carries the
+ *    frame.
+ * 2. The same shape cannot repeat within `VARIETY_WINDOW` scenes unless the sentence genuinely calls for
+ *    it. Seven progress bars in a row is one graphic shown seven times, whatever each bar's number is.
+ *
+ * Repair, never refusal. A panel the gate removes leaves the scene its photograph, its type and its
+ * motion, and a scene with nothing left is repaired downstream by the words-only drawing pass. Nothing
+ * here throws, and nothing here removes a scene.
+ */
+
+import { numbersInText } from './arabic-numbers';
+
+export type SentenceRelation = 'quantity' | 'sequence' | 'comparison' | 'cause' | 'mechanism' | 'date' | null;
+
+const SEQUENCE_CUES = ['ثم', 'بعدها', 'بعد كده', 'بعدين', 'خطوة', 'خطوات', 'أول', 'اول', 'أخير', 'اخير'];
+const COMPARISON_CUES = ['مقارنة', 'مقابل', 'أكتر من', 'اكتر من', 'أقل من', 'اقل من', 'الفرق بين', 'أفضل', 'افضل', 'versus'];
+const CAUSE_CUES = ['بسبب', 'أدى', 'ادى', 'نتيجة', 'نتج', 'خلى', 'خلي', 'لأن', 'عشان'];
+const MECHANISM_CUES = ['بيشتغل', 'بتشتغل', 'يعني إيه', 'يعني ايه', 'آلية', 'طريقة عمل', 'بيفك', 'اتفك', 'شيفرة', 'كود'];
+const DATE_CUES = ['سنة', 'عام', 'سنتي', '١٩', '١٨', '١٧', '20', '19'];
+
+/** What relation this sentence states, if any. The gate's whole input. */
+export const sentenceRelation = (text: string): SentenceRelation => {
+    const line = String(text ?? '');
+    const lower = line.toLowerCase();
+    if (numbersInText(line).length > 0) return 'quantity';
+    if (DATE_CUES.some((cue) => lower.includes(cue))) return 'date';
+    if (SEQUENCE_CUES.some((cue) => lower.includes(cue))) return 'sequence';
+    if (COMPARISON_CUES.some((cue) => lower.includes(cue))) return 'comparison';
+    if (CAUSE_CUES.some((cue) => lower.includes(cue))) return 'cause';
+    if (MECHANISM_CUES.some((cue) => lower.includes(cue))) return 'mechanism';
+    return null;
+};
+
+/** The kinds that paint a drawn panel. Kept as a list so a new kind is a decision, not an accident. */
+export const DRAWN_COMPONENT_KINDS = [
+    'figure',
+    'board',
+    'bars',
+    'diagram',
+    'process',
+    'compare',
+    'flow',
+    'list',
+    'stat',
+    'table',
+    'timeline',
+] as const;
+
+const drawnKinds = (scene: { components?: unknown[] }): string[] =>
+    (scene.components ?? [])
+        .map((component) => String((component as { kind?: unknown } | null)?.kind ?? ''))
+        .filter((kind) => (DRAWN_COMPONENT_KINDS as readonly string[]).includes(kind));
+
+/** How many scenes back a repeated shape is still a repeat. */
+export const VARIETY_WINDOW = 3;
+
+export interface MediumGateResult<T> {
+    project: T;
+    /** One line per panel the gate removed, naming the scene and why. */
+    dropped: string[];
+}
+
+/**
+ * Apply the medium rules to a plan. Explainer films keep their drawings and only meet the variety rule.
+ */
+export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }>(
+    project: T,
+    kind?: string | null
+): MediumGateResult<T> => {
+    const effective = String(kind ?? project.kind ?? 'narrative');
+    const drawsOnlyOnRelation = effective !== 'explainer';
+    const dropped: string[] = [];
+    const scenes = (Array.isArray(project.scenes) ? project.scenes : []) as Array<Record<string, unknown>>;
+    // Which shape was drawn in which scene, so the window is counted in scenes rather than in panels.
+    const recent: Array<{ index: number; kind: string }> = [];
+    for (const [sceneIndex, scene] of scenes.entries()) {
+        const words = Array.isArray(scene.words) ? (scene.words as unknown[]) : [];
+        const text =
+            words.map((word) => String((Array.isArray(word) ? word[0] : word) ?? '')).join(' ').trim() ||
+            String(scene.narration ?? '');
+        const relation = sentenceRelation(text);
+        const kinds = drawnKinds(scene);
+        const id = String(scene.id ?? '?');
+        const query = String((scene.backdrop as { query?: unknown } | undefined)?.query ?? '').trim();
+        const inWindow = recent.filter((entry) => entry.index > sceneIndex - VARIETY_WINDOW).map((entry) => entry.kind);
+        const repeated = kinds.find((kindName) => inWindow.includes(kindName));
+        const noRelation = relation === null;
+        const hasPicture = Boolean(query) && query !== '__ground__';
+        // A sentence that states no relation stops being a drawing - whether or not a photograph happens
+        // to be there yet. "No picture available" is the reason the panel exists, not a licence to keep
+        // it: the zodiac plan had photographs on four of its twenty-nine scenes, so gating on a picture
+        // that already existed left twenty-five chart panels untouched and the rule could not stop the
+        // deck it was written for. The scene asks for its photograph here instead, and the render's own
+        // search resolves it; if nothing is found, the existing repair draws a figure so the frame is
+        // never bare. A repeated shape counts against any scene, photographed or not.
+        const shouldDrop = kinds.length > 0 && noRelation && (drawsOnlyOnRelation || Boolean(repeated));
+        if (shouldDrop && !hasPicture) {
+            // The query the search will run, taken from the sentence's own words: what the frame is
+            // about, not a shape standing in for it.
+            const words = String(text).split(/\s+/).filter((word) => word.length > 2);
+            const asked = words.slice(0, 3).join(' ');
+            if (asked) {
+                scene.backdrop = { query: asked, dim: 0.72 };
+            }
+        }
+        if (shouldDrop) {
+            // Only the drawn panels go. The photograph, the type and the motion stay, so the scene keeps
+            // a frame; and the words-only pass downstream gives it a drawing if this was all it had.
+            scene.components = (scene.components as unknown[]).filter(
+                (component) => !(DRAWN_COMPONENT_KINDS as readonly string[]).includes(String((component as { kind?: unknown } | null)?.kind ?? ''))
+            );
+            dropped.push(
+                `${id}: dropped ${kinds.join('+')} - the sentence states no relation a drawing carries${query ? `, so its photograph "${query}" carries the frame` : ''}${repeated ? `, and ${repeated} already appeared within ${VARIETY_WINDOW} scenes` : ''}`
+            );
+        }
+        for (const kept of drawnKinds(scene)) recent.push({ index: sceneIndex, kind: kept });
+    }
+    return { project, dropped };
+};

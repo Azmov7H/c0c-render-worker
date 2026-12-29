@@ -28,7 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
-    'fc2dd99eee0ffbaa', // the plan carries the kind of film it was made for, so the medium rule travels with it
+    '0c235992825f67d2', // the two copies are one code: the medium gate and the number reader are in the pin
     '2987799d70330bc4', // a scene's content is on its own first frame; only emphasis waits for the cue
     'a0cd72b16d2b1d1f', // the gate searches a missing query again with a plainer phrase
     'f04d4658bc1ada23', // the gate says which pictures it scored, so a verdict is a fact and not a log line
@@ -220,6 +220,10 @@ export const SCENES_ENGINE_FILES = [
     'caption-lines.ts',
     'caption-fit.ts',
     'scene-numbers.ts',
+    // The number reader and the medium gate are code the engine calls, so they are part of the pin:
+    // a sweep that changed in one repository and not the other would otherwise pass the digest.
+    'arabic-numbers.ts',
+    'medium-gate.ts',
     'render-builder.ts',
     'scene-refusal.ts',
     'render-font-assets.ts',

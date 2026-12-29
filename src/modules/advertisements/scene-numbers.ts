@@ -10,6 +10,8 @@
  * never be the reason a figure disappears.
  */
 
+import { numbersInText } from './arabic-numbers';
+
 const DIGIT_MAP: Record<string, string> = {
     '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
     '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
@@ -256,6 +258,93 @@ export const enforceSceneNumbers = <T extends NumberedProject>(project: T): { pr
             const unit = (entry.props as { unit?: unknown }).unit;
             if (typeof unit === 'string' && unitSpokenInSentence(text, unit) === 'absent') {
                 dropped.push(`${scene.id ?? '?'}:${value} ${unit}`);
+                return false;
+            }
+            return true;
+        });
+    }
+    return { project, dropped };
+};
+
+/**
+ * A drawing prints only the numbers its own sentence says.
+ *
+ * The board rule above reads one component kind. The audit of the 28 Dec zodiac film found the same
+ * fault in every other kind that prints a figure: a bar labelled 300 under a sentence saying three
+ * hundred and forty, a card printing "35.5:1" on a line about subscribing, a board drawing 1969 under
+ * a sentence about a circle with a cross. Of 25 drawings, two carried the number their own sentence
+ * states. A viewer reading 300 while hearing 340 is the platform being wrong out loud, so the rule
+ * runs over every number a component prints, and a number the sentence does not say is removed rather
+ * than kept on a guess.
+ *
+ * Removed, not corrected: snapping a bar to a number from the sentence would put a figure on screen
+ * that the drawing's own shape does not describe. A component whose whole content is a number (a stat
+ * card, a table, a bar) is dropped and the scene keeps its words and its other drawings; the words-only
+ * repair downstream gives it a drawing when nothing is left.
+ */
+const printedNumber = (value: unknown): number | null => {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value !== 'string') return null;
+    const digits = value.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/,/g, '');
+    const match = digits.match(/\d+(\.\d+)?/);
+    return match ? Number(match[0]) : null;
+};
+
+export const stripNumbersNotSaid = <T extends { scenes?: unknown[] }>(project: T): { project: T; dropped: string[] } => {
+    const dropped: string[] = [];
+    const scenes = Array.isArray(project.scenes) ? project.scenes : [];
+    for (const scene of scenes as Array<Record<string, unknown>>) {
+        const words = Array.isArray(scene.words) ? (scene.words as unknown[]) : [];
+        const text =
+            words.map((word) => String((Array.isArray(word) ? word[0] : word) ?? '')).join(' ').trim() ||
+            String(scene.narration ?? '');
+        const said = numbersInText(text);
+        const says = (value: number): boolean => said.some((number) => Math.abs(number - value) < 1e-6);
+        const id = String(scene.id ?? '?');
+        const components = Array.isArray(scene.components) ? (scene.components as Array<Record<string, unknown>>) : [];
+        scene.components = components.filter((component) => {
+            if (!component || typeof component !== 'object') return true;
+            const kind = String(component.kind ?? '');
+            const props = (component.props ?? {}) as Record<string, unknown>;
+            if (kind === 'board') {
+                const relation = String(props.relation ?? '');
+                const printed =
+                    relation === 'quantity'
+                        ? printedNumber(props.value)
+                        : relation === 'time'
+                          ? printedNumber(props.year)
+                          : null;
+                if (printed === null || says(printed)) return true;
+                dropped.push(`${id}: board ${printed} (says ${said.join(', ') || 'nothing'})`);
+                return false;
+            }
+            if (kind === 'bars') {
+                const rows = Array.isArray(props.rows) ? (props.rows as Array<Record<string, unknown>>) : [];
+                const kept = rows.filter((row) => {
+                    const value = printedNumber(row?.value);
+                    return value !== null && says(value);
+                });
+                if (kept.length === rows.length) return true;
+                if (kept.length >= 2) {
+                    props.rows = kept;
+                    dropped.push(`${id}: ${rows.length - kept.length} bar row(s)`);
+                    return true;
+                }
+                dropped.push(`${id}: bars (${rows.map((row) => String(row?.value)).join(', ')})`);
+                return false;
+            }
+            if (kind === 'stat') {
+                const value = printedNumber(props.value);
+                if (value === null || says(value)) return true;
+                dropped.push(`${id}: stat ${value}`);
+                return false;
+            }
+            if (kind === 'table') {
+                const total = printedNumber(props.total);
+                const final = printedNumber((props.finalStat as { value?: unknown } | undefined)?.value);
+                const wrong = [total, final].filter((value): value is number => value !== null && !says(value));
+                if (wrong.length === 0) return true;
+                dropped.push(`${id}: table ${wrong.join(', ')}`);
                 return false;
             }
             return true;

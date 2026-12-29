@@ -606,6 +606,57 @@ export const backdropsForJob = async (
             );
         }
     }
+    // A query that found nothing is searched again before the scene goes without a picture.
+    //
+    // "detective files" found nothing, and the render refused the film for it: the composer had decided
+    // that scene as a photograph, and the alternatives were a drawing it never asked for or another
+    // scene's picture, which is the repetition he rejects. A phrase is a modifier and a head noun, and a
+    // library usually answers for one of them - the head noun first, then the modifier, then the first
+    // two words - and the picture found for the shorter phrase is the picture for this scene's subject.
+    // It is stored under the scene's own query, so the plan does not change and no scene borrows.
+    const stillMissing = queries.filter((query) => !resolved[query] && query.trim().toLowerCase() !== GROUND_QUERY);
+    if (stillMissing.length > 0) {
+        const alternativesFor = (query: string): string[] => {
+            const words = query.trim().split(/\s+/).filter(Boolean);
+            const tried = [query.trim().toLowerCase()];
+            const out: string[] = [];
+            const push = (candidate: string) => {
+                const clean = candidate.trim();
+                if (clean.length < 3 || tried.includes(clean.toLowerCase())) return;
+                tried.push(clean.toLowerCase());
+                out.push(clean);
+            };
+            if (words.length > 1) {
+                push(words[words.length - 1]);
+                push(words[0]);
+                push(words.slice(0, 2).join(' '));
+            }
+            return out.slice(0, 3);
+        };
+        const recover: Record<string, string> = {};
+        for (const query of stillMissing) {
+            for (const candidate of alternativesFor(query)) {
+                const attempt = await resolveQueries(
+                    [candidate],
+                    port,
+                    Object.values(resolved),
+                    options.credits,
+                    undefined,
+                    options.audit
+                ).catch((): Record<string, string> => ({}));
+                const picture = attempt[candidate];
+                if (!picture) continue;
+                recover[query] = picture;
+                options.audit?.push(`backdrops: "${query}" found nothing, so "${candidate}" answered for it`);
+                break;
+            }
+        }
+        const recovered = Object.keys(recover).length;
+        if (recovered > 0) {
+            Object.assign(resolved, recover);
+            logger.info(`backdrops: ${recovered} quer${recovered === 1 ? 'y' : 'ies'} found a picture on a second, plainer search`);
+        }
+    }
     // Requested against resolved, in one line: a provider that answers nothing is silent by design,
     // and that silence once read as "the plan asked for one photograph" when it had asked for
     // seventeen.
