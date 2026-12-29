@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    '8f506e525dd0ccca', // the page is not ready until the pictures behind it are decoded
     'ee864a75ae9cd2cd', // a credit carries its own ground and a drawn panel carries its own name
     '98d2039d6ea3afb4', // the gate never trades a drawing for a hole: a scene with no picture and no words keeps it
     '2987799d70330bc4', // a scene's content is on its own first frame; only emphasis waits for the cue

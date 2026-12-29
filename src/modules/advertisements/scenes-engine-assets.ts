@@ -3393,6 +3393,31 @@ const deriveCapAccent = () => {
   document.documentElement.style.setProperty('--cap-on', ok ? hexOf(tint) : 'var(--text)');
   window.__CAP_ACCENT__ = { accent: hexOf(accent), tint: ok ? hexOf(tint) : 'var(--text)', hue: Math.round(hue), ratio: Math.round(ratio(luma(tint), CAP_WORST_PIXEL) * 100) / 100, ok };
 };
-document.fonts.ready.then(() => { deriveCapAccent(); fitAll(); seek(0); window.__ready = true; });
+document.fonts.ready.then(async () => {
+  deriveCapAccent(); fitAll(); seek(0);
+  /* The pictures are CSS backgrounds, not <img>, so the renderer's readiness wait - fonts and
+     document.images - never saw them. The delivered zodiac film opened on five identical frames of
+     bare ground and the first photograph arrived at 0.167s as a hard cut: the page said it was ready
+     while the first scene's picture was still decoding. Every backdrop the plan resolved is decoded
+     here, before the page says it is ready, with a cap so one slow image cannot hold a render. */
+  try {
+    const urls = [];
+    document.querySelectorAll('.bd').forEach((el) => {
+      const m = /url\("?([^")]+)"?\)/.exec(el.style.backgroundImage || '');
+      if (m && m[1] && urls.indexOf(m[1]) < 0) urls.push(m[1]);
+    });
+    const decode = (u) => new Promise((res) => {
+      const img = new Image();
+      const done = () => { if (img.decode) img.decode().then(res, res); else res(); };
+      img.onload = done; img.onerror = res; img.src = u;
+    });
+    await Promise.race([
+      Promise.all(urls.map(decode)),
+      new Promise((res) => setTimeout(res, 8000)),
+    ]);
+    window.__BACKDROPS_DECODED__ = urls.length;
+  } catch (e) { window.__BACKDROPS_DECODED__ = -1; }
+  window.__ready = true;
+});
 })();
 `;
