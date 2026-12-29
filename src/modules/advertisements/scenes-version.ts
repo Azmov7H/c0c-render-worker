@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'ee864a75ae9cd2cd', // a credit carries its own ground and a drawn panel carries its own name
     '98d2039d6ea3afb4', // the gate never trades a drawing for a hole: a scene with no picture and no words keeps it
     '2987799d70330bc4', // a scene's content is on its own first frame; only emphasis waits for the cue
     'a0cd72b16d2b1d1f', // the gate searches a missing query again with a plainer phrase
@@ -208,6 +209,11 @@ export const SCENES_ENGINE_VERSION_HISTORY = [
     '54000efd071e48a9', // board node gradient
     'fbba0f197c0e8ecb', // scenes preview autoplay
 ] as const;
+
+/** The rules that choose what a scene draws, and the version every plan is stamped with. */
+export const SCENES_RULES_FILES = ['scene-diagram-rules.ts', 'scene-draw-plan.ts'];
+
+export const SCENES_RULES_VERSION = '37a33109f6b39baa';
 
 export const SCENES_ENGINE_VERSION: string = SCENES_ENGINE_VERSION_HISTORY[0];
 

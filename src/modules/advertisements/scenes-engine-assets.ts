@@ -193,7 +193,7 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .bd{position:absolute;inset:0;background-size:cover;background-position:center;z-index:1;display:none;filter:saturate(.62) brightness(.92)}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .termchip{position:absolute;left:50%;transform:translateX(-50%);z-index:8;max-width:78%;padding:.36em .95em;border-radius:999px;background:rgba(8,10,14,.82);color:#fff;font-family:var(--font-display);font-weight:700;line-height:1.25;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.38)}
-.credit{font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7}
+.credit{font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.85);direction:ltr;z-index:7;padding:2px 10px;border-radius:4px;/* A credit is read over whatever picture happens to be behind it, so it carries its own ground: a scrim of 62% black under white text holds at least 6:1 whatever the photograph does. Four of seven sampled lines failed the 4.5:1 floor without it, the worst at 1.23:1, because white type on a bright sky is not a contrast ratio anyone can read. */background:linear-gradient(90deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.62) 10%,rgba(0,0,0,.62) 100%)}
 .shade{position:absolute;inset:0;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 82%,transparent) 50%,var(--bg))}
 /* kinetic */
 .kin{width:100%;display:flex;gap:22px;flex-wrap:nowrap;white-space:nowrap;justify-content:center;align-items:baseline}
@@ -1903,11 +1903,14 @@ const figurePart = (props, ctx) => {
   svg.style.height = '100%';
   svg.style.display = 'block';
   const parts = Array.isArray(props.parts) ? props.parts : [];
-  // No label row: the part names were drawn as a line under the drawing and on the film's s4 they
-  // repeated the first words of the caption. The drawing is the picture and the caption says the
-  // sentence.
+  // The label row is shown when a part has a name. It was hidden because on the film's s4 the part
+  // names repeated the first words of the caption - but a drawn panel with no words on it tells a
+  // viewer nothing at all: the zodiac film delivered nine bare orange shapes, a chart and a bar row
+  // among them, and the owner read that as the platform not understanding its own script. The name
+  // is the panel's own subject, taken from the sentence the plan was made from; when a part has no
+  // name the row stays hidden rather than drawing an empty line.
   const labelRow = el('div', '', wrap);
-  labelRow.style.display = 'none';
+  labelRow.style.display = parts.some((part) => typeof part.label === 'string' && part.label.trim()) ? 'flex' : 'none';
   const drawn = parts.map((p) => {
     const tone = PART_TONE[p.tone || 'accent'];
     const box = 100 / Math.max(1, parts.length);

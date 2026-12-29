@@ -64,6 +64,20 @@ const drawnKinds = (scene: { components?: unknown[] }): string[] =>
         .filter((kind) => (DRAWN_COMPONENT_KINDS as readonly string[]).includes(kind));
 
 /** How many scenes back a repeated shape is still a repeat. */
+/**
+ * Whether a pass that runs *after* the gate may put a drawing on a scene.
+ *
+ * The gate decides from the sentence alone; a later pass that adds a panel anyway reverses it, and
+ * that is how three charts ended up on sentences with no number in them. The same answer the gate
+ * would give applies: a sentence that states a relation a drawing can carry keeps its panel, and a
+ * scene whose frame is a photograph carries itself, with the drawing kept as the reserve under it.
+ */
+export const drawingAllowedAfterGate = (narration: string, backdropQuery?: string): boolean => {
+    if (sentenceRelation(narration) !== null) return true;
+    const query = String(backdropQuery ?? '').trim().toLowerCase();
+    return query.length > 0 && query !== '__ground__';
+};
+
 export const VARIETY_WINDOW = 3;
 
 export interface MediumGateResult<T> {
