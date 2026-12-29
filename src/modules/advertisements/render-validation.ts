@@ -760,3 +760,25 @@ export const validateRenderedVideo = async (
         sceneOpeningInk: spanInk,
     };
 };
+
+/**
+ * What the renderer does about a scene that paints only words.
+ *
+ * It used to throw SCENE_WORDS_ONLY and end the whole film, and it took out the 26 Dec presses: one
+ * scene whose photograph the gate rejected, and an otherwise complete render thrown away. A guard that
+ * ends a film turns a degraded scene into a dead film. So the outcome is a report, never a refusal: the
+ * lines name the scene, when it was on screen, and what it held, and they travel with the job.
+ *
+ * Kept here, as a function, so the rule is testable without a browser: a reversal that ships a
+ * words-only frame inside a delivered film needs a test saying so, or it drifts back to a throw.
+ */
+export interface WordsOnlyEntry {
+    index: number;
+    atSec: number;
+    held: string;
+}
+
+export const wordsOnlyReport = (entries: readonly WordsOnlyEntry[]): { lines: string[]; fatal: false } => ({
+    fatal: false,
+    lines: entries.map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`),
+});

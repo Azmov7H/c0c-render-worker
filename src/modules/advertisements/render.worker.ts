@@ -67,7 +67,7 @@ import {
 } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
-import { validateRenderedVideo, type ValidatedVideoOutput } from './render-validation';
+import { validateRenderedVideo, wordsOnlyReport, type ValidatedVideoOutput } from './render-validation';
 import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
 
 const WORKER_ID =
@@ -1388,7 +1388,8 @@ export const executeRenderJob = async (
                 const list = wordsOnly
                     .map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`)
                     .join('; ');
-                wordsOnlyScenes = wordsOnly.map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`);
+                const report = wordsOnlyReport(wordsOnly);
+                wordsOnlyScenes = report.lines;
                 logger.warn(
                     `render job ${jobId}: ${wordsOnly.length} scene(s) paint words and nothing else and are shipped as drawn: ${list}`
                 );
