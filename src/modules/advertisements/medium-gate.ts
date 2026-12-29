@@ -105,15 +105,18 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
         // deck it was written for. The scene asks for its photograph here instead, and the render's own
         // search resolves it; if nothing is found, the existing repair draws a figure so the frame is
         // never bare. A repeated shape counts against any scene, photographed or not.
-        const shouldDrop = kinds.length > 0 && noRelation && (drawsOnlyOnRelation || Boolean(repeated));
+        // A scene with no words of its own and no picture has nothing left once its drawing goes: the
+        // press refused the whole film on exactly that - "Scene 24 (s23s24) could not be drawn: its
+        // narration produced no board, and it has no background or words of its own". A repair must not
+        // create a hole, so the panel is only removed when the scene can carry a frame without it.
+        const subjectWords = String(text).split(/\s+/).filter((word) => word.length > 2);
+        const asked = subjectWords.slice(0, 3).join(' ');
+        const canCarry = hasPicture || Boolean(asked);
+        const shouldDrop = kinds.length > 0 && noRelation && canCarry && (drawsOnlyOnRelation || Boolean(repeated));
         if (shouldDrop && !hasPicture) {
             // The query the search will run, taken from the sentence's own words: what the frame is
             // about, not a shape standing in for it.
-            const words = String(text).split(/\s+/).filter((word) => word.length > 2);
-            const asked = words.slice(0, 3).join(' ');
-            if (asked) {
-                scene.backdrop = { query: asked, dim: 0.72 };
-            }
+            scene.backdrop = { query: asked, dim: 0.72 };
         }
         if (shouldDrop) {
             // Only the drawn panels go. The photograph, the type and the motion stay, so the scene keeps
