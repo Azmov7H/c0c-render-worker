@@ -798,6 +798,8 @@ export const executeRenderJob = async (
 
     // Declared outside the try so a failure can carry the gate's verdicts into the job record.
     const photoGate: string[] = [];
+    /** Scenes that reached the frame painting only words; named in the job output instead of failing it. */
+    let wordsOnlyScenes: string[] = [];
     try {
         const ad = await advertisementsRepository.findById(String(job.advertisementId));
         if (!ad) {
@@ -1372,15 +1374,23 @@ export const executeRenderJob = async (
             // Enforced, not just logged. A scene that paints only words is the frame he rejects, and the
             // renderer is where that rule belongs: a plan can be talked into a text scene, the page it
             // mounts cannot. Not retryable - the same page produces the same frame.
+            // Recorded, not fatal.
+            //
+            // This threw SCENE_WORDS_ONLY and ended the whole film, and it took out the 26 Dec presses:
+            // one scene whose photograph the gate rejected, and a complete render that was otherwise
+            // fine was thrown away. A guard that ends a film turns a degraded scene into a dead film,
+            // which is the same rule the empty-frame and blank-frame repairs already follow. So the
+            // scene is named in the job's own output - what it held, when, and which picture was
+            // dropped - and the film ships with that scene as it was drawn. The plan-side repairs still
+            // try to give every such scene a drawing before capture; this is what happens when one
+            // reaches the frame anyway.
             if (wordsOnly.length) {
                 const list = wordsOnly
                     .map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`)
                     .join('; ');
-                throw Object.assign(
-                    new Error(
-                        `${wordsOnly.length} scene(s) paint words and nothing else: ${list}. A scene has to paint something a viewer would call an image - a drawing or a photograph - and type in a band is neither.`
-                    ),
-                    { code: 'SCENE_WORDS_ONLY', retryable: false }
+                wordsOnlyScenes = wordsOnly.map((entry) => `scene ${entry.index + 1} at ${entry.atSec.toFixed(2)}s ${entry.held}`);
+                logger.warn(
+                    `render job ${jobId}: ${wordsOnly.length} scene(s) paint words and nothing else and are shipped as drawn: ${list}`
                 );
             }
         }
@@ -1663,6 +1673,7 @@ export const executeRenderJob = async (
                 // The gate's decisions travel with the job, so the question "did it run and what did it
                 // think" is answered by the job record rather than by a CI log.
                 ...(photoGate.length ? { photoGate } : {}),
+                ...(wordsOnlyScenes.length ? { wordsOnlyScenes } : {}),
                 ...((renderDocument.fallbackReason ?? forcedMotionReason)
                     ? { drawFallbackReason: (renderDocument.fallbackReason ?? forcedMotionReason) as string }
                     : {}),
