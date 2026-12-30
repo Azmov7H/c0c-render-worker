@@ -52,6 +52,18 @@ export interface ValidateVideoOptions {
     /** False for a legitimate silent/no-narration export. */
     expectAudio: boolean;
     sceneBoundarySec?: readonly number[];
+    /**
+     * The luma of the theme's own ground, which is what a scene with nothing on it draws.
+     *
+     * The presence test needs it: an empty scene is the ground and nothing else, and a scene holding a
+     * picture - however plain - is not the ground. Without it the measurement can only ask whether the
+     * band varies, which refused a real photograph of plain paper on 30 Dec (band median 144 against a
+     * navy ground of 32) and would have refused every other flat-but-real photograph after it.
+     *
+     * Absent means the caller does not know the ground, and the older ink measurement stands in as the
+     * veto. Absent is never weaker than present: it keeps refusing what it always refused.
+     */
+    sceneGroundLuma?: number;
     timeoutMs?: number;
 }
 
@@ -139,8 +151,7 @@ export const SCENE_BAND = { x: 0.05, y: 0.14, w: 0.9, h: 0.6 } as const;
 export const SCENE_BAND_SAMPLE = { width: 192, height: 108 } as const;
 
 /** The share of a band frame that sits off that frame's own median, 0-1. */
-export const bandInkShare = (gray: Uint8Array): number => {
-    if (gray.length === 0) return 0;
+export const bandInkShare = (gray: Uint8Array): number => {    if (gray.length === 0) return 0;
     const histogram = new Uint32Array(256);
     for (const value of gray) histogram[value] += 1;
     const half = gray.length / 2;
@@ -156,6 +167,125 @@ export const bandInkShare = (gray: Uint8Array): number => {
     let drawn = 0;
     for (const value of gray) if (Math.abs(value - median) > SCENE_INK_LUMA_DEVIATION) drawn += 1;
     return drawn / gray.length;
+};
+
+/**
+ * The share of a band frame that is not the theme's ground: whether a picture is there at all.
+ *
+ * This is the presence question, and it is deliberately not the ink question. Ink asks how much the
+ * band varies around its own median, so a photograph of plain paper scores like an empty frame; the
+ * film of 30 Dec was refused for exactly that, on a frame holding a real photograph of a sheet of
+ * paper with its credit line. Distance from the ground asks the question that matters: is this the
+ * theme's own fill, or is something else on it. A plain sheet of paper is 100 luma from a navy
+ * ground; a drawn figure is its own ink; a scene holding neither is the ground and nothing else.
+ */
+export const bandPresenceShare = (gray: Uint8Array, groundLuma: number): number => {
+    if (gray.length === 0) return 0;
+    let off = 0;
+    for (const value of gray) if (Math.abs(value - groundLuma) > SCENE_INK_LUMA_DEVIATION) off += 1;
+    return off / gray.length;
+};
+
+/** The smallest share of the band that has to be off the ground for a scene to hold something. */
+export const SCENE_PRESENCE_FLOOR = 0.01;
+
+/**
+ * The mean luma change between two sampled band frames: whether the frame moves at all.
+ *
+ * Liveness is temporal, not spatial. A slow push across plain paper changes frame to frame at the
+ * creases and edges, so it lives; a frame that sits still for seconds does not, whatever it holds.
+ * Measured between consecutive frames rather than against the band's median, because a deviation
+ * from the median says how busy a frame is, not whether it changes.
+ */
+export const bandMotion = (previous: Uint8Array, current: Uint8Array): number => {
+    const length = Math.min(previous.length, current.length);
+    if (length === 0) return 0;
+    let sum = 0;
+    for (let index = 0; index < length; index += 1) sum += Math.abs(current[index] - previous[index]);
+    return sum / length;
+};
+
+/** Mean luma change under which two sampled frames are the same frame. */
+export const SCENE_MOTION_LUMA_FLOOR = 0.2;
+/** How long a picture may sit unchanged before the scene counts as not moving. */
+export const SCENE_STILL_MIN_RUN_SEC = 3;
+/** The presence below which a scene has no picture filling the frame, so liveness is not its question. */
+export const SCENE_STILL_PRESENCE_MIN = 0.2;
+
+/**
+ * The luma of a theme's ground colour, for the presence test.
+ *
+ * The ground is what an empty scene draws, so it is the reference a picture is measured against. Read
+ * from the same identity the film is drawn in, never a constant: the zodiac theme's ground is #12213A
+ * and another project's is not.
+ */
+export const groundLumaOf = (hex: string | undefined): number | undefined => {
+    if (!hex) return undefined;
+    const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+    if (!match) return undefined;
+    const value = Number.parseInt(match[1], 16);
+    const r = (value >> 16) & 0xff;
+    const g = (value >> 8) & 0xff;
+    const b = value & 0xff;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+export interface BandFrameReading {
+    timeSec: number;
+    /** Share of the band off the theme's ground: a picture's presence. */
+    presence: number;
+    /** Mean luma change from the previous sampled frame: whether the frame moves. */
+    motion: number;
+    /** Share of the band off its own median. Information only: it measures contrast, not presence. */
+    ink: number;
+}
+
+/**
+ * The longest stretch inside one scene where `fails` holds for at least `minSeconds`.
+ *
+ * Shared by the two questions so neither can drift from the other's idea of a run: presence answers
+ * "is there a picture here", motion answers "does this frame live", and both are read off the same
+ * sampled frames across the scene's whole span rather than its opening frame alone.
+ */
+export const longestFailingRun = (
+    frames: readonly BandFrameReading[],
+    start: number,
+    end: number,
+    fails: (frame: BandFrameReading) => boolean,
+    worstOf: (frame: BandFrameReading) => number,
+    minSeconds: number
+): { startSec: number; seconds: number; worst: number } | null => {
+    const inside = frames.filter((frame) => frame.timeSec >= start - 0.001 && frame.timeSec < end - 0.001);
+    if (inside.length === 0) return null;
+    let runStart: number | null = null;
+    let last = 0;
+    let worst = 1;
+    let found: { startSec: number; seconds: number; worst: number } | null = null;
+    for (const frame of inside) {
+        if (fails(frame)) {
+            if (runStart === null) {
+                runStart = frame.timeSec;
+                worst = worstOf(frame);
+            }
+            worst = Math.min(worst, worstOf(frame));
+            last = frame.timeSec;
+            continue;
+        }
+        if (runStart !== null) {
+            const seconds = last - runStart;
+            if (seconds >= minSeconds && (!found || seconds > found.seconds)) {
+                found = { startSec: runStart, seconds, worst };
+            }
+        }
+        runStart = null;
+    }
+    if (runStart !== null) {
+        const seconds = last - runStart;
+        if (seconds >= minSeconds && (!found || seconds > found.seconds)) {
+            found = { startSec: runStart, seconds, worst };
+        }
+    }
+    return found;
 };
 
 /**
@@ -664,38 +794,126 @@ export const validateRenderedVideo = async (
     if (spanScan.code === 0) {
         const frameBytes = SCENE_BAND_SAMPLE.width * SCENE_BAND_SAMPLE.height;
         const raw = spanScan.stdout;
-        const measured: { timeSec: number; ink: number }[] = [];
+        const readings: BandFrameReading[] = [];
+        let previous: Uint8Array | null = null;
         for (let offset = 0; offset + frameBytes <= raw.length; offset += frameBytes) {
             const gray = new Uint8Array(raw.subarray(offset, offset + frameBytes));
-            measured.push({ timeSec: measured.length / SCENE_SPAN_FPS, ink: bandInkShare(gray) });
+            readings.push({
+                timeSec: readings.length / SCENE_SPAN_FPS,
+                // Presence is only answerable when the caller knows the theme's ground. Unknown, every
+                // frame reads as present and the older ink measure below stays the veto.
+                presence:
+                    options.sceneGroundLuma === undefined
+                        ? 1
+                        : bandPresenceShare(gray, options.sceneGroundLuma),
+                motion: previous ? bandMotion(previous, gray) : Number.POSITIVE_INFINITY,
+                ink: bandInkShare(gray),
+            });
+            previous = gray;
         }
-        spanInk = measured;
+        spanInk = readings.map((frame) => ({ timeSec: frame.timeSec, ink: frame.ink }));
         const starts = [0, ...(options.sceneBoundarySec ?? []).filter((time) => time > 0 && time < durationSec)];
-        if (starts.length > 1 && measured.length > 0) {
+        if (starts.length > 1 && readings.length > 0) {
             const bounds = [...starts, durationSec];
-            const table: string[] = [];
-            let blank: { sceneStart: number; startSec: number; seconds: number; lowest: number } | null = null;
-            for (let index = 0; index < bounds.length - 1; index += 1) {
-                const sceneStart = bounds[index];
-                const sceneEnd = bounds[index + 1];
-                const inside = measured.filter((frame) => frame.timeSec >= sceneStart && frame.timeSec < sceneEnd);
-                const lowest = inside.reduce((min, frame) => Math.min(min, frame.ink), 1);
-                table.push(`${sceneStart.toFixed(2)}s ${(lowest * 100).toFixed(2)}%`);
-                const run = blankRunInScene(measured, sceneStart, sceneEnd);
-                if (run && (!blank || run.seconds > blank.seconds)) {
-                    blank = { sceneStart, ...run };
+            const ground = options.sceneGroundLuma;
+            if (ground !== undefined) {
+                // Two questions, named separately, because a person acts on them differently.
+                //
+                // Presence: is there a picture on this scene at all? A scene holding nothing is the
+                // theme's ground and nothing else. A photograph of plain paper is 100 luma away from a
+                // navy ground and passes, which is the whole point: the ink measure refused it on 30 Dec.
+                const presenceTable: string[] = [];
+                let empty: { sceneStart: number; startSec: number; seconds: number; worst: number } | null =
+                    null;
+                for (let index = 0; index < bounds.length - 1; index += 1) {
+                    const sceneStart = bounds[index];
+                    const sceneEnd = bounds[index + 1];
+                    const inside = readings.filter(
+                        (frame) => frame.timeSec >= sceneStart && frame.timeSec < sceneEnd
+                    );
+                    const lowest = inside.reduce((min, frame) => Math.min(min, frame.presence), 1);
+                    presenceTable.push(`${sceneStart.toFixed(2)}s ${(lowest * 100).toFixed(2)}%`);
+                    const run = longestFailingRun(
+                        readings,
+                        sceneStart,
+                        sceneEnd,
+                        (frame) => frame.presence < SCENE_PRESENCE_FLOOR,
+                        (frame) => frame.presence,
+                        SCENE_BLANK_MIN_RUN_SEC
+                    );
+                    if (run && (!empty || run.seconds > empty.seconds)) empty = { sceneStart, ...run };
                 }
-            }
-            if (blank) {
-                // Not retryable. The same frames come from the same code, so a second run re-renders the
-                // whole film to fail at the same second - and each attempt is minutes of runner time for
-                // an answer already known. A blank scene is a plan that needs a change, not a hiccup.
-                fail(
-                    'SCENE_BLANK',
-                    `The scene at ${blank.sceneStart.toFixed(2)}s draws nothing for ${blank.seconds.toFixed(2)}s from ${blank.startSec.toFixed(2)}s: ${(blank.lowest * 100).toFixed(2)}% of the band sits off its own median, under the ${(SCENE_INK_FLOOR * 100).toFixed(2)}% floor. Every scene, lowest: ${table.join(', ')}`,
-                    false,
-                    { frameTimeSec: blank.startSec + Math.min(0.5, blank.seconds / 2) }
-                );
+                if (empty) {
+                    // Not retryable: the same frames come from the same plan, so a second run re-renders
+                    // the whole film to refuse it at the same second.
+                    fail(
+                        'SCENE_NO_PICTURE',
+                        `The scene at ${empty.sceneStart.toFixed(2)}s holds no picture for ${empty.seconds.toFixed(2)}s from ${empty.startSec.toFixed(2)}s: ${(empty.worst * 100).toFixed(2)}% of its content band sits off the theme's ground, under the ${(SCENE_PRESENCE_FLOOR * 100).toFixed(2)}% floor, so the band is the ground and nothing else. Every scene, lowest: ${presenceTable.join(', ')}`,
+                        false,
+                        { frameTimeSec: empty.startSec + Math.min(0.5, empty.seconds / 2) }
+                    );
+                }
+                // Liveness: does the frame move? Temporal, not spatial - the change between consecutive
+                // frames, so a slow push across a plain photograph lives and a frame frozen for seconds
+                // does not. Asked only where a picture fills the band; a small drawn figure animates in
+                // steps and is not this question.
+                const motionTable: string[] = [];
+                let frozen: { sceneStart: number; startSec: number; seconds: number; worst: number } | null =
+                    null;
+                for (let index = 0; index < bounds.length - 1; index += 1) {
+                    const sceneStart = bounds[index];
+                    const sceneEnd = bounds[index + 1];
+                    const inside = readings.filter(
+                        (frame) => frame.timeSec >= sceneStart && frame.timeSec < sceneEnd
+                    );
+                    const lowest = inside.reduce((min, frame) => Math.min(min, frame.motion), 1);
+                    motionTable.push(`${sceneStart.toFixed(2)}s ${lowest.toFixed(2)}`);
+                    const run = longestFailingRun(
+                        readings,
+                        sceneStart,
+                        sceneEnd,
+                        (frame) =>
+                            frame.motion <= SCENE_MOTION_LUMA_FLOOR &&
+                            frame.presence >= SCENE_STILL_PRESENCE_MIN,
+                        (frame) => frame.motion,
+                        SCENE_STILL_MIN_RUN_SEC
+                    );
+                    if (run && (!frozen || run.seconds > frozen.seconds)) frozen = { sceneStart, ...run };
+                }
+                if (frozen) {
+                    fail(
+                        'SCENE_STILL',
+                        `The scene at ${frozen.sceneStart.toFixed(2)}s does not move for ${frozen.seconds.toFixed(2)}s from ${frozen.startSec.toFixed(2)}s: a picture fills the frame and the band is the same from one frame to the next (mean change ${frozen.worst.toFixed(2)} luma, under the ${SCENE_MOTION_LUMA_FLOOR.toFixed(2)} floor). Every scene, lowest motion: ${motionTable.join(', ')}`,
+                        false,
+                        { frameTimeSec: frozen.startSec + Math.min(0.5, frozen.seconds / 2) }
+                    );
+                }
+                // The ink measure is kept and not consulted: it answers how busy a frame is, which is not
+                // a reason to refuse a film that holds a real photograph.
+            } else {
+                const table: string[] = [];
+                let blank: { sceneStart: number; startSec: number; seconds: number; lowest: number } | null = null;
+                for (let index = 0; index < bounds.length - 1; index += 1) {
+                    const sceneStart = bounds[index];
+                    const sceneEnd = bounds[index + 1];
+                    const inside = readings.filter(
+                        (frame) => frame.timeSec >= sceneStart && frame.timeSec < sceneEnd
+                    );
+                    const lowest = inside.reduce((min, frame) => Math.min(min, frame.ink), 1);
+                    table.push(`${sceneStart.toFixed(2)}s ${(lowest * 100).toFixed(2)}%`);
+                    const run = blankRunInScene(readings, sceneStart, sceneEnd);
+                    if (run && (!blank || run.seconds > blank.seconds)) {
+                        blank = { sceneStart, ...run };
+                    }
+                }
+                if (blank) {
+                    fail(
+                        'SCENE_BLANK',
+                        `The scene at ${blank.sceneStart.toFixed(2)}s draws nothing for ${blank.seconds.toFixed(2)}s from ${blank.startSec.toFixed(2)}s: ${(blank.lowest * 100).toFixed(2)}% of the band sits off its own median, under the ${(SCENE_INK_FLOOR * 100).toFixed(2)}% floor. Every scene, lowest: ${table.join(', ')}`,
+                        false,
+                        { frameTimeSec: blank.startSec + Math.min(0.5, blank.seconds / 2) }
+                    );
+                }
             }
         }
     }

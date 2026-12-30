@@ -67,7 +67,7 @@ import {
 } from './chunk-captions';
 import { openingFor } from './opening';
 import { deriveIdentity, parseIdentity } from './identity';
-import { validateRenderedVideo, wordsOnlyReport, type ValidatedVideoOutput } from './render-validation';
+import { groundLumaOf, validateRenderedVideo, wordsOnlyReport, type ValidatedVideoOutput } from './render-validation';
 import { isAllowedAssetUrl, MAX_NARRATION_BYTES } from './advertisements.constants';
 
 const WORKER_ID =
@@ -1518,6 +1518,10 @@ export const executeRenderJob = async (
             expectedDurationSec: totalSec,
             expectAudio: audioLayers.length > 0,
             sceneBoundarySec,
+            // What an empty scene draws, so the guard can ask whether a picture is there instead of
+            // whether the band varies. A photograph of plain paper is a real frame and used to be
+            // refused as a blank one; the ground is the reference that tells the two apart.
+            sceneGroundLuma: groundLumaOf(identity?.palette?.background),
             timeoutMs: 60_000,
         };
         const localValidation = await validateRenderedVideo(outputPath, validationOptions).catch(
