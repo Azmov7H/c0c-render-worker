@@ -256,6 +256,27 @@ const paperProps = z.object({
     text: txt(140),
     /** Who said it, printed under the line. */
     attribution: txt(40).optional(),
+    /**
+     * A sheet that carries a code rather than a sentence: a grid of cipher cells under the typed line.
+     *
+     * A film about an unsolved cipher has one picture it cannot do without, and until now the library
+     * could not draw it - the zodiac plan left the cipher sheet and the Z340 scene with nothing at
+     * all, and the only other medium for them was a photograph of a code, which would put photographs
+     * back in a film that is drawn. The grid is deterministic: the same seed prints the same cells, so
+     * a re-render is identical.
+     */
+    cipher: z
+        .object({
+            /** Rows of cells. */
+            rows: z.number().int().min(3).max(8),
+            /** Cells in a row. */
+            cols: z.number().int().min(6).max(14),
+            /** The name the sentence gives the code, printed under the sheet. */
+            label: txt(16).optional(),
+            /** Fixes the cells; two plans with the same seed draw the same sheet. */
+            seed: z.number().int().min(0).max(9999).default(0),
+        })
+        .optional(),
     /** Word index the sheet lands on. */
     at,
     /** Word index the typing finishes on. */

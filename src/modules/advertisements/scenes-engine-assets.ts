@@ -173,6 +173,8 @@ html,body{width:576px;height:1024px;overflow:hidden;background:var(--bg)}
 .ptext .w{display:inline-block;white-space:nowrap}
 .psig{margin-top:.783em;font-size:.548em;opacity:0;letter-spacing:.02em;text-shadow:0 0 .5px color-mix(in srgb,var(--ink) 60%,transparent)}
 .pcaret{display:inline-block;width:2px;height:.95em;background:var(--ink);vertical-align:-.12em;margin-inline-start:2px}
+.pcipher{display:grid;gap:.07em;margin-top:.783em;font-family:var(--font-print);color:var(--ink);opacity:0;justify-content:start}
+.pcipher span{display:flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;font-size:.68em;line-height:1;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);opacity:0}
 /* chrome */
 .chrome{position:absolute;top:0;left:0;right:0;z-index:5;padding:34px 64px 46px;background:none}
 /* The chrome carries its own ground for the same reason the caption does: white type on pale cloud is
@@ -867,6 +869,24 @@ C.paper = (props, ctx) => {
   });
   const caret = el('span', 'pcaret', body);
   const sig = props.attribution ? el('div', 'psig', sheet) : null; if (sig) sig.textContent = props.attribution;
+  // A sheet that carries a code: a grid of cells under the typed line, and the name the sentence gives
+  // the code under the sheet. The cells come from the seed, so the same plan prints the same sheet and
+  // a re-render is identical - a cipher that changed between two renders would be a cipher that says
+  // nothing.
+  const cipher = props.cipher ? el('div', 'pcipher', sheet) : null;
+  const cells = [];
+  if (cipher) {
+    cipher.style.gridTemplateColumns = 'repeat(' + props.cipher.cols + ', 1fr)';
+    const glyphs = Array.from('\u16A0\u16A2\u16A6\u16B1\u16B7\u16C1\u16C7\u16D2\u16DA\u16DF\u25CA\u25B3\u25CB\u25A1\u2715\u2295\u2318\u2302');
+    const total = props.cipher.rows * props.cipher.cols;
+    for (let i = 0; i < total; i += 1) {
+      const cell = el('span', '', cipher);
+      cell.textContent = glyphs[(i * 7 + props.cipher.seed * 13 + ((i * i) % 11)) % glyphs.length];
+      cells.push(cell);
+    }
+  }
+  const cipherLabel = props.cipher && props.cipher.label ? el('div', 'psig', sheet) : null;
+  if (cipherLabel) cipherLabel.textContent = props.cipher.label;
   const t0 = ctx.T(props.at), t1 = Math.max(ctx.T(props.typeTo), t0 + 0.8);
   return { el: box, fit: [body], fitHost: sheet, update(u) {
     const enter = ramp(u, t0 - 0.3, 0.55); box.style.opacity = enter;
@@ -876,6 +896,11 @@ C.paper = (props, ctx) => {
     const last = chars[Math.max(n - 1, 0)]; if (n > 0 && last.nextSibling !== caret) last.after(caret);
     caret.style.opacity = done < 1 && enter > 0 ? (Math.floor(u * 3) % 2 === 0 ? 1 : .15) : 0;
     if (sig) sig.style.opacity = ramp(u, t1 + 0.1, 0.4);
+    if (cipher) {
+      cipher.style.opacity = ramp(u, t0 + 0.15, 0.45);
+      cells.forEach((cell, i) => { cell.style.opacity = ramp(u, t0 + 0.3 + i * 0.014, 0.22); });
+    }
+    if (cipherLabel) cipherLabel.style.opacity = ramp(u, t0 + 0.5 + cells.length * 0.014, 0.4);
   } };
 };
 C.screen = (props, ctx) => {
