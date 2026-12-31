@@ -58,6 +58,29 @@ export const DRAWN_COMPONENT_KINDS = [
     'timeline',
 ] as const;
 
+/**
+ * The kinds that draw a thing the sentence names, rather than a relation between things.
+ *
+ * The gate's relation rule was written for sentences about ideas and was applied to every sentence:
+ * "الهرم لسه واقف" - the pyramid is still standing - lost its figure because the sentence "states no
+ * relation a drawing carries". A sentence that names a thing has already said what the picture is: the
+ * thing. Only the relational kinds need a relation to exist before they are allowed to draw.
+ */
+export const THING_COMPONENT_KINDS = [
+    'figure',
+    'paper',
+    'newspaper',
+    'receipt',
+    'stamp',
+    'list',
+    'table',
+    'screen',
+    'terminal',
+    'code',
+    'tree',
+    'notification',
+] as const;
+
 const drawnKinds = (scene: { components?: unknown[] }): string[] =>
     (scene.components ?? [])
         .map((component) => String((component as { kind?: unknown } | null)?.kind ?? ''))
@@ -170,7 +193,10 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
         const subjectWords = String(text).split(/\s+/).filter((word) => word.length > 2);
         const asked = subjectWords.slice(0, 3).join(' ');
         const canCarry = hasPicture || Boolean(asked);
-        const shouldDrop = kinds.length > 0 && noRelation && canCarry && (drawsOnlyOnRelation || Boolean(repeated));
+        // A thing the sentence names is drawable by itself; only a relational drawing needs a relation.
+        const droppable = kinds.filter((kindName) => !(THING_COMPONENT_KINDS as readonly string[]).includes(kindName));
+        const shouldDrop =
+            canCarry && ((drawsOnlyOnRelation && noRelation && droppable.length > 0) || Boolean(repeated));
         if (shouldDrop && !hasPicture) {
             // The query the search will run, taken from the sentence's own words: what the frame is
             // about, not a shape standing in for it.
@@ -179,9 +205,12 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
         if (shouldDrop) {
             // Only the drawn panels go. The photograph, the type and the motion stay, so the scene keeps
             // a frame; and the words-only pass downstream gives it a drawing if this was all it had.
-            scene.components = (scene.components as unknown[]).filter(
-                (component) => !(DRAWN_COMPONENT_KINDS as readonly string[]).includes(String((component as { kind?: unknown } | null)?.kind ?? ''))
-            );
+            scene.components = (scene.components as unknown[]).filter((component) => {
+                const kindName = String((component as { kind?: unknown } | null)?.kind ?? '');
+                if (!(DRAWN_COMPONENT_KINDS as readonly string[]).includes(kindName)) return true;
+                // A repeat goes whatever it draws; a thing that is not a repeat stays.
+                return Boolean(repeated) ? kindName !== repeated : !droppable.includes(kindName);
+            });
             dropped.push(
                 `${id}: dropped ${kinds.join('+')} - the sentence states no relation a drawing carries${query ? `, so its photograph "${query}" carries the frame` : ''}${repeated ? `, and ${repeated} already appeared within ${VARIETY_WINDOW} scenes` : ''}`
             );
