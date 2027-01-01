@@ -118,7 +118,10 @@ export const gateScenesAfterPhotos = <T extends { kind?: string; scenes?: unknow
 ): { project: T; traded: string[]; kept: string[] } => {
     const traded: string[] = [];
     const kept: string[] = [];
-    const scenes = (Array.isArray(project.scenes) ? project.scenes : []).map((raw) => {
+    const drawsOnlyOnRelation = String(project.kind ?? 'narrative') !== 'explainer';
+    // Which shape was drawn in which scene, so the window is counted in scenes rather than in panels.
+    const recent: Array<{ index: number; kind: string }> = [];
+    const scenes = (Array.isArray(project.scenes) ? project.scenes : []).map((raw, sceneIndex) => {
         const scene = raw as {
             id?: unknown;
             narration?: string;
@@ -126,21 +129,43 @@ export const gateScenesAfterPhotos = <T extends { kind?: string; scenes?: unknow
             components?: Array<{ kind?: string }>;
         };
         const components = Array.isArray(scene.components) ? scene.components : [];
-        const draws = components.some((component) => DRAWN_COMPONENT_KINDS.includes(String(component?.kind) as never));
-        if (!draws) return raw;
+        const kinds = components
+            .map((component) => String(component?.kind ?? ''))
+            .filter((kind) => (DRAWN_COMPONENT_KINDS as readonly string[]).includes(kind));
+        if (kinds.length === 0) return raw;
         const id = String(scene.id ?? '?');
-        if (sentenceRelation(String(scene.narration ?? '')) !== null) return raw;
+        const inWindow = recent.filter((entry) => entry.index > sceneIndex - VARIETY_WINDOW).map((entry) => entry.kind);
+        const repeated = kinds.find((kindName) => inWindow.includes(kindName));
+        const relationless = drawsOnlyOnRelation && sentenceRelation(String(scene.narration ?? '')) === null;
         const query = String(scene.backdrop?.query ?? '').trim();
         // The film's own ground is in the same map as the photographs - the engine paints it as a data
         // URI - so it must not count as a picture: trading a panel for the ground is exactly the blank
         // frame the renderer refused five times.
         const carries = Boolean(query && query.toLowerCase() !== '__ground__' && images[query]);
+        const shouldDrop = relationless || Boolean(repeated);
+        if (!shouldDrop) {
+            for (const kind of kinds) recent.push({ index: sceneIndex, kind });
+            return raw;
+        }
         if (!carries) {
             kept.push(`${id} (${query || 'no query'})`);
+            for (const kind of kinds) recent.push({ index: sceneIndex, kind });
             return raw;
         }
         traded.push(`${id} (${query})`);
-        return { ...scene, components: components.filter((component) => !DRAWN_COMPONENT_KINDS.includes(String(component?.kind) as never)) };
+        const remaining = components.filter((component) => {
+            const kindName = String(component?.kind ?? '');
+            if (!(DRAWN_COMPONENT_KINDS as readonly string[]).includes(kindName)) return true;
+            // A repeat goes whatever it draws; a thing that is not a repeat stays.
+            return repeated ? kindName !== repeated : false;
+        });
+        for (const component of remaining) {
+            const kindName = String(component?.kind ?? '');
+            if ((DRAWN_COMPONENT_KINDS as readonly string[]).includes(kindName)) {
+                recent.push({ index: sceneIndex, kind: kindName });
+            }
+        }
+        return { ...scene, components: remaining };
     });
     return { project: { ...project, scenes } as T, traded, kept };
 };
@@ -173,7 +198,6 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
             String(scene.narration ?? '');
         const relation = sentenceRelation(text);
         const kinds = drawnKinds(scene);
-        const id = String(scene.id ?? '?');
         const query = String((scene.backdrop as { query?: unknown } | undefined)?.query ?? '').trim();
         const inWindow = recent.filter((entry) => entry.index > sceneIndex - VARIETY_WINDOW).map((entry) => entry.kind);
         const repeated = kinds.find((kindName) => inWindow.includes(kindName));
@@ -201,19 +225,6 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
             // The query the search will run, taken from the sentence's own words: what the frame is
             // about, not a shape standing in for it.
             scene.backdrop = { query: asked, dim: 0.72 };
-        }
-        if (shouldDrop) {
-            // Only the drawn panels go. The photograph, the type and the motion stay, so the scene keeps
-            // a frame; and the words-only pass downstream gives it a drawing if this was all it had.
-            scene.components = (scene.components as unknown[]).filter((component) => {
-                const kindName = String((component as { kind?: unknown } | null)?.kind ?? '');
-                if (!(DRAWN_COMPONENT_KINDS as readonly string[]).includes(kindName)) return true;
-                // A repeat goes whatever it draws; a thing that is not a repeat stays.
-                return Boolean(repeated) ? kindName !== repeated : !droppable.includes(kindName);
-            });
-            dropped.push(
-                `${id}: dropped ${kinds.join('+')} - the sentence states no relation a drawing carries${query ? `, so its photograph "${query}" carries the frame` : ''}${repeated ? `, and ${repeated} already appeared within ${VARIETY_WINDOW} scenes` : ''}`
-            );
         }
         for (const kept of drawnKinds(scene)) recent.push({ index: sceneIndex, kind: kept });
     }
