@@ -202,7 +202,21 @@ export const gateScenesMedium = <T extends { kind?: string; scenes?: unknown[] }
             // about, not a shape standing in for it.
             scene.backdrop = { query: asked, dim: 0.72 };
         }
-        if (shouldDrop) {
+        // A panel leaves only when a picture is already in hand.
+        //
+        // The removal used to happen here whether or not the query had a picture behind it, and the
+        // query it invents is only searched for later. When that search found nothing the scene was
+        // left with no panel and no picture, and the press refused the film: the zodiac plan lost s5,
+        // s9 and s19 that way - a figure dropped as a repeat, a board dropped as relational, and the
+        // invented query empty. The trade was already written down, one function above: a panel leaves
+        // only when a resolved photograph carries the frame (gateScenesAfterPhotos, which runs with the
+        // map at render-pipeline.ts:692). It could never keep one, because this pass had already removed
+        // it. So the no-picture case is left to that pass, which decides against the real map, and the
+        // scene keeps its panel until a picture is actually there.
+        //
+        // What it costs: a repeated panel whose invented query finds nothing now stays, so a repeat can
+        // survive where today it would leave a hole. A repeat beats a hole, and the trade is logged.
+        if (shouldDrop && hasPicture) {
             // Only the drawn panels go. The photograph, the type and the motion stay, so the scene keeps
             // a frame; and the words-only pass downstream gives it a drawing if this was all it had.
             scene.components = (scene.components as unknown[]).filter((component) => {
