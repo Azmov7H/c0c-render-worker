@@ -28,6 +28,7 @@
  * A bump means adding the new digest at the top. Nothing is ever removed.
  */
 export const SCENES_ENGINE_VERSION_HISTORY = [
+    'dffb9d4429a51f89', // a panel leaves only when a picture is already in hand
     'd5c1d592228ed1a5', // a sentence that names a thing keeps its drawing
     'f58d558fc19624e3', // the gate trades a panel only for a photograph the search actually resolved
     '8f506e525dd0ccca', // the page is not ready until the pictures behind it are decoded
